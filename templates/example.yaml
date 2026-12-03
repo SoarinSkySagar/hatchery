@@ -1,0 +1,15 @@
+# Placeholder team using the built-in noop blocks. Real jobs register their own blocks.
+team: example
+utility:
+  block: noop-utility
+  every: 5m
+  params: {}
+trader:
+  block: noop-trader
+  params: {}
+  prompt: Do nothing.
+  maxTrade: 10
+limit: 100
+venue: hedera
+score: pnl
+genome: {}
