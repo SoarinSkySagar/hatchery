@@ -1,0 +1,51 @@
+:root {
+  /* Tank-room palette: aqua water field, ink navy structure, hi-vis batch-tag orange */
+  --water: oklch(0.8 0.11 192);
+  --water-deep: oklch(0.66 0.11 198);
+  --water-pale: oklch(0.93 0.05 190);
+  --tile: oklch(0.975 0.008 200);
+  --tile-2: oklch(0.945 0.014 200);
+  --tile-line: oklch(0.84 0.025 215);
+  --ink: oklch(0.22 0.045 245);
+  --ink-2: oklch(0.3 0.045 245);
+  --ink-3: oklch(0.42 0.04 245);
+  --on-ink: oklch(0.96 0.012 200);
+  --on-ink-2: oklch(0.8 0.03 215);
+  --tag: oklch(0.77 0.165 62);
+  --tag-deep: oklch(0.66 0.17 52);
+  --ok: oklch(0.5 0.13 155);
+  --ok-bg: oklch(0.92 0.06 155);
+  --bad: oklch(0.52 0.2 27);
+  --bad-bg: oklch(0.93 0.04 27);
+  --warn-bg: oklch(0.93 0.07 75);
+
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-md: 1.0625rem;
+  --t-lg: 1.25rem;
+  --t-xl: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --t-2xl: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem);
+  --t-3xl: clamp(3rem, 1.7rem + 5.2vw, 6rem);
+
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: clamp(4.5rem, 3rem + 6vw, 8rem);
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --line: 1.5px solid var(--ink);
+  --hair: 1px solid var(--tile-line);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  --maxw: 1240px;
+}
