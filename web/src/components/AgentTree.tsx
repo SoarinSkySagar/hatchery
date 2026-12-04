@@ -16,8 +16,14 @@ interface Laid {
 const GAP_X = 128;
 const GAP_Y = 138;
 const PAD = 64;
-const RADIUS: Record<Role, number> = { root: 36, elder: 27, lead: 27, utility: 23, trader: 23 };
-const ORDER: Record<Role, number> = { root: 0, elder: 1, lead: 2, utility: 3, trader: 4 };
+const RADIUS: Record<Role, number> = {
+  root: 36, elder: 27, lead: 27, utility: 23, trader: 23,
+  warden: 25, notary: 25, embassy: 27, gate: 21, scout: 21, purse: 21,
+  desk: 29, intel: 25, researcher: 22, debater: 18,
+};
+const ORDER: Record<Role, number> = {
+  root: 0, elder: 1, warden: 2, notary: 3, embassy: 4, desk: 5, lead: 5, intel: 6, researcher: 7, debater: 8, gate: 9, scout: 10, purse: 11, utility: 12, trader: 13,
+};
 
 /** Tidy tree layout: every leaf gets one column, a parent sits over its children. */
 function layout(agents: AgentRow[]): { nodes: Laid[]; width: number; height: number } {
@@ -53,6 +59,19 @@ function pipe(a: Laid, b: Laid) {
 function Mark({ role, r }: { role: Role; r: number }) {
   const s = { stroke: 'var(--ink)', strokeWidth: 2.5, fill: 'none' } as const;
   switch (role) {
+    case 'desk':
+      return <rect x={-r * 0.34} y={-r * 0.34} width={r * 0.68} height={r * 0.68} rx={2} {...s} />;
+    case 'intel':
+    case 'researcher':
+    case 'debater':
+      return <path d={`M0 ${-r * 0.42} L${r * 0.4} ${r * 0.3} H${-r * 0.4} Z`} {...s} strokeLinejoin="round" />;
+    case 'warden':
+    case 'notary':
+    case 'embassy':
+    case 'gate':
+    case 'scout':
+    case 'purse':
+      return (<><circle r={r * 0.36} {...s} /><circle r={r * 0.12} fill="var(--tag-deep)" /></>);
     case 'root':
       return (<><circle r={r * 0.5} {...s} /><circle r={r * 0.2} fill="var(--ink)" /></>);
     case 'elder':

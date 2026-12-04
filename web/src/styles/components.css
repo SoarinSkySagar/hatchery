@@ -141,6 +141,7 @@
   color: oklch(0.45 0.12 60);
   background: var(--warn-bg);
 }
+.chip--stopped,
 .chip--pruned {
   color: var(--bad);
   background: var(--bad-bg);

@@ -5,7 +5,9 @@ import { useActions } from '../../data/actions';
 import { useData } from '../../data/live';
 import { draftFromTeam, draftToYaml } from '../../data/stack';
 
-const ROLE_LABEL = { lead: 'Team lead', utility: 'Utility agent', trader: 'Trading agent', root: 'Root', elder: 'Elder' } as const;
+import { ROLE_INFO } from '../../data/rules';
+
+const ROLE_LABEL = (r: keyof typeof ROLE_INFO) => ({ lead: 'Team lead', utility: 'Utility agent', trader: 'Trading agent', root: 'Root', elder: 'Elder' } as Record<string, string>)[r] ?? ROLE_INFO[r].title;
 
 export default function TeamDetail() {
   const { label = '' } = useParams();
@@ -139,7 +141,7 @@ export default function TeamDetail() {
                   <td className="mono">
                     <Link to={agentPath(a.name)}>{a.name}</Link>
                   </td>
-                  <td>{ROLE_LABEL[a.role]}</td>
+                  <td>{ROLE_LABEL(a.role)}</td>
                   <td>{a.holds}</td>
                   <td>
                     <StatusChip status={a.status} />

@@ -627,3 +627,20 @@ button:disabled {
 .shell__job[data-state='failed'] {
   color: var(--bad);
 }
+
+/* Risk and proofs pages */
+.risk-rho__val {
+  font-size: var(--t-lg, 1.25rem);
+}
+.proof-form .input {
+  flex: 1;
+  min-width: 0;
+}
+.proof-form .row-actions {
+  display: flex;
+  gap: var(--s-2, 8px);
+}
+.chip--bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}

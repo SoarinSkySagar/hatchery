@@ -11,6 +11,8 @@ import NotFound from './pages/NotFound';
 import Overview from './pages/app/Overview';
 import Teams from './pages/app/Teams';
 import Tree from './pages/app/Tree';
+import Risk from './pages/app/Risk';
+import Proofs from './pages/app/Proofs';
 import TeamDetail from './pages/app/TeamDetail';
 import AgentProfile from './pages/app/AgentProfile';
 import Activity from './pages/app/Activity';
@@ -27,6 +29,8 @@ const TITLES: Record<string, string> = {
   '/app': 'Overview',
   '/app/teams': 'Teams',
   '/app/tree': 'Agent tree',
+  '/app/risk': 'Risk',
+  '/app/proofs': 'Proofs',
   '/app/activity': 'Activity',
   '/app/interventions': 'Interventions',
   '/app/builder': 'Builder',
@@ -59,6 +63,8 @@ export default function App() {
           <Route index element={<Overview />} />
           <Route path="teams" element={<Teams />} />
           <Route path="tree" element={<Tree />} />
+          <Route path="risk" element={<Risk />} />
+          <Route path="proofs" element={<Proofs />} />
           <Route path="teams/:label" element={<TeamDetail />} />
           <Route path="agents/:name" element={<AgentProfile />} />
           <Route path="activity" element={<Activity />} />

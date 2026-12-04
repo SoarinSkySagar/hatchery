@@ -8,6 +8,8 @@ const ITEMS = [
   { to: '/app', label: 'Overview', end: true },
   { to: '/app/teams', label: 'Teams' },
   { to: '/app/tree', label: 'Agent tree' },
+  { to: '/app/risk', label: 'Risk' },
+  { to: '/app/proofs', label: 'Proofs' },
   { to: '/app/activity', label: 'Activity' },
   { to: '/app/interventions', label: 'Interventions' },
   { to: '/app/builder', label: 'Builder' },
