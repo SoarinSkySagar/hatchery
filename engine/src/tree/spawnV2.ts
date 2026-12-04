@@ -1,0 +1,158 @@
+import { KeyList, PrivateKey } from '@hashgraph/sdk';
+import type { Hex } from 'viem';
+import { longZeroAddress, type VenuePort } from '../evm/venues';
+import type { DeskSpec } from '../stack/desk';
+import type { EngineCtx } from './ports';
+import { recordsFor } from './records';
+import { rootReportsKey } from './spawn';
+import type { AgentNode, Role, Tree } from './types';
+
+const evmOf = (k: PrivateKey) => `0x${k.publicKey.toEvmAddress()}` as Hex;
+const clean = (r: ReturnType<typeof recordsFor>) => ({ ...r, text: Object.fromEntries(Object.entries(r.text).filter(([, v]) => v !== '')) });
+/** HBAR a Hedera trader keeps for the fees of its own contract calls. */
+export const TRADER_GAS_HBAR = 15;
+
+interface Plan {
+  node: AgentNode;
+  key: PrivateKey;
+  parentKey: PrivateKey;
+}
+
+async function makeAccount(ctx: EngineCtx, name: string, parentKey: PrivateKey, hbar: number) {
+  const acct = await ctx.hedera.createChildAccount(parentKey, hbar);
+  ctx.store.keys.set(name, acct.key);
+  return acct;
+}
+
+function baseNode(name: string, label: string, role: Role, parent: string, acct: { accountId: string; evmAddress: Hex }, extra: Partial<AgentNode>): AgentNode {
+  return {
+    name, label, role, parent, hederaAccountId: acct.accountId, evmAddress: acct.evmAddress,
+    topics: { log: '' }, status: 'active', limit: 0, fitness: 0, strikes: 0, generation: 0, genome: {},
+    durable: true, rep: 1, compute: 0, ...extra,
+  };
+}
+
+async function topics(ctx: EngineCtx, plans: Plan[], parents: Record<string, Plan[]>) {
+  const { hedera } = ctx;
+  for (const p of plans) p.node.topics.log = await hedera.createTopic(p.key.publicKey, `${p.node.name}/log`);
+  for (const [parentName, kids] of Object.entries(parents)) {
+    const parent = plans.find((p) => p.node.name === parentName)!;
+    const kidKeys = new KeyList(kids.map((k) => k.key.publicKey), 1);
+    parent.node.topics.commands = await hedera.createTopic(parent.key.publicKey, `${parentName}/commands`);
+    parent.node.topics.reports = await hedera.createTopic(kidKeys, `${parentName}/reports`, parent.key);
+    if (parent.node.role === 'intel') parent.node.topics.peers = await hedera.createTopic(kidKeys, `${parentName}/peers`, parent.key);
+  }
+}
+
+async function names(ctx: EngineCtx, plans: Plan[], extra: (n: AgentNode) => Record<string, string>) {
+  for (const p of plans) {
+    const parent = p.node.parent!;
+    await ctx.ens.createSubname(parent, p.node.label, ctx.ensOwner);
+    await ctx.ens.setRecords(p.node.name, clean(recordsFor(p.node, ctx.apiUrl, { 'hatchery.kind': p.node.role, 'hatchery.rep': String(p.node.rep ?? 1), ...extra(p.node) })));
+  }
+}
+
+const PERMANENT: { label: string; role: Role; children?: { label: string; role: Role }[] }[] = [
+  { label: 'warden', role: 'warden' },
+  { label: 'notary', role: 'notary' },
+  { label: 'embassy', role: 'embassy', children: [{ label: 'gate', role: 'gate' }, { label: 'scout', role: 'scout' }, { label: 'purse', role: 'purse' }] },
+];
+
+/** The children every tree has (spec 5): warden, notary and the embassy with its gate, scout and purse. Idempotent. */
+export async function ensurePermanent(ctx: EngineCtx): Promise<void> {
+  const tree = ctx.store.load();
+  if (!tree) throw new Error('tree not initialised');
+  const root = tree.root;
+  if (tree.nodes[`warden.${root}`]) return;
+
+  const plans: Plan[] = [];
+  const kidsOf: Record<string, Plan[]> = {};
+  for (const p of PERMANENT) {
+    const name = `${p.label}.${root}`;
+    const acct = await makeAccount(ctx, name, ctx.rootKey, 0);
+    const plan: Plan = { node: baseNode(name, p.label, p.role, root, acct, {}), key: acct.key, parentKey: ctx.rootKey };
+    plans.push(plan);
+    for (const c of p.children ?? []) {
+      const cn = `${c.label}.${name}`;
+      const ca = await makeAccount(ctx, cn, acct.key, 0);
+      const cp: Plan = { node: baseNode(cn, c.label, c.role, name, ca, { depth: 2 }), key: ca.key, parentKey: acct.key };
+      plans.push(cp);
+      (kidsOf[name] ??= []).push(cp);
+    }
+  }
+  await topics(ctx, plans, kidsOf);
+  for (const p of plans) tree.nodes[p.node.name] = p.node;
+  await ctx.hedera.updateSubmitKey(tree.nodes[root]!.topics.reports!, ctx.rootKey, rootReportsKey(ctx, tree));
+  ctx.store.save(tree);
+  await names(ctx, plans, () => ({}));
+}
+
+/**
+ * Spawn a desk (a selectable job): desk -> intel -> one researcher per source, plus one trader per instrument.
+ * Money: each trader gets an equal share of `capital` as a tUSD allowance from the root, registered on the venue.
+ */
+export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort): Promise<AgentNode> {
+  const tree = ctx.store.load();
+  if (!tree) throw new Error('tree not initialised');
+  const root = tree.root;
+  const deskName = `${spec.desk}.${root}`;
+  if (tree.nodes[deskName] && tree.nodes[deskName]!.status !== 'pruned') throw new Error(`desk "${spec.desk}" already exists`);
+
+  const intelName = `intel.${deskName}`;
+  const common = { team: spec.desk, venue: spec.venue };
+  const deskAcct = await makeAccount(ctx, deskName, ctx.rootKey, 0);
+  const desk: Plan = { node: baseNode(deskName, spec.desk, 'desk', root, deskAcct, { ...common, depth: 1 }), key: deskAcct.key, parentKey: ctx.rootKey };
+  const intelAcct = await makeAccount(ctx, intelName, desk.key, 0);
+  const intel: Plan = { node: baseNode(intelName, 'intel', 'intel', deskName, intelAcct, { ...common, depth: 2, compute: 20 }), key: intelAcct.key, parentKey: desk.key };
+
+  const researchers: Plan[] = [];
+  for (const src of spec.intel.sources) {
+    const n = `${src}.${intelName}`;
+    const a = await makeAccount(ctx, n, intel.key, 0);
+    researchers.push({ node: baseNode(n, src, 'researcher', intelName, a, { ...common, depth: 3, topic: src, compute: 20 }), key: a.key, parentKey: intel.key });
+  }
+
+  const share = spec.capital / spec.instruments.length;
+  const traders: Plan[] = [];
+  for (const ins of spec.instruments) {
+    const n = `${ins}.${deskName}`;
+    const a = await makeAccount(ctx, n, desk.key, spec.venue === 'hedera' ? TRADER_GAS_HBAR : 0);
+    const onChain = spec.venue === 'hedera' ? longZeroAddress(a.accountId) : a.evmAddress;
+    traders.push({
+      node: baseNode(n, ins, 'trader', deskName, { accountId: a.accountId, evmAddress: onChain }, {
+        ...common, depth: 2, instrument: ins, limit: share, risk: { V0: share, ...spec.risk },
+        ...(spec.venue === 'sepolia' ? { sepoliaAddress: onChain } : {}),
+      }),
+      key: a.key,
+      parentKey: desk.key,
+    });
+  }
+
+  const all = [desk, intel, ...researchers, ...traders];
+  await topics(ctx, all, { [deskName]: [intel, ...traders], [intelName]: researchers });
+  for (const p of all) tree.nodes[p.node.name] = p.node;
+  tree.desks = { ...(tree.desks ?? {}), [spec.desk]: spec };
+  await ctx.hedera.updateSubmitKey(tree.nodes[root]!.topics.reports!, ctx.rootKey, rootReportsKey(ctx, tree, [deskName]));
+
+  // Money: an on-chain allowance and a registry entry per trader (leverage only for the perps trader)
+  for (const t of traders) {
+    await venue.registerAgent(t.node.evmAddress, {
+      maxPerSwapUsd: share,
+      maxPerDayUsd: share * 2,
+      maxLeverage: t.node.instrument === 'perps' ? 3 : 1,
+    });
+    await venue.allow(t.node.evmAddress, share);
+  }
+  ctx.store.save(tree);
+
+  await names(ctx, all, (n) => ({ 'hatchery.desk': spec.desk, ...(n.instrument ? { 'hatchery.instrument': n.instrument } : {}) }));
+  for (const t of traders) {
+    const id = await ctx.identity.registerAgent(`${ctx.apiUrl}/agents/${t.node.name}.json`);
+    await ctx.identity.linkEnsName(t.node.name, id);
+    tree.nodes[t.node.name]!.erc8004Id = id;
+  }
+  ctx.store.save(tree);
+  return tree.nodes[deskName]!;
+}
+
+export type { Tree };

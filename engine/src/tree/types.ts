@@ -1,7 +1,23 @@
 import type { Stack } from '../stack/schema';
 
-export type Role = 'root' | 'elder' | 'lead' | 'utility' | 'trader';
-export type AgentStatus = 'active' | 'paused' | 'pruned';
+export type Role =
+  | 'root' | 'elder' | 'lead' | 'utility' | 'trader'
+  // v2: permanent children of the root
+  | 'warden' | 'notary' | 'embassy' | 'gate' | 'scout' | 'purse'
+  // v2: desks and their research
+  | 'desk' | 'intel' | 'researcher' | 'debater';
+
+/** CPPI parameters of a trader (spec 6.2). */
+export interface RiskState {
+  V0: number;
+  s: number;
+  t?: number;
+  mBase: number;
+  mLoss: number;
+  mRisk: number;
+  k: number;
+}
+export type AgentStatus = 'active' | 'paused' | 'pruned' | 'stopped';
 
 export interface AgentNode {
   /** Full ENS name, e.g. trader.alpha.hatchery.eth */
@@ -13,7 +29,7 @@ export interface AgentNode {
   hederaAccountId: string;
   evmAddress: `0x${string}`;
   sepoliaAddress?: `0x${string}`;
-  topics: { log: string; commands?: string; reports?: string };
+  topics: { log: string; commands?: string; reports?: string; peers?: string };
   erc8004Id?: bigint;
   status: AgentStatus;
   /** Spending limit in HBAR (traders) */
@@ -24,6 +40,27 @@ export interface AgentNode {
   /** Team this one was bred from (set by reproduction). */
   parentTeam?: string;
   genome: Record<string, number>;
+  // ---- v2 ----
+  /** Durable nodes have their own chain identity; task nodes live inside their host's (default true). */
+  durable?: boolean;
+  /** Reputation (spec 6.3), default 1. */
+  rep?: number;
+  /** LLM calls this node may spend this epoch. */
+  compute?: number;
+  depth?: number;
+  topic?: string;
+  /** Where a researcher reads: set on task nodes; durable researchers use topic = their source. */
+  source?: 'news' | 'social';
+  side?: 'bull' | 'bear';
+  instrument?: 'spot' | 'perps' | 'buyer';
+  venue?: 'hedera' | 'sepolia';
+  risk?: RiskState;
+  /** Capital value at the last epoch, for the epoch's return. */
+  lastValue?: number;
+  /** Buyer trader: conditional orders waiting for their price. */
+  orders?: { side: 'buy' | 'sell'; trigger: number; usd: number; expires: number }[];
+  /** Epochs in a row below the reputation floor (research nodes). */
+  lowRepEpochs?: number;
 }
 
 export interface Tree {
@@ -34,4 +71,10 @@ export interface Tree {
   budget: number;
   /** The stack each live team was spawned from (runtime reads block ids, params, prompt, maxTrade). */
   stacks?: Record<string, Stack>;
+  /** v2: tree-wide risk factor held by the warden. */
+  risk?: { rho: number; cleanEpochs: number };
+  /** Oracle prices at the last epoch, to score forecasts against the move. */
+  lastPrices?: Partial<Record<'ETH' | 'HBAR', number>>;
+  /** v2: spec of every desk (job) the user selected. */
+  desks?: Record<string, unknown>;
 }

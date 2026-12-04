@@ -1,7 +1,7 @@
 import type { AgentNode, Tree } from './types';
 
 export interface TopicRef {
-  kind: 'commands' | 'reports' | 'log' | 'commons';
+  kind: 'commands' | 'reports' | 'log' | 'commons' | 'peers';
   /** Name of the agent the topic belongs to; null for the commons. */
   owner: string | null;
 }
@@ -16,6 +16,7 @@ export function childrenOf(name: string, tree: Tree): AgentNode[] {
  * - reports:  only the owner's children (children report up)
  * - log:      only the owner
  * - commons:  anyone (information only)
+ * - peers:    the owner's children share findings with each other (information only; the owner decides)
  */
 export function canPost(from: AgentNode, topic: TopicRef, tree: Tree): boolean {
   if (from.status !== 'active') return false;
@@ -26,6 +27,7 @@ export function canPost(from: AgentNode, topic: TopicRef, tree: Tree): boolean {
     case 'log':
       return topic.owner === from.name;
     case 'reports':
+    case 'peers':
       return topic.owner !== null && childrenOf(topic.owner, tree).some((c) => c.name === from.name);
   }
 }

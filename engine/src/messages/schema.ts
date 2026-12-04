@@ -73,3 +73,23 @@ export const FindingMsg = z
   })
   .strict();
 export type FindingMsg = z.infer<typeof FindingMsg>;
+
+/**
+ * A researcher's or debate's call on one asset for the next epoch. Numbers and short ids only: the raw text it was
+ * derived from stays inside the research branch and is represented by hashes.
+ */
+export const Forecast = z
+  .object({
+    kind: z.literal('forecast'),
+    asset: z.enum(['ETH', 'HBAR']),
+    direction: z.union([z.literal(-1), z.literal(1)]),
+    confidence: z.number().min(0).max(1),
+    horizon: z.literal('epoch'),
+    topic: z.string().regex(/^[a-z0-9 -]{1,48}$/),
+    sourceHashes: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10),
+    by: z.string().min(1).max(160),
+    epoch: z.number().int().nonnegative(),
+    ts: z.number().int().nonnegative(),
+  })
+  .strict();
+export type Forecast = z.infer<typeof Forecast>;

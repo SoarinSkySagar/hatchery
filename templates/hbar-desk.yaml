@@ -1,0 +1,13 @@
+# HBAR Desk: reads HBAR news and social chatter, trades spot, perps and limit orders on Hedera EVM.
+desk: hbar-desk
+venue: hedera
+asset: HBAR
+capital: 300
+risk: { s: 0.2, mBase: 1, mLoss: 0.5, mRisk: 3, k: 0.5 }
+intel:
+  sources: [news, social]
+  maxDepth: 4
+  fanout: 3
+  debate: true
+  queries: ["hedera hbar", "hashgraph council"]
+instruments: [spot, perps, buyer]

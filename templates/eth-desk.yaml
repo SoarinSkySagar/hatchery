@@ -1,0 +1,13 @@
+# ETH Desk: reads ETH news and social chatter, trades tUSD/tETH on Uniswap v4 behind FleetGuard (Sepolia).
+desk: eth-desk
+venue: sepolia
+asset: ETH
+capital: 300
+risk: { s: 0.2, mBase: 1, mLoss: 0.5, mRisk: 3, k: 0.5 }
+intel:
+  sources: [news, social]
+  maxDepth: 4
+  fanout: 3
+  debate: true
+  queries: ["ethereum", "ETH ETF", "ethereum upgrade"]
+instruments: [spot, buyer]
