@@ -22,3 +22,6 @@ data/
 .claude/
 .DS_Store
 *.log
+
+# superpowers execution scratch
+.superpowers/
