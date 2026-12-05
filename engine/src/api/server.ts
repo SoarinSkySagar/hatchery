@@ -45,6 +45,8 @@ export interface ApiOptions {
     journal?: Journal;
     /** Names for short-lived agents are removed through this queue when the epoch retires them. */
     ensQueue?: import('../tree/ensQueue').EnsQueue;
+    /** ERC-8004 reputation feedback for traders, posted each epoch. */
+    feedback?: import('../identity/reputation').FeedbackPort;
     /** Browser origins allowed to trigger actions (the dashboard). Other origins are refused. */
     allowedOrigins?: string[];
     /** Optional shared secret for non-browser clients (curl): send it as x-hatchery-token. */
@@ -255,7 +257,7 @@ export function createApi(opts: ApiOptions) {
           const hasDesks = !!a.venues && Object.values(tree.nodes).some((n) => n.role === 'desk' && n.status === 'active');
           const r = scores ? new Root(a.ctx, { scorers: { pnl: async (t) => scores[t] ?? 0, health: async (t) => scores[t] ?? 0 }, flags: elderFlags(a.ctx) }) : root();
           const v1 = hasV1 || !hasDesks ? await r.runEpoch() : null;
-          const v2 = hasDesks ? await runEpochV2(a.ctx, { venues: a.venues!, advanceEpoch: !v1, ensQueue: a.ensQueue }) : null;
+          const v2 = hasDesks ? await runEpochV2(a.ctx, { venues: a.venues!, advanceEpoch: !v1, ensQueue: a.ensQueue, feedback: a.feedback }) : null;
           const sealed = a.journal ? await new Notary(a.ctx, a.journal).seal(tree.epoch) : null; // the epoch that just ended
           return { v1, v2, sealed };
         },

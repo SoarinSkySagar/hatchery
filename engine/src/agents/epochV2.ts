@@ -3,6 +3,7 @@ import { brier, forecastRep, traderRep } from '../policy/reputation';
 import { splitByReputation } from '../policy/split';
 import type { EngineCtx } from '../tree/ports';
 import type { EnsQueue } from '../tree/ensQueue';
+import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
@@ -21,6 +22,8 @@ export interface EpochV2Deps {
   advanceEpoch?: boolean;
   /** Task nodes retired this epoch have their ENS names removed through this queue. */
   ensQueue?: EnsQueue;
+  /** Posts each registered trader's epoch return to the ERC-8004 Reputation Registry. */
+  feedback?: FeedbackPort;
 }
 
 export interface EpochV2Summary {
@@ -34,6 +37,8 @@ export interface EpochV2Summary {
   stopped: string[];
   tookProfit: string[];
   closed: string[];
+  /** Trader name -> feedback transaction, or 'failed'. */
+  feedback: Record<string, string>;
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 1);
@@ -169,8 +174,23 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     }
   }
 
+  // Public reputation: each registered trader's return goes to the ERC-8004 registry (never blocks the epoch)
+  const feedback: Record<string, string> = {};
+  if (deps.feedback) {
+    for (const [name, r] of Object.entries(returns)) {
+      const id = tree.nodes[name]?.erc8004Id;
+      if (id === undefined) continue;
+      try {
+        feedback[name] = await deps.feedback.give(id, name, r, epoch);
+      } catch (e) {
+        feedback[name] = 'failed';
+        await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'reputation-feedback', trader: name, error: String(e).slice(0, 120) } });
+      }
+    }
+  }
+
   const reputations = Object.fromEntries(Object.values(tree.nodes).filter((n) => n.rep !== undefined).map((n) => [n.name, n.rep!]));
-  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, compute, stopped, tookProfit, closed };
+  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, compute, stopped, tookProfit, closed, feedback };
   await ctx.log({ agent: tree.root, kind: 'realloc', ts: now(), data: { epoch, rho: risk.rho, money, compute, stopped, closed } });
   return summary;
 }
