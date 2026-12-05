@@ -14,6 +14,9 @@ import { createLlm } from '../src/llm/client';
 import { Keeper } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';
 import { Auth, originsFromEnv } from '../src/platform/auth';
+import { makeSmartMoney, type SmartAccount } from '../src/research/smartMoney';
+import { makeWhales } from '../src/research/whales';
+import { readFileSync } from 'node:fs';
 import { liveSignupDeps, ROOT_HBAR } from '../src/platform/live';
 import { loadRegistry, userDir, type User } from '../src/platform/registry';
 import { recoverInterrupted, signupService } from '../src/platform/signup';
@@ -58,6 +61,15 @@ await fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as
 const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl });
 const feeClient = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!).client; // tops up trader fee HBAR
 const sepoliaVenue = makeVenue('sepolia', sepoliaIO(env));
+// One smart-money and one whale reader for every user (their caches are shared). SMART_CANDIDATES points to a shipped
+// snapshot of winning accounts (config/smart-candidates.json) so the ~38 MB leaderboard is never downloaded: the demo
+// profile for small hosts (512 MB).
+const candidatesFile = env.SMART_CANDIDATES;
+const smart = makeSmartMoney(fetch, Date.now, candidatesFile ? { candidates: JSON.parse(readFileSync(candidatesFile, 'utf8')) as SmartAccount[] } : {});
+const whales = makeWhales();
+if (candidatesFile) console.log(`[platform] smart money from ${candidatesFile} (no leaderboard download)`);
+// LLM calls per epoch per user tree (default 150; lower it on small hosts)
+const computePool = Number(env.COMPUTE_POOL ?? 150);
 const keeper = new Keeper(liveKeeperChains(env));
 
 const rootOf = (u: User): UserRoot => ({ name: u.rootName, accountId: u.rootAccountId!, key: fileStore(userDir(dataDir, u.username)).keys.get(u.rootName) });
@@ -90,6 +102,8 @@ async function startEngine(u: User): Promise<void> {
     const venues = venuesOf(root);
     const ensQueue = new EnsQueue(`${udir}/ens-queue.json`);
     runner = new Runner(c, llm, defaultRegistry(), venues, ensQueue);
+    runner.smart = smart;
+    runner.whales = whales;
     const notary = new Notary(c, c.journal);
     const tree = () => c.store.load()!;
     const desks = Object.values(tree().nodes).filter((n) => n.role === 'desk' && n.status === 'active').map((n) => n.team!);
@@ -111,7 +125,7 @@ async function startEngine(u: User): Promise<void> {
         const ended = tree().epoch;
         // the user's root pays its own approval fees from its HBAR; keep it able to
         await topUpHbar(feeClient, u.rootAccountId!, 10, ROOT_HBAR).catch((e) => console.error(`[${u.username}] root top-up`, String(e).slice(0, 120)));
-        const s = await runEpochV2(c, { venues, ensQueue, feedback, computePool: 150, writeEns: true, evolve, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15) });
+        const s = await runEpochV2(c, { venues, ensQueue, feedback, computePool, writeEns: true, evolve, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15) });
         // a seal that fails (network) is retried after every later epoch until it lands; it is idempotent
         unsealed.add(ended);
         const seals: string[] = [];

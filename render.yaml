@@ -1,0 +1,50 @@
+# Render Blueprint for the Hatchery platform (API + keeper + every user's agent tree).
+# Needs a plan that does not sleep and a persistent disk: the free plan sleeps after 15 minutes without traffic
+# (the agents would stop) and has no disk (users' trees and agent keys would be lost on every restart).
+# Fill the secrets (sync: false) in the Render dashboard; never commit them.
+services:
+  - type: web
+    name: hatchery-platform
+    runtime: docker
+    plan: starter            # 512 MB RAM; the image's demo profile stays well under it
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    disk:
+      name: hatchery-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: TRUST_PROXY       # Render sits in front: rate limits use the real client IP
+        value: "1"
+      - key: PLATFORM_ORIGINS  # sites allowed to sign in (add your own domain if you use one)
+        value: https://hatchery-iota.vercel.app
+      - key: PLATFORM_MAX_USERS
+        value: "5"
+      - key: SIGNUP_DAILY_MAX
+        value: "5"
+      - key: API_URL           # this service's public URL, e.g. https://hatchery-platform.onrender.com
+        sync: false
+      - key: ENS_PARENT_NAME
+        value: hatchery.eth
+      - key: HEDERA_OPERATOR_ID
+        sync: false
+      - key: HEDERA_OPERATOR_KEY
+        sync: false
+      - key: SEPOLIA_RPC_URL
+        sync: false
+      - key: SEPOLIA_ROOT_KEY
+        sync: false
+      - key: PLATFORM_SECRET   # 32+ random characters (openssl rand -hex 32)
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_FALLBACK_BASE_URL
+        sync: false
+      - key: LLM_FALLBACK_API_KEY
+        sync: false
+      - key: LLM_FALLBACK_MODEL
+        sync: false

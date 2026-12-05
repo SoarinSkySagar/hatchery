@@ -1,0 +1,1002 @@
+[
+ {
+  "address": "0x039bb8043e44f5d3f34bca1e927869d59e6fc61d",
+  "accountValue": 2309664.278863,
+  "weekRoi": 4.9644292122
+ },
+ {
+  "address": "0x711d1a81d4237f45f0f8e4afa55bfd7e71afa667",
+  "accountValue": 146625.927309,
+  "weekRoi": 4.8977720609
+ },
+ {
+  "address": "0xf889692c619ff045b80b3841f43fab71278ed498",
+  "accountValue": 207002.041832,
+  "weekRoi": 4.6947476534
+ },
+ {
+  "address": "0x1c9e242d85fc0e4376ad1ea56143b9fdf9f61017",
+  "accountValue": 4405624.604469,
+  "weekRoi": 4.597004294
+ },
+ {
+  "address": "0xdf6097a9e585e3d72556d19fa147562ffef5d3c7",
+  "accountValue": 3935019.893824,
+  "weekRoi": 4.5709937443
+ },
+ {
+  "address": "0xca809eb35abfe6231370c7311db65144fa17f071",
+  "accountValue": 180627.805673,
+  "weekRoi": 4.2746742398
+ },
+ {
+  "address": "0x63286282fe46eed057c18e108ecf27bd3089c847",
+  "accountValue": 103455.03626,
+  "weekRoi": 4.0534327001
+ },
+ {
+  "address": "0x572ab033a7f2e964e8984e278be20a9131fcd475",
+  "accountValue": 243692.609745,
+  "weekRoi": 3.9411994464
+ },
+ {
+  "address": "0x25f14b760eff6b26b343e8599a8894fee8bd0757",
+  "accountValue": 226296.997382,
+  "weekRoi": 3.8114624448
+ },
+ {
+  "address": "0xeb22ec1b402dcc4155b9d8d2e1db2f2d229162cc",
+  "accountValue": 237618.108925,
+  "weekRoi": 3.4037323679
+ },
+ {
+  "address": "0x3ab38dee6ba252823b3ceba95390726cf1962a73",
+  "accountValue": 368496.344861,
+  "weekRoi": 3.3490526362
+ },
+ {
+  "address": "0x1f7f91561f3cc61356ecc6bbf2d67cd98db9f119",
+  "accountValue": 119728.924517,
+  "weekRoi": 3.1704947826
+ },
+ {
+  "address": "0xa45118be7a5154c0bf6d3765a8b435ba8515bef9",
+  "accountValue": 168162.948299,
+  "weekRoi": 3.068657489
+ },
+ {
+  "address": "0x753998bd5c477cd006fdeb67c5f402539ae95384",
+  "accountValue": 100783.726956,
+  "weekRoi": 3.0534452276
+ },
+ {
+  "address": "0xe61a06453ab4e1aa6afa3883da89b764a1f57f0e",
+  "accountValue": 237975.682494,
+  "weekRoi": 2.9920889556
+ },
+ {
+  "address": "0x4272d677491186372f275d0bdd103ec1fc5aa088",
+  "accountValue": 767727.081716,
+  "weekRoi": 2.9445321848
+ },
+ {
+  "address": "0x2e121f99aff59df3e6f4c24797951f1e62041e7e",
+  "accountValue": 106983.402238,
+  "weekRoi": 2.9051489764
+ },
+ {
+  "address": "0xc28e23e7d7d6cc0c9c6f08146c71e7d168cae45a",
+  "accountValue": 344860.333209,
+  "weekRoi": 2.8959386475
+ },
+ {
+  "address": "0xe113311f35a53b196c0ab3ed31ad0bf937cc5c07",
+  "accountValue": 849495.548046,
+  "weekRoi": 2.7872181922
+ },
+ {
+  "address": "0x6df99d59cdada18ade521e05edd5e6a2ec91b734",
+  "accountValue": 4252944.114919,
+  "weekRoi": 2.7611372463
+ },
+ {
+  "address": "0xfe40fa3decfc6dc555f4ad7736d0dd65ccbd4743",
+  "accountValue": 2859208.414112,
+  "weekRoi": 2.729559695
+ },
+ {
+  "address": "0x66adbb0167e51654dfd7e78fa7de68e7b0e0d7b9",
+  "accountValue": 145849.351825,
+  "weekRoi": 2.6505858046
+ },
+ {
+  "address": "0x77eefc803d47531612c583f7ba87cbaa35479eb9",
+  "accountValue": 174909.826525,
+  "weekRoi": 2.5869862321
+ },
+ {
+  "address": "0xc72dd29c0887ed85991588dd89860e2d42900d57",
+  "accountValue": 414161.189582,
+  "weekRoi": 2.5356462291
+ },
+ {
+  "address": "0xe10e446e1d3b483635681b77da44b02c57d6905c",
+  "accountValue": 143785.117018,
+  "weekRoi": 2.4194219833
+ },
+ {
+  "address": "0xb7658d7c63b6c1fc7254fe9402a95d044db70dbc",
+  "accountValue": 957039.731519,
+  "weekRoi": 2.391148478
+ },
+ {
+  "address": "0xeb0aca00a69a54004bafe0d3d96cd71772697d19",
+  "accountValue": 654422.392365,
+  "weekRoi": 2.3391493634
+ },
+ {
+  "address": "0xfbc9638938262f15cc1b3a751a54d538559da361",
+  "accountValue": 175723.988256,
+  "weekRoi": 2.307406968
+ },
+ {
+  "address": "0xb245ed242d9f9a86e75cdb30892d9d922cd568ba",
+  "accountValue": 431139.964091,
+  "weekRoi": 2.299273138
+ },
+ {
+  "address": "0x0514f2f3e0277c47117e3f33d9390efb0acfbdfe",
+  "accountValue": 691457.593024,
+  "weekRoi": 2.2959161854
+ },
+ {
+  "address": "0x2f80a52f4f4cc773182b0c2182b6e06451dbf203",
+  "accountValue": 887406.830379,
+  "weekRoi": 2.1957166758
+ },
+ {
+  "address": "0x0c892a6f1d09eb80f65f67ecf6c0d0f1b344f2df",
+  "accountValue": 317778.28052,
+  "weekRoi": 2.1863745188
+ },
+ {
+  "address": "0xb80ebc2e6f0ae48d801471f563526efa47b1e236",
+  "accountValue": 207949.566201,
+  "weekRoi": 2.1641042946
+ },
+ {
+  "address": "0x944b5f7d8eece040aae1895c7fed03202aedf123",
+  "accountValue": 450078.59163,
+  "weekRoi": 2.1442861085
+ },
+ {
+  "address": "0xa739f36c8223c49ee49c688f8679cd0335d279d6",
+  "accountValue": 150039.279864,
+  "weekRoi": 2.1394057092
+ },
+ {
+  "address": "0xb2b7e6563c2eba9113979aa04ad1b77313701a8c",
+  "accountValue": 615050.935244,
+  "weekRoi": 2.1156522519
+ },
+ {
+  "address": "0xbbdc64dd742d9c1cb5b6b7edb23f35d233ed48d4",
+  "accountValue": 389655.299251,
+  "weekRoi": 2.0922316886
+ },
+ {
+  "address": "0x1e068c9a5172903abdddc5f186a878fdf4dd9ddb",
+  "accountValue": 366772.399475,
+  "weekRoi": 2.0885049603
+ },
+ {
+  "address": "0xe65377827278dd21ddd365eb217812741d31e6d2",
+  "accountValue": 349329.859146,
+  "weekRoi": 2.0855774
+ },
+ {
+  "address": "0xf215c807672f168f6894bb2f5154000de11b4d85",
+  "accountValue": 1598109.778788,
+  "weekRoi": 2.0723887834
+ },
+ {
+  "address": "0x420ab45e0bd8863569a5efbb9c05d91f40624641",
+  "accountValue": 683693.352353,
+  "weekRoi": 2.0715848821
+ },
+ {
+  "address": "0xeef2e723f4674f32eead28f2a9abb7301b60a5b3",
+  "accountValue": 567359.535988,
+  "weekRoi": 2.0422610725
+ },
+ {
+  "address": "0x7c248db66172fbae69a14023d60ecaccaea10da1",
+  "accountValue": 234577.087014,
+  "weekRoi": 2.0040676392
+ },
+ {
+  "address": "0xc593d110620dfed019fc8bcab7c8d33ce78ee677",
+  "accountValue": 427441.348713,
+  "weekRoi": 1.9970813333
+ },
+ {
+  "address": "0x525232cb6ed5030d2b052b36bfc0baec96986ee3",
+  "accountValue": 2415036.830883,
+  "weekRoi": 1.9916443032
+ },
+ {
+  "address": "0x9e82e5dbf31a59b3607294ef3291e606e14b66c6",
+  "accountValue": 150206.881748,
+  "weekRoi": 1.9784574499
+ },
+ {
+  "address": "0xc226a1e53d19f66b518047eed2ba8dc7cc9a7e94",
+  "accountValue": 178445.772622,
+  "weekRoi": 1.9545850849
+ },
+ {
+  "address": "0x71038a3e5fd46ba4ca5edc81339a4d1e9e493104",
+  "accountValue": 5102078.245017,
+  "weekRoi": 1.9452778633
+ },
+ {
+  "address": "0x3bbbe689a7d37b4daab04d8a3351f0a0a4b20bce",
+  "accountValue": 113134.174143,
+  "weekRoi": 1.9276183147
+ },
+ {
+  "address": "0xbcd420d13362532756c968f663f96ba95e240dd2",
+  "accountValue": 4142810.273102,
+  "weekRoi": 1.9191555287
+ },
+ {
+  "address": "0x114dc2c90b61ef68b6ccb45d8e9902609cb08f9d",
+  "accountValue": 608229.145994,
+  "weekRoi": 1.9135275077
+ },
+ {
+  "address": "0x7f70f12185d44067d45d1ebb21b497f311c7d67d",
+  "accountValue": 442514.334799,
+  "weekRoi": 1.9025471418
+ },
+ {
+  "address": "0xf211dd718de25bcad861e53a7b10dd5b3b9d5c6c",
+  "accountValue": 130785.941776,
+  "weekRoi": 1.8850984534
+ },
+ {
+  "address": "0xf92ddf919186b80d8619a12e7f4379f678939b74",
+  "accountValue": 1931274.2991,
+  "weekRoi": 1.8843457656
+ },
+ {
+  "address": "0x6b25a5ac9469991f82385dc35b13cd9d5e4ecbed",
+  "accountValue": 1229671.001357,
+  "weekRoi": 1.8789129009
+ },
+ {
+  "address": "0x4c6449be5f1c9c8420915ae0c1be0488d462738c",
+  "accountValue": 239311.348391,
+  "weekRoi": 1.8484497461
+ },
+ {
+  "address": "0x0e19ff435720c4ced5ad422a6311a57d0f2b829c",
+  "accountValue": 101997.650394,
+  "weekRoi": 1.8340920525
+ },
+ {
+  "address": "0x8ec2a3d1fa0c085bb1b9752d6b1398f4752bd981",
+  "accountValue": 137473.957779,
+  "weekRoi": 1.8278887176
+ },
+ {
+  "address": "0xc5f033a47dde827133850ced50009c3802c989ba",
+  "accountValue": 2155300.719223,
+  "weekRoi": 1.8125301568
+ },
+ {
+  "address": "0xca0736756a24f8c8d2b1840b3b46e4133966f5bb",
+  "accountValue": 1065680.577294,
+  "weekRoi": 1.8081725522
+ },
+ {
+  "address": "0xc481cdb6ea7ccdce8782a17735e20611631e7be9",
+  "accountValue": 143046.393153,
+  "weekRoi": 1.8054574008
+ },
+ {
+  "address": "0x77df916853c34c092483b4c443c94e4f9203cc6d",
+  "accountValue": 278097.873677,
+  "weekRoi": 1.7971547264
+ },
+ {
+  "address": "0x58d143119b3529ed4b291b5e0dc9a30e89d1f6ad",
+  "accountValue": 218239.819567,
+  "weekRoi": 1.794710425
+ },
+ {
+  "address": "0xa4c3a8e640e220a0ab999af2f4da1e658d05b8a9",
+  "accountValue": 373930.364663,
+  "weekRoi": 1.783729244
+ },
+ {
+  "address": "0x569870903c3ef9768427135f907cb80376d1a3e0",
+  "accountValue": 422766.469541,
+  "weekRoi": 1.7814674448
+ },
+ {
+  "address": "0xfb1898bb5955fdd11704e397104c6a0e0725eb17",
+  "accountValue": 3456860.18568,
+  "weekRoi": 1.7780190404
+ },
+ {
+  "address": "0x68c32dcad6eda12f2af400d23fb5556518a9d5a1",
+  "accountValue": 230918.922401,
+  "weekRoi": 1.766478129
+ },
+ {
+  "address": "0x6802190b213325612bc709b4972f7e6f408456a9",
+  "accountValue": 398652.187631,
+  "weekRoi": 1.7615280598
+ },
+ {
+  "address": "0xc8c05a358cbd5fb52b15ae096aaf8776f8bb799a",
+  "accountValue": 699175.786269,
+  "weekRoi": 1.7540797043
+ },
+ {
+  "address": "0x51173721331bda8773f2a7a6420555db95f9d388",
+  "accountValue": 109935.985441,
+  "weekRoi": 1.7457386393
+ },
+ {
+  "address": "0x7e852343bfb6fae0fde911db16c8fcdca3b43bfd",
+  "accountValue": 144427.720283,
+  "weekRoi": 1.7398865192
+ },
+ {
+  "address": "0x7688b399c3237d098be4688d222d586ab5236451",
+  "accountValue": 426885.742597,
+  "weekRoi": 1.7362265524
+ },
+ {
+  "address": "0xa0f7aa32ae8430fe6a41d0e70a10045140f1e979",
+  "accountValue": 300620.689685,
+  "weekRoi": 1.7282126642
+ },
+ {
+  "address": "0x7c71204c76dbe0ce267befc1f9cd0dcbf57b7628",
+  "accountValue": 274921.841194,
+  "weekRoi": 1.7264274407
+ },
+ {
+  "address": "0x82531c791a69229b393acde889a73040af2ac5ec",
+  "accountValue": 141707.360224,
+  "weekRoi": 1.7230580097
+ },
+ {
+  "address": "0x0740111013b3c3f1b938404337b631fa5d3ebca7",
+  "accountValue": 141037.712732,
+  "weekRoi": 1.7117139447
+ },
+ {
+  "address": "0xf6b7c8c4b75c68d97e7d1499b572966cfd050ec3",
+  "accountValue": 1317878.973615,
+  "weekRoi": 1.6831915631
+ },
+ {
+  "address": "0x3e7cfa1e99843d0d0887db4e6d0b89fb0c346e99",
+  "accountValue": 116160.601129,
+  "weekRoi": 1.6708829825
+ },
+ {
+  "address": "0x0da31c78cd59423fdc75dddccf0060a4517e81bf",
+  "accountValue": 107648.030377,
+  "weekRoi": 1.6695939993
+ },
+ {
+  "address": "0x0980b34ade9476dba81bcdb0f865a333793ad1c2",
+  "accountValue": 1090229.625227,
+  "weekRoi": 1.6504993779
+ },
+ {
+  "address": "0xfedce8dd78c4b7b01a4f51398f916dbda472cb2b",
+  "accountValue": 339689.68532,
+  "weekRoi": 1.6485313119
+ },
+ {
+  "address": "0xcf90cfecf74e631feea816d02e757c0c8e895c0e",
+  "accountValue": 16370571.045118,
+  "weekRoi": 1.6448146712
+ },
+ {
+  "address": "0xe1059d78209df28676c18d1cd21ec113c0ea6a47",
+  "accountValue": 159934.986001,
+  "weekRoi": 1.6372979573
+ },
+ {
+  "address": "0x159bfedc86e8b3676183293eee58c723bb717cd4",
+  "accountValue": 2074946.479581,
+  "weekRoi": 1.6331230415
+ },
+ {
+  "address": "0x5cfd4e2c982a66b32120e43b016f29c21cbe9b7b",
+  "accountValue": 869274.10009,
+  "weekRoi": 1.6296487172
+ },
+ {
+  "address": "0x189e040c40d457157741a40bf453d5f463d00185",
+  "accountValue": 1019349.323693,
+  "weekRoi": 1.6279371039
+ },
+ {
+  "address": "0x36fbd89b5aa130b53708a98e729ad726daaf1f86",
+  "accountValue": 401505.462432,
+  "weekRoi": 1.6210327565
+ },
+ {
+  "address": "0xe7e25d4f0f0076b08459e343529c446fef04f958",
+  "accountValue": 1235292.04815,
+  "weekRoi": 1.6067053973
+ },
+ {
+  "address": "0x895ee7b96070bedf6bfc9ad91479a2bb0d6844e4",
+  "accountValue": 125945.17132,
+  "weekRoi": 1.6014081649
+ },
+ {
+  "address": "0x3bf60f28ce51154bdb0df979e2fc3e5fed22c080",
+  "accountValue": 269715.063631,
+  "weekRoi": 1.5993674512
+ },
+ {
+  "address": "0x8e096995c3e4a3f0bc5b3ea1cba94de2aa4d70c9",
+  "accountValue": 8727321.740134,
+  "weekRoi": 1.5758689348
+ },
+ {
+  "address": "0xed40cd74326d4eceff13c8a0508f23020c752d1e",
+  "accountValue": 153367.494372,
+  "weekRoi": 1.5532986883
+ },
+ {
+  "address": "0x8f3c142fb2126d855ad1ef6c13376c7a687d33a6",
+  "accountValue": 16215855.134749,
+  "weekRoi": 1.5404178303
+ },
+ {
+  "address": "0x69c80dfe946aa8ee9ff441ceadb44d386425e8db",
+  "accountValue": 207987.835726,
+  "weekRoi": 1.5376613969
+ },
+ {
+  "address": "0xb7ae6c2850230b7d903aebd95c1fb2a4d525369f",
+  "accountValue": 268267.493013,
+  "weekRoi": 1.5359664663
+ },
+ {
+  "address": "0x01c80f69cb27ff10506df825cff859ffc8721eb2",
+  "accountValue": 295865.658832,
+  "weekRoi": 1.5231993769
+ },
+ {
+  "address": "0x0d15dcc6d072210376f8aada78cec32efc8ddebe",
+  "accountValue": 159206.833007,
+  "weekRoi": 1.5006371508
+ },
+ {
+  "address": "0xb947763b6e64b4441b02562a63fda94f6b805162",
+  "accountValue": 406177.42857,
+  "weekRoi": 1.4916091626
+ },
+ {
+  "address": "0x0133e81fc20f8344707956517e7b629bf5a21ab0",
+  "accountValue": 103528.862532,
+  "weekRoi": 1.4902351168
+ },
+ {
+  "address": "0x429ef3951e3734f56f43d3066bc913b2b4a8a94a",
+  "accountValue": 156477.354986,
+  "weekRoi": 1.4877618212
+ },
+ {
+  "address": "0x6b8a3e5c1d6547a716c91d305b79b4b9b3fe9e53",
+  "accountValue": 500014.435969,
+  "weekRoi": 1.4875636903
+ },
+ {
+  "address": "0xbed3f7781c2f62c7aa058f885446041b14792ca0",
+  "accountValue": 224434.438396,
+  "weekRoi": 1.4706971139
+ },
+ {
+  "address": "0x6859da14835424957a1e6b397d8026b1d9ff7e1e",
+  "accountValue": 8767053.474591,
+  "weekRoi": 1.4527665218
+ },
+ {
+  "address": "0x9dcf7af1343c02a223a7e7c404bb42cc01b8d5f7",
+  "accountValue": 118138.519343,
+  "weekRoi": 1.4482863486
+ },
+ {
+  "address": "0xfa2735d918197006aee7c845b8a7b0104dff42a7",
+  "accountValue": 267679.53802,
+  "weekRoi": 1.439739667
+ },
+ {
+  "address": "0x9321d8117e73b0c79035f0e87debcfd8dbb1d75a",
+  "accountValue": 7765664.166768,
+  "weekRoi": 1.4376944564
+ },
+ {
+  "address": "0x56f804f3cd6ca50fb300648aee57670baca6c22f",
+  "accountValue": 341967.066738,
+  "weekRoi": 1.4350194147
+ },
+ {
+  "address": "0xacfa853566d3d5039c9aa209ba264f8c71a56a3c",
+  "accountValue": 122657.097947,
+  "weekRoi": 1.4349346908
+ },
+ {
+  "address": "0xd7f2e49d9cfe629e4134b65a8c41b3f2e5cd299f",
+  "accountValue": 2300924.099708,
+  "weekRoi": 1.4333914964
+ },
+ {
+  "address": "0xc4283daad8b94f76352b064a503932336d97de4c",
+  "accountValue": 290471.433364,
+  "weekRoi": 1.4215235466
+ },
+ {
+  "address": "0xa61e3a89cd56ca6ce51b5c8a5c28c93095557cfa",
+  "accountValue": 228472.930742,
+  "weekRoi": 1.4179577835
+ },
+ {
+  "address": "0x9a3bf39506de3fd281cebbab9dd52fbab37e696a",
+  "accountValue": 186338.604815,
+  "weekRoi": 1.4091049001
+ },
+ {
+  "address": "0xfeec88b13fc0be31695069f02bac18538a154e9c",
+  "accountValue": 557193.551572,
+  "weekRoi": 1.4075434932
+ },
+ {
+  "address": "0x083613880b7cd38340e83cf58dbf14ecc4f71234",
+  "accountValue": 140757.067198,
+  "weekRoi": 1.4039563513
+ },
+ {
+  "address": "0x022c2ef529433465dd120c1a163ed66ce300d2f2",
+  "accountValue": 162955.565362,
+  "weekRoi": 1.3942120481
+ },
+ {
+  "address": "0xdfe5195e7cc1a2eca9b0df09d4646472a8c4a402",
+  "accountValue": 703194.219483,
+  "weekRoi": 1.3908441932
+ },
+ {
+  "address": "0x5b7926214fe3be87ff011e8342d42b5fe67a8d29",
+  "accountValue": 316927.926683,
+  "weekRoi": 1.3705631466
+ },
+ {
+  "address": "0xefa8b98e6ee6234b2955281f273a97424c77e2f3",
+  "accountValue": 218251.824616,
+  "weekRoi": 1.3662267343
+ },
+ {
+  "address": "0xd9285a970b2f24a630ee3f288a8dfbd11cf30ef3",
+  "accountValue": 116699.332936,
+  "weekRoi": 1.3606744546
+ },
+ {
+  "address": "0x8505b64e66e1efd7129eb9b364b2c73abdd01821",
+  "accountValue": 681069.771629,
+  "weekRoi": 1.3528678293
+ },
+ {
+  "address": "0x0aa91765509599ca7f5119ff90e8e5b701a03939",
+  "accountValue": 2690579.6401980002,
+  "weekRoi": 1.3495493916
+ },
+ {
+  "address": "0xbdb0f45d9da67eab151508b15abc988f07ba5065",
+  "accountValue": 166471.281418,
+  "weekRoi": 1.3356894622
+ },
+ {
+  "address": "0x9bdce4593af401d8d62b69441d03768a02449ac5",
+  "accountValue": 335320.194022,
+  "weekRoi": 1.3311169709
+ },
+ {
+  "address": "0xaea8e3bd369217cc6e3e6abddf0da318fba8e59b",
+  "accountValue": 2252460.062723,
+  "weekRoi": 1.3294189449
+ },
+ {
+  "address": "0x94b60c2a5db13689bb06a73657ac1216424de5b3",
+  "accountValue": 947954.674972,
+  "weekRoi": 1.3287973377
+ },
+ {
+  "address": "0x4e38e0832fb129d2405ebdb7ec5ea60dfbe26b87",
+  "accountValue": 394633.216565,
+  "weekRoi": 1.3220583298
+ },
+ {
+  "address": "0x0974c5de591c3117a8820cffa69a8d406a391189",
+  "accountValue": 146178.141058,
+  "weekRoi": 1.3215648831
+ },
+ {
+  "address": "0xae3e330a82a7baf2cae75ef5f1d7f8c06e53f6ac",
+  "accountValue": 1268310.792215,
+  "weekRoi": 1.3213889853
+ },
+ {
+  "address": "0x7b8529dfd37b7483faae2bfd3051a52b32e9a23b",
+  "accountValue": 138137.131065,
+  "weekRoi": 1.3201334746
+ },
+ {
+  "address": "0x7272576274754b58d6c9e4bcd445d96631a314fe",
+  "accountValue": 108325.466256,
+  "weekRoi": 1.3144704956
+ },
+ {
+  "address": "0x3440f23a87f1950e7a88cd248fd270e92d1132c5",
+  "accountValue": 1384620.049587,
+  "weekRoi": 1.310057458
+ },
+ {
+  "address": "0xbfc79c444c41a74516bf31237ebf586a231480b4",
+  "accountValue": 4874515.911321,
+  "weekRoi": 1.3098288484
+ },
+ {
+  "address": "0xbe69e095e738eb7260ad795c554aba288e1f2adc",
+  "accountValue": 536015.350574,
+  "weekRoi": 1.3081279171
+ },
+ {
+  "address": "0x218a65e21eddeece7a9df38c6bbdd89f692b7da2",
+  "accountValue": 14706213.01204,
+  "weekRoi": 1.3014821836
+ },
+ {
+  "address": "0x041836d6c0617c694b70b57680f45905811076db",
+  "accountValue": 386127.668504,
+  "weekRoi": 1.2951730462
+ },
+ {
+  "address": "0x52aff2aafa35e9a7bb17755d2099d76753519eec",
+  "accountValue": 122009.160797,
+  "weekRoi": 1.2768220442
+ },
+ {
+  "address": "0x461cc78cc9ddd66b0778aea759bdf0866a5ad2f2",
+  "accountValue": 423140.665494,
+  "weekRoi": 1.2764460163
+ },
+ {
+  "address": "0x591dc00caa73658b99cbd5398484cf5e833dc3d5",
+  "accountValue": 282054.217575,
+  "weekRoi": 1.2723556389
+ },
+ {
+  "address": "0x8b800a3cedd06605d2ef8cb4ffeb44dac46fb060",
+  "accountValue": 378603.663396,
+  "weekRoi": 1.2675331665
+ },
+ {
+  "address": "0xc84b3f4b3fa29d38e60b318e5d8a84802ef7cbeb",
+  "accountValue": 1268588.855136,
+  "weekRoi": 1.2671126591
+ },
+ {
+  "address": "0x3acd5ce5f905125c512d442d5e80b061892fa012",
+  "accountValue": 169051.553245,
+  "weekRoi": 1.2653412899
+ },
+ {
+  "address": "0xf899937184168b1d9dee75acbaa3fef0f52888db",
+  "accountValue": 777449.524259,
+  "weekRoi": 1.264795898
+ },
+ {
+  "address": "0xf1b5bead2b33e11971cbefa556b3b62132e43836",
+  "accountValue": 283434.346209,
+  "weekRoi": 1.2581139142
+ },
+ {
+  "address": "0xed48b856556a69c7c40229c9c4c829b909257c9b",
+  "accountValue": 1029636.949933,
+  "weekRoi": 1.2449347649
+ },
+ {
+  "address": "0x40fb8cab1c759e43bce58efc8fc9e948645488a7",
+  "accountValue": 318397.482313,
+  "weekRoi": 1.2351502373
+ },
+ {
+  "address": "0x9be1d2128e17bd2860beae0bda32e22ff4b9df80",
+  "accountValue": 133316.348274,
+  "weekRoi": 1.2345336659
+ },
+ {
+  "address": "0xa189fea7d8be09e7a644d0e5ca19c548524894d7",
+  "accountValue": 153358.293325,
+  "weekRoi": 1.2309399577
+ },
+ {
+  "address": "0xddfe0b953e0c88aaa8f01f769ffeb8c856e80f51",
+  "accountValue": 774253.65528,
+  "weekRoi": 1.2288098835
+ },
+ {
+  "address": "0x9dea4d13ac1c469b7fe9049d43835df1be143ec0",
+  "accountValue": 1343186.213081,
+  "weekRoi": 1.2240323977
+ },
+ {
+  "address": "0x98ba1fb11b67178b7cfb95d73ef13f3b56998f60",
+  "accountValue": 579475.929557,
+  "weekRoi": 1.222833934
+ },
+ {
+  "address": "0x46d0a711484172bfa2acc1e3c03854652aad1136",
+  "accountValue": 103523.08358,
+  "weekRoi": 1.216785993
+ },
+ {
+  "address": "0xaeb5a922adc2101bd4e4dfbb366f153615485d6a",
+  "accountValue": 549251.969033,
+  "weekRoi": 1.2163849668
+ },
+ {
+  "address": "0x616d43c28a376d835d336383fd9423090651dbd6",
+  "accountValue": 148316.864562,
+  "weekRoi": 1.2139368345
+ },
+ {
+  "address": "0x86a71020d54e46b77b8a048e527e8b7b697a73d2",
+  "accountValue": 193911.242678,
+  "weekRoi": 1.2133244444
+ },
+ {
+  "address": "0x330433f8615c5ca8eaf8846fdae8a426336339fa",
+  "accountValue": 257942.080837,
+  "weekRoi": 1.2114288587
+ },
+ {
+  "address": "0x0b29b5dbcf2f50199af2d9314dd23528dda27ccf",
+  "accountValue": 328057.267297,
+  "weekRoi": 1.2061485194
+ },
+ {
+  "address": "0x203f4c410f3c35cead9f35b6de2f66e773d7f26e",
+  "accountValue": 559080.662624,
+  "weekRoi": 1.2033893052
+ },
+ {
+  "address": "0xfbe28a0bb38e52338dd5f1188cd22cebcdc3c8ea",
+  "accountValue": 909420.026348,
+  "weekRoi": 1.196456335
+ },
+ {
+  "address": "0xfa1690f2778f1f78c24da9f33eb63c8965293e84",
+  "accountValue": 100503.73506,
+  "weekRoi": 1.182591932
+ },
+ {
+  "address": "0x12f5f5ce07647f5e7bf9ea054ea119d1cbb85a9b",
+  "accountValue": 905493.848314,
+  "weekRoi": 1.175466805
+ },
+ {
+  "address": "0x4e4c73d4d73219aa3c3a9d1e8eecc87cde3ac826",
+  "accountValue": 100071.344788,
+  "weekRoi": 1.1737997954
+ },
+ {
+  "address": "0x08aba4a72d866c1fc1dda72508e0cd47388304ac",
+  "accountValue": 255888.160857,
+  "weekRoi": 1.1710606957
+ },
+ {
+  "address": "0x2bee414493be72c747edf347d42b198494fb0ba9",
+  "accountValue": 164866.222282,
+  "weekRoi": 1.1668900117
+ },
+ {
+  "address": "0xac7708a5c455f2304200e80ddaa95999ae4e1626",
+  "accountValue": 390028.933465,
+  "weekRoi": 1.1584341885
+ },
+ {
+  "address": "0x3a3056908a2f106026acd0c5b2fa20893f30f64e",
+  "accountValue": 103536.481995,
+  "weekRoi": 1.147447735
+ },
+ {
+  "address": "0x3c363e96d22c056d748f199fb728fc80d70e461a",
+  "accountValue": 2126851.750965,
+  "weekRoi": 1.1471828778
+ },
+ {
+  "address": "0x3dc908374e11623d8eb9f07dfc7a2e5e803a54b0",
+  "accountValue": 36255927.525866,
+  "weekRoi": 1.1440645546
+ },
+ {
+  "address": "0xb9f72b0a7fb7ec5fd010956a8aa78bf54780bb30",
+  "accountValue": 109890.196853,
+  "weekRoi": 1.1408963854
+ },
+ {
+  "address": "0xb3fe34bfb501665f4329915a7024ba5a6bec495f",
+  "accountValue": 1524967.162764,
+  "weekRoi": 1.1369642408
+ },
+ {
+  "address": "0xf191e8a1232aedbe9c2dc8895dd209d266714fac",
+  "accountValue": 256654.64145,
+  "weekRoi": 1.1310781223
+ },
+ {
+  "address": "0x2a11b1721fd2071d114732b510525c84ab429bce",
+  "accountValue": 110484.471776,
+  "weekRoi": 1.1256490297
+ },
+ {
+  "address": "0x306994efeaff1915e132a3ee28ffa5fc15ba2a89",
+  "accountValue": 462833.973048,
+  "weekRoi": 1.1237442579
+ },
+ {
+  "address": "0x060fa9a0b114e294ce551c95d6657b52b2aa5d04",
+  "accountValue": 164542.19223,
+  "weekRoi": 1.1214617793
+ },
+ {
+  "address": "0x63618d66c7a6a487491e2d0793f7b5b1c86485c0",
+  "accountValue": 175963.011329,
+  "weekRoi": 1.1187428836
+ },
+ {
+  "address": "0xbbdbd3053f9e47314b71844064e7ef66b1bd70a7",
+  "accountValue": 763610.294007,
+  "weekRoi": 1.1182512025
+ },
+ {
+  "address": "0x233e740c73fb0f5d55d84dd235fd11251e87eee2",
+  "accountValue": 176858.074329,
+  "weekRoi": 1.1167679302
+ },
+ {
+  "address": "0x89c3f959182b5cb3ebc60aa7a2b38462b8a7bb17",
+  "accountValue": 115563.688676,
+  "weekRoi": 1.1144785383
+ },
+ {
+  "address": "0x8f300feb1180c149b88e9a2473fc38e0d2d75db3",
+  "accountValue": 251639.404594,
+  "weekRoi": 1.1093381864
+ },
+ {
+  "address": "0x53b7a620aec3447c629d36bc8673381e6a49df0f",
+  "accountValue": 364140.152773,
+  "weekRoi": 1.1069038495
+ },
+ {
+  "address": "0xf62edeee17968d4c55d1c74936d2110333342f30",
+  "accountValue": 268527.992482,
+  "weekRoi": 1.1055494065
+ },
+ {
+  "address": "0x8c2b9fa87dce5c23c99508e93a697fcb0551df6c",
+  "accountValue": 376424.160264,
+  "weekRoi": 1.1049395826
+ },
+ {
+  "address": "0x1f887fd93c17a970819895978da55628d7658609",
+  "accountValue": 790576.255148,
+  "weekRoi": 1.1002226376
+ },
+ {
+  "address": "0x4f0a01badaa24f762cee620883f16c4460c06be0",
+  "accountValue": 1518862.518144,
+  "weekRoi": 1.098291391
+ },
+ {
+  "address": "0x6ec3ffb07f94b0716f376e7c8b01f01db82586db",
+  "accountValue": 282000.918256,
+  "weekRoi": 1.0857717047
+ },
+ {
+  "address": "0x6fadc31ce2fd163b1aeecbd43ef1293e5150430d",
+  "accountValue": 2280874.937386,
+  "weekRoi": 1.0811831253
+ },
+ {
+  "address": "0x77eeda199553e33b246e4b4666849b9ad0972902",
+  "accountValue": 18229553.274117,
+  "weekRoi": 1.0763188787
+ },
+ {
+  "address": "0x418aa6bf98a2b2bc93779f810330d88cde488888",
+  "accountValue": 2321374.083838,
+  "weekRoi": 1.0759363564
+ },
+ {
+  "address": "0x5db5286cec9a28d76feb4ee22e0722e6a6912b22",
+  "accountValue": 177140.950983,
+  "weekRoi": 1.0720449299
+ },
+ {
+  "address": "0xf849701dd1116269c84c07281216ff672b83c1bc",
+  "accountValue": 477901.602388,
+  "weekRoi": 1.0678570819
+ },
+ {
+  "address": "0x7d5c17cddaabc227c7d1a34ac7f6cdfda6985d48",
+  "accountValue": 482793.38728,
+  "weekRoi": 1.0575239117
+ },
+ {
+  "address": "0xe8e29c4af0afe0ba2303fd29ab9826d1d3fdaf53",
+  "accountValue": 283794.280651,
+  "weekRoi": 1.0571125168
+ },
+ {
+  "address": "0xc201f6eb6c95bad5b7a8e90667c8806cc6180b40",
+  "accountValue": 343458.813695,
+  "weekRoi": 1.0528076103
+ },
+ {
+  "address": "0xdc931389c5ba42f4ef6202a2b678564e1d3c1350",
+  "accountValue": 218871.61771,
+  "weekRoi": 1.0426806014
+ },
+ {
+  "address": "0x2c0a7cb687674487720f83542dcf1bdf5941c724",
+  "accountValue": 121891.583896,
+  "weekRoi": 1.0323246198
+ },
+ {
+  "address": "0x404ca2035b37bf2e83505134ebcf8d03babb5f03",
+  "accountValue": 1197621.053125,
+  "weekRoi": 1.02948702
+ },
+ {
+  "address": "0x001a1a5eb6800e78197b92a527b3ba8b8d5bfef6",
+  "accountValue": 1599686.561776,
+  "weekRoi": 1.0283797004
+ },
+ {
+  "address": "0xd90b7a6fa1748a1488d5309fee889cc7633278a5",
+  "accountValue": 148775.953802,
+  "weekRoi": 1.028191632
+ },
+ {
+  "address": "0x5a5ed3083d79f31f295bcdd71fdfb7a188132538",
+  "accountValue": 189569.381655,
+  "weekRoi": 1.0203123464
+ },
+ {
+  "address": "0xb6aef9cfb465011493c9978d2efebaf5abd166be",
+  "accountValue": 1832589.192413,
+  "weekRoi": 1.0127787466
+ },
+ {
+  "address": "0x9a80d88c21be60e870d07d852390e92d09223cf2",
+  "accountValue": 24130469.823719,
+  "weekRoi": 1.0108342405
+ }
+]

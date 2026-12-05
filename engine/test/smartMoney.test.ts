@@ -137,3 +137,11 @@ test('a slow positions refresh stops at its deadline instead of running for minu
   await makeSmartMoney(f, () => t).holdings('ETH');
   expect(calls.filter((c) => c === 'clearinghouseState').length).toBeLessThan(50);
 });
+
+test('a shipped candidate list replaces the leaderboard download (the demo profile, to stay small)', async () => {
+  const calls: string[] = [];
+  const sm = makeSmartMoney(fakeFetch(calls), Date.now, { candidates: [{ address: '0xa', accountValue: 1e6, weekRoi: 0.9 }, { address: '0xc', accountValue: 1e6, weekRoi: 0.3 }] });
+  const eth = await sm.holdings('ETH');
+  expect(calls).not.toContain('leaderboard');
+  expect(eth.map((h) => h.address)).toEqual(['0xa', '0xc']);
+});

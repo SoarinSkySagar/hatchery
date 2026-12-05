@@ -64,7 +64,11 @@ export function smartReading(holders: HoldingRead[]): { direction: 1 | -1; confi
   return { direction: net > 0 ? 1 : -1, confidence: Math.min(0.9, Math.abs(net)) * Math.min(1, n / 5), n, net };
 }
 
-export function makeSmartMoney(f: typeof fetch = fetch, nowMs: () => number = Date.now) {
+/**
+ * `opts.candidates`: a fixed list of winning accounts (a snapshot shipped with the code) instead of downloading the
+ * ~38 MB leaderboard; positions and fills are still read live. The demo profile uses it to stay within 512 MB.
+ */
+export function makeSmartMoney(f: typeof fetch = fetch, nowMs: () => number = Date.now, opts: { candidates?: SmartAccount[] } = {}) {
   let board: { at: number; accounts: SmartAccount[] } | null = null;
   let states: { at: number; byAddress: Map<string, { coin: string; size: number }[]> } | null = null;
   const fills = new Map<string, { at: number; list: { coin: string; usd: number; buy: boolean }[] }>();
@@ -76,6 +80,7 @@ export function makeSmartMoney(f: typeof fetch = fetch, nowMs: () => number = Da
   const info = async (body: object) => ok(await f(INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) }));
 
   async function candidates() {
+    if (opts.candidates) return opts.candidates;
     if (board && nowMs() - board.at < LEADERBOARD_TTL) return board.accounts;
     boardP ??= (async () => {
       const j = (await ok(await f(LEADERBOARD, { signal: AbortSignal.timeout(60_000) }))) as { leaderboardRows?: unknown[] };

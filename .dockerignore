@@ -1,4 +1,4 @@
-# Allowlist: only what the API needs. Never .env, data/ or keys.
+# Allowlist: only what the platform needs. Never .env, data/ or keys.
 *
 !package.json
 !pnpm-lock.yaml
@@ -9,3 +9,4 @@
 !engine/src
 !engine/scripts
 !config
+!templates
