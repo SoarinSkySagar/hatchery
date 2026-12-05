@@ -210,3 +210,14 @@ test('a node retired while its model call was running drops its result instead o
   });
   await expect(researchTick(deps, NEWS)).resolves.toBeNull();
 });
+
+test('a node retired during its debate drops its result at the next step instead of crashing', async () => {
+  let call = 0;
+  chat.mockImplementation(async () => {
+    call++;
+    if (call === 1) return JSON.stringify({ direction: 1, confidence: 0.7, topic: 'x', debate: 'Will HBAR rise?', split: ['etf flows', 'staking'] });
+    if (call === 2) { const t = tree(); delete t.nodes[NEWS]; env.ctx.store.save(t); }
+    return JSON.stringify({ argument: 'because', direction: 1, confidence: 0.6 });
+  });
+  await expect(researchTick(deps, NEWS)).resolves.toBeNull();
+});

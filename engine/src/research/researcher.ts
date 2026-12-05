@@ -37,10 +37,13 @@ const SYSTEM = `You are a research agent for a crypto trading desk. You get rece
 Reply with JSON only: {"direction": 1 or -1 (price up or down this epoch), "confidence": 0..1, "topic": "<=48 chars of a-z 0-9 space -", "split": ["sub-topic", ...] (optional, to dig deeper), "debate": "<one yes/no question>" (optional, if the evidence conflicts)}.`;
 
 /** Spend `n` of the node's compute and persist it. Returns false if it cannot afford it. */
+/** False once an epoch has retired the node (the tick's model calls take seconds; every reload re-checks). */
+const alive = (t: { nodes: Record<string, { status: string } | undefined> }, name: string) => t.nodes[name]?.status === 'active';
+
 function spend(ctx: EngineCtx, name: string, n: number): boolean {
   const tree = ctx.store.load()!;
-  const node = tree.nodes[name]!;
-  if ((node.compute ?? 0) < n) return false;
+  const node = tree.nodes[name];
+  if (!node || node.status !== 'active' || (node.compute ?? 0) < n) return false; // retired meanwhile: nothing to spend
   node.compute = (node.compute ?? 0) - n;
   ctx.store.save(tree);
   return true;
@@ -98,6 +101,7 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   if (canGrow && spec.intel.debate && typeof parsed.debate === 'string' && parsed.debate.length <= 200 && (node.compute ?? 0) >= 3 && spend(ctx, name, 3)) {
     const verdict = await runDebate(llm, parsed.debate, items.map((i) => i.title).join(' | '));
     const t2 = ctx.store.load()!;
+    if (!alive(t2, name)) return null;
     for (const side of ['bull', 'bear'] as const) queueName(deps, createTaskNode(t2, t2.nodes[name]!, `${side}-${label(parsed.debate)}`.slice(0, 30), 'debater', { side, topic: slug(parsed.debate), source }), node0.team ?? '');
     ctx.store.save(t2);
     if (verdict) ({ direction, confidence } = verdict);
@@ -106,6 +110,7 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   const splits = Array.isArray(parsed.split) ? parsed.split.filter((x): x is string => typeof x === 'string' && slug(x) !== '') : [];
   if (canGrow && splits.length > 0 && splits.length <= spec.intel.fanout) {
     const t3 = ctx.store.load()!;
+    if (!alive(t3, name)) return null;
     const host = t3.nodes[name]!;
     const share = Math.floor((host.compute ?? 0) / (splits.length + 1));
     if (share >= 1) {
@@ -123,6 +128,7 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
 
   // Report up to intel, and share with siblings on the peers topic (the host signs for task nodes)
   const t4 = ctx.store.load()!;
+  if (!alive(t4, name)) return null;
   const me = t4.nodes[name]!;
   const intel: AgentNode | undefined = ancestorWithRole(t4, me, 'intel');
   if (intel) {
