@@ -27,6 +27,15 @@ export function rootIdentity(env: Record<string, string>, op: { accountId: strin
     : { rootName: env.ENS_PARENT_NAME!, rootAccountId: op.accountId, rootKey: op.key };
 }
 
+/** The platform wallet's ENS adapter for names under ENS_PARENT_NAME, writing through that name's resolver. */
+export async function platformEns(env: Record<string, string>) {
+  const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL!) });
+  const abi = JSON.parse(readFileSync(new URL('../../abi/UserRegistryImpl.json', import.meta.url), 'utf8'));
+  const platformName = env.ENS_PARENT_NAME!;
+  const resolver = (await pub.readContract({ address: ETH_REGISTRY, abi, functionName: 'getResolver', args: [platformName.replace(/\.eth$/, '')] })) as Hex;
+  return createEnsAdapter({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: env.SEPOLIA_ROOT_KEY as Hex, resolver });
+}
+
 /**
  * Wire the engine to the real chains from the env. Needs HEDERA_*, SEPOLIA_*, ENS_PARENT_NAME, API_URL.
  * With `root` the tree belongs to a user's root agent (v3); the operator still pays Hedera fees and the platform wallet
@@ -36,13 +45,8 @@ export async function buildLiveCtx(env: Record<string, string>, dataDir: string,
   const release = acquireLock(dataDir); // one writer at a time
   const op = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!);
   const { rootName, rootAccountId, rootKey } = rootIdentity(env, op, root);
-  const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL!) });
-  const abi = JSON.parse(readFileSync(new URL('../../abi/UserRegistryImpl.json', import.meta.url), 'utf8'));
-  const platformName = env.ENS_PARENT_NAME!;
-  const resolver = (await pub.readContract({ address: ETH_REGISTRY, abi, functionName: 'getResolver', args: [platformName.replace(/\.eth$/, '')] })) as Hex;
-
   const key = env.SEPOLIA_ROOT_KEY as Hex;
-  const ens = createEnsAdapter({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: key, resolver });
+  const ens = await platformEns(env);
   const identity = createIdentity({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: key, ens });
   const store = fileStore(dataDir);
   const hedera = liveHedera(op.client);
