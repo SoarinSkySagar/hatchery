@@ -67,8 +67,18 @@ export interface AgentNode {
   connections?: { id: number; topic: string; account: string; inboundTopic: string }[];
   /** Buyer trader: conditional orders waiting for their price. */
   orders?: { side: 'buy' | 'sell'; trigger: number; usd: number; expires: number }[];
-  /** Epochs in a row below the reputation floor (research nodes). */
+  /** Epochs in a row below the reputation floor (research nodes; traders: below the score floor). */
   lowRepEpochs?: number;
+  // ---- evolution ----
+  /** When this generation of the node was born (unix seconds) and in which epoch: probation counts from here. */
+  bornAt?: number;
+  bornEpoch?: number;
+  /** Trader cut score: score x exp(30 x return), separate from the allocation rep. */
+  score?: number;
+  /** Unix seconds of the trader's last executed trade (the idle rule reads it; survives restarts). */
+  lastActiveAt?: number;
+  /** A reborn researcher's research focus, added to its search query. */
+  focus?: string;
 }
 
 /** An outside signal seller. `signalUrl` answers 402 with payment requirements, then the signal once paid. */

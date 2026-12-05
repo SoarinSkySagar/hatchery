@@ -324,3 +324,48 @@ test('a sell still fits after a day of buys: the guard counts it in asset units'
   await traderV2Tick(deps, T('spot'));
   expect(v.calls).toEqual(['spot:sell:0.05']);
 });
+
+const setGenome = (name: string, g: Record<string, number>) => { const t = tree(); t.nodes[name]!.genome = g; env.ctx.store.save(t); };
+
+test('genome size scales the exposure', async () => {
+  v.holdings = 0;
+  setGenome(T('spot'), { size: 0.5 });
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual(['draw:8', 'spot:buy:8']); // exposure 20 x size 0.5 x confidence 0.8
+});
+
+test('genome cool scales the cooldown', async () => {
+  v.holdings = 0;
+  deps.cooldownSec = 600;
+  const t = tree(); t.nodes[T('spot')]!.lastActionAt = Math.floor(Date.now() / 1000) - 400; env.ctx.store.save(t);
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual([]); // 400 s < 600 s
+  setGenome(T('spot'), { cool: 0.5 });
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls.length).toBeGreaterThan(0); // 400 s > 300 s
+});
+
+test('genome minConf overrides the desk threshold', async () => {
+  v.holdings = 0;
+  setGenome(T('spot'), { minConf: 0.45 });
+  brief(forecast(1, 0.5));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls.length).toBeGreaterThan(0);
+});
+
+test('a successful action sets lastActiveAt, a rejection does not', async () => {
+  v.holdings = 0;
+  const bad = venue(); bad.spot = async () => { throw new Error('OverDailyCap'); };
+  deps.venues.hedera = bad;
+  brief(forecast(1, 0.9));
+  await traderV2Tick(deps, T('spot'));
+  expect(tree().nodes[T('spot')]!.lastActiveAt).toBeUndefined();
+  deps.venues.hedera = venue();
+  const t = tree(); t.nodes[T('spot')]!.lastActionAt = 0; env.ctx.store.save(t);
+  brief(forecast(1, 0.9));
+  await traderV2Tick(deps, T('spot'));
+  expect(tree().nodes[T('spot')]!.lastActiveAt).toBeGreaterThan(0);
+});

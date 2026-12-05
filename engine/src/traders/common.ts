@@ -79,7 +79,9 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
   }
   const rho = tree.risk?.rho ?? 1;
   const depth = venue.depthUsd ? await venue.depthUsd().catch(() => null) : null;
-  const cooling = (deps.cooldownSec ?? 0) > 0 && Math.floor(Date.now() / 1000) - (node.lastActionAt ?? 0) < (deps.cooldownSec ?? 0);
+  // the genome scales the cooldown and the exposure; a node without one behaves as before
+  const cool = (deps.cooldownSec ?? 0) * (node.genome?.cool ?? 1);
+  const cooling = cool > 0 && Math.floor(Date.now() / 1000) - (node.lastActionAt ?? 0) < cool;
   const key = deps.ctx.store.keys.get(name);
   const room = venue.swapDailyLeft ? await venue.swapDailyLeft(node.evmAddress).catch(() => null) : null;
   return {
@@ -87,7 +89,7 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
     cash: val.parts.usd ?? 0,
     holdings: spec.asset === 'HBAR' ? (val.parts.hbar ?? 0) : (val.parts.eth ?? 0),
     remaining: await venue.remaining(node.evmAddress),
-    E: exposure(node.risk, val.usd, rho),
+    E: exposure(node.risk, val.usd, rho) * (node.genome?.size ?? 1),
     maxTrade: depth ? depth * MAX_DEPTH_SHARE : Infinity,
     cooling,
     swapRoom: room ?? Infinity,
@@ -129,7 +131,7 @@ export async function act(deps: V2Deps, s: Situation, decision: Record<string, u
     const out = await run();
     await logTo(deps, s.node.name, 'action', { ...decision, out: typeof out === 'string' ? out : undefined }, typeof out === 'string' ? out : undefined);
     const t = deps.ctx.store.load()!;
-    t.nodes[s.node.name]!.lastActionAt = Math.floor(Date.now() / 1000);
+    t.nodes[s.node.name]!.lastActionAt = t.nodes[s.node.name]!.lastActiveAt = Math.floor(Date.now() / 1000);
     deps.ctx.store.save(t);
   } catch (e) {
     await logTo(deps, s.node.name, 'refused', { reason: 'rejected-on-chain', error: String(e).slice(0, 160), decision });
@@ -145,7 +147,7 @@ export const confident = (f: Forecast, min = MIN_CONFIDENCE) => f.confidence >= 
 /** Common gate: confident enough and not cooling down. Logs why when not. */
 export async function ready(deps: V2Deps, s: Situation, f: Forecast): Promise<boolean> {
   const spec = deps.ctx.store.load()?.desks?.[s.node.team ?? ''] as { trading?: { minConfidence?: number } } | undefined;
-  if (!confident(f, spec?.trading?.minConfidence ?? MIN_CONFIDENCE)) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'low-confidence' }); return false; }
+  if (!confident(f, s.node.genome?.minConf ?? spec?.trading?.minConfidence ?? MIN_CONFIDENCE)) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'low-confidence' }); return false; }
   if (s.cooling) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'cooldown' }); return false; }
   return true;
 }
