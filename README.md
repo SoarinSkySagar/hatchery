@@ -86,7 +86,7 @@ pnpm -C engine tsx scripts/serve.ts            # API on :8787 (ACTIONS=off for r
 npm --prefix web install && npm --prefix web run dev   # dashboard on :5173
 ```
 
-**Hosted site and the API in Docker.** The site is on Vercel at <https://hatchery-iota.vercel.app> (it reads `http://localhost:8787` by default; add `?api=<url>` to read another backend, remembered in your browser). Run the read-only API as a container (code only in the image; the data directory is mounted read-only and nothing secret is passed):
+**Hosted site and the API in Docker.** The site is on Vercel at <https://hatchery-iota.vercel.app> (it reads `http://localhost:8787` by default; add `?api=<url>` to read another backend's public trees, remembered in your browser; sign-in, signup and the session token always go to the API the site was built for, `VITE_API_URL`). Run the read-only API as a container (code only in the image; the data directory is mounted read-only and nothing secret is passed):
 
 ```bash
 docker build -t hatchery-api .

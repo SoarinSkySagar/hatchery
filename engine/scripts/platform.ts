@@ -194,7 +194,7 @@ const stop = async (code: number) => {
   for (const e of engines.values()) e.halt();
   const closing = app.close().catch(() => undefined);
   const work = Promise.all([...[...engines.values()].map((e) => e.idle()), signups.idle()]).then(() => true);
-  const finished = await Promise.race([work, new Promise<false>((r) => setTimeout(() => r(false), STOP_WAIT_MS).unref())]);
+  const finished = await Promise.race([work, new Promise<false>((r) => setTimeout(() => r(false), STOP_WAIT_MS))]);
   if (!finished) console.log(`[platform] still busy after ${STOP_WAIT_MS / 1000}s; stopping anyway`);
   for (const e of engines.values()) {
     try { e.close(); } catch { /* already closed */ }
