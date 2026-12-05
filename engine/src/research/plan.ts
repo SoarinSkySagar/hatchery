@@ -43,6 +43,9 @@ export async function planDecision(llm: Llm, asset: 'ETH' | 'HBAR', g: PlanGroup
     ]);
     const p = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { direction?: unknown; confidence?: unknown; reasoning?: unknown };
     if ((p.direction !== 1 && p.direction !== -1) || typeof p.confidence !== 'number' || !(p.confidence >= 0 && p.confidence <= 1)) throw new Error('bad plan');
+    // when every group points the same way the model may weigh them, not reverse them
+    const dirs = new Set(present.map((f) => f.direction));
+    if (relation !== 'conflict' && dirs.size === 1 && !dirs.has(p.direction)) throw new Error('plan reverses the groups');
     let confidence = Math.min(p.confidence, maxConf);
     if (relation === 'conflict') confidence = Math.min(confidence, 0.5);
     return { direction: p.direction, confidence, relation, reasoning: typeof p.reasoning === 'string' ? p.reasoning.slice(0, 400) : '', fallback: false };

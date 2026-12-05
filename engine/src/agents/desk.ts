@@ -30,14 +30,19 @@ export async function intelTick(deps: V2Deps, name: string): Promise<void> {
   intelStates.set(deps.cursors, byDeps);
   let st = byDeps.get(name);
   if (!st || st.epoch !== tree.epoch) byDeps.set(name, (st = { epoch: tree.epoch, latest: new Map(), pending: false, lastPlanAt: st?.lastPlanAt ?? 0 }));
+  const group = (f: Forecast) => (f.by.startsWith('peer:') ? 'outside' : (tree.nodes[f.by]?.source ?? tree.nodes[f.by]?.topic));
+  // social is not part of the decision, so a social post alone is no reason to plan again
+  const decides = (f: Forecast) => ['smart', 'news', 'outside'].includes(group(f) ?? '');
   for (const m of await readNew(deps, name, intel.topics.reports!)) {
     const f = Forecast.safeParse(m.json);
     if (!f.success) {
       await logTo(deps, name, 'report-rejected', { seq: m.seq, issues: f.error.issues.slice(0, 2).map((i) => i.message) });
       continue;
     }
+    // only this epoch's calls: after a restart the topic is read from the start, and old calls must not vote
+    if (f.data.epoch !== tree.epoch) continue;
     st.latest.set(f.data.by, f.data);
-    st.pending = true;
+    if (decides(f.data)) st.pending = true;
   }
   // Outside forecasts the embassy bought: read-only (reports topic of the embassy), validated by the scout. They reach
   // money only through this step.
@@ -46,7 +51,7 @@ export async function intelTick(deps: V2Deps, name: string): Promise<void> {
   if (embTopic && spec) {
     for (const m of await readNew(deps, name, embTopic)) {
       const r = EmbassyReport.safeParse(m.json);
-      if (r.success && r.data.kind === 'outside-forecast' && r.data.forecast.asset === spec.asset && tree.peers?.[r.data.peer]) {
+      if (r.success && r.data.kind === 'outside-forecast' && r.data.forecast.asset === spec.asset && tree.peers?.[r.data.peer] && r.data.forecast.epoch === tree.epoch) {
         st.latest.set(r.data.forecast.by, r.data.forecast);
         st.pending = true;
       }
@@ -56,8 +61,8 @@ export async function intelTick(deps: V2Deps, name: string): Promise<void> {
   if (!st.pending || !spec || nowSec - st.lastPlanAt < PLAN_EVERY_SEC) return;
 
   const weight = (by: string) => (by.startsWith('peer:') ? 0.5 * (tree.peers?.[by.slice(5)]?.rep ?? 0) : (tree.nodes[by]?.rep ?? 1));
-  const group = (f: Forecast) => (f.by.startsWith('peer:') ? 'outside' : (tree.nodes[f.by]?.source ?? tree.nodes[f.by]?.topic));
-  const all = [...st.latest.values()];
+  // a node retired since it reported (an epoch closed its branch) no longer votes
+  const all = [...st.latest.values()].filter((f) => f.by.startsWith('peer:') || tree.nodes[f.by]?.status === 'active');
   const of = (g: string) => all.filter((f) => group(f) === g);
   const smart = of('smart'), news = of('news'), outside = of('outside');
   st.pending = false;

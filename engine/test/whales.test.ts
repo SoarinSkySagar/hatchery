@@ -72,3 +72,26 @@ test('a failing source is skipped', async () => {
   const items = await makeWhales(fake([], { fail: 'mempool.space' }), () => NOW).items('ETH');
   expect(items.length).toBeGreaterThan(0); // headlines still there
 });
+
+test('HBAR holders are the largest by balance, not the newest accounts', async () => {
+  const calls: string[] = [];
+  const accounts = Array.from({ length: 30 }, (_, i) => ({ account: `0.0.${1000 + i}`, balance: (50e6 + i * 1e6) * 1e8 }));
+  const f = (async (url: string) => {
+    if (url.includes('account.balance')) { calls.push('list'); return new Response(JSON.stringify({ balances: [...accounts].reverse() })); }
+    if (url.includes('account.id')) { calls.push(url.split('account.id=')[1]!.split('&')[0]!); return new Response(JSON.stringify({ balances: [{ balance: 1 }] })); }
+    if (url.includes('news.google.com')) return new Response('<rss></rss>');
+    return new Response('[]');
+  }) as unknown as typeof fetch;
+  await makeWhales(f, () => NOW).items('HBAR');
+  const looked = calls.filter((c) => c.startsWith('0.0.'));
+  expect(looked).toHaveLength(25);
+  expect(looked).not.toContain('0.0.1000'); // the five smallest are left out
+  expect(looked).toContain('0.0.1029');
+});
+
+test('concurrent readers share one whale refresh', async () => {
+  const calls: string[] = [];
+  const w = makeWhales(fake(calls), () => NOW);
+  await Promise.all([w.items('ETH'), w.items('ETH')]);
+  expect(calls.filter((c) => c.includes('news.google.com'))).toHaveLength(2); // one refresh: two searches
+});

@@ -164,7 +164,7 @@ test('a paused or exited trader does not act', async () => {
 test('intel merges its researchers reports by reputation and desk turns them into a brief for traders', async () => {
   const intel = tree().nodes[`intel.${D}`]!;
   const t = tree(); t.nodes[`news.${intel.name}`]!.rep = 3; env.ctx.store.save(t);
-  const f = (by: string, d: 1 | -1) => ({ ...forecast(d, 0.6), by });
+  const f = (by: string, d: 1 | -1) => ({ ...forecast(d, 0.6), by, epoch: 0 }); // researchers stamp the current epoch
   env.topics.set(intel.topics.reports!, [f(`news.${intel.name}`, -1), f(`social.${intel.name}`, 1)]);
   await intelTick(deps, intel.name);
   const deskReports = env.topics.get(tree().nodes[D]!.topics.reports!)!;

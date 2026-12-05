@@ -269,3 +269,10 @@ test('the durable news researcher reads whale items with its headlines; social d
   await researchTick(deps, 'social.intel.hbar-desk.hatchery.eth');
   expect(JSON.stringify(chat.mock.calls[1])).not.toContain('Dormant BTC whale');
 });
+
+test('whale items alone never make a forecast: the desk query must find something first', async () => {
+  deps.whales = { items: async () => [{ title: 'Dormant BTC whale moved', url: 'https://w', hash: 'c'.repeat(64) }] };
+  deps.fetchSource = async () => ({ items: [] });
+  expect(await researchTick(deps, NEWS)).toBeNull();
+  expect(chat).not.toHaveBeenCalled();
+});

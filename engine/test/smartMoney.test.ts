@@ -94,3 +94,46 @@ test('the leaderboard and positions are cached', async () => {
 test('a source that is down gives no holdings instead of throwing', async () => {
   expect(await makeSmartMoney(fakeFetch([], { fail: true })).holdings('ETH')).toEqual([]);
 });
+
+test('concurrent readers share one download of the leaderboard and one round of positions', async () => {
+  const calls: string[] = [];
+  const sm = makeSmartMoney(fakeFetch(calls));
+  await Promise.all([sm.holdings('ETH'), sm.holdings('ETH'), sm.holdings('HBAR')]);
+  expect(calls.filter((c) => c === 'leaderboard')).toHaveLength(1);
+  expect(calls.filter((c) => c.startsWith('clearinghouseState'))).toHaveLength(3);
+});
+
+test('an empty leaderboard is not kept for 6 hours', async () => {
+  const calls: string[] = [];
+  let empty = true;
+  const f = (async (url: string, init?: { body?: string }) => (url.includes('stats-data') && empty ? (calls.push('leaderboard'), new Response('{}')) : fakeFetch(calls)(url, init as never))) as unknown as typeof fetch;
+  const sm = makeSmartMoney(f);
+  expect(await sm.holdings('ETH')).toEqual([]);
+  empty = false;
+  expect((await sm.holdings('ETH')).length).toBeGreaterThan(0);
+});
+
+test('a failed fills read (HTTP 429) is not cached as no fills', async () => {
+  const calls: string[] = [];
+  let limited = true;
+  const base = fakeFetch(calls);
+  const f = (async (url: string, init?: { body?: string }) => (init?.body?.includes('userFillsByTime') && limited ? new Response('{"error":"rate limited"}', { status: 429 }) : base(url, init as never))) as unknown as typeof fetch;
+  const sm = makeSmartMoney(f);
+  expect((await sm.holdings('ETH'))[0]!.buyUsd).toBe(0);
+  limited = false;
+  expect((await sm.holdings('ETH'))[0]!.buyUsd).toBe(1000);
+});
+
+test('a slow positions refresh stops at its deadline instead of running for minutes', async () => {
+  const calls: string[] = [];
+  let t = 0;
+  const many = Array.from({ length: 50 }, (_, i) => row(`0x${i}`, { weekRoi: 0.1 + i / 100 }));
+  const f = (async (url: string, init?: { body?: string }) => {
+    if (url.includes('stats-data')) return new Response(JSON.stringify({ leaderboardRows: many }));
+    calls.push(JSON.parse(init!.body!).type);
+    t += 30_000; // every positions call takes 30 s
+    return new Response(JSON.stringify({ assetPositions: [] }));
+  }) as unknown as typeof fetch;
+  await makeSmartMoney(f, () => t).holdings('ETH');
+  expect(calls.filter((c) => c === 'clearinghouseState').length).toBeLessThan(50);
+});

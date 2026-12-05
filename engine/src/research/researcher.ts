@@ -69,9 +69,10 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   // a reborn researcher adds its focus; if that narrows the search to nothing it reads the plain query
   let { items } = await read(source, node0.focus ? `${query} ${node0.focus}` : query);
   if (items.length === 0 && node0.focus) ({ items } = await read(source, query));
-  // old and very large whales are tracked inside the news group only (its durable researcher, not its branches)
-  if (source === 'news' && !node0.source && deps.whales) items = [...items, ...(await deps.whales.items(spec.asset).catch(() => []))];
   if (items.length === 0) return null;
+  // old and very large whales are tracked inside the news group only (its durable researcher, not its branches); they
+  // join headlines the desk's own query found, and never make a forecast on their own
+  if (source === 'news' && !node0.source && deps.whales) items = [...items, ...(await deps.whales.items(spec.asset).catch(() => []))];
   if (!spend(ctx, name, 1)) return null;
 
   let market: { price: number; change24hPct: number; note: string } | undefined;

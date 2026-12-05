@@ -22,6 +22,7 @@ const HBAR_MOVE = 5e6;
 
 export function makeWhales(f: typeof fetch = fetch, nowMs: () => number = Date.now) {
   const cache = new Map<string, { at: number; items: SourceItem[] }>();
+  const inflight = new Map<string, Promise<SourceItem[]>>();
   const json = async (url: string) => (await f(url, { signal: AbortSignal.timeout(15_000) })).json();
   const safe = async <T>(p: () => Promise<T[]>): Promise<T[]> => { try { return await p(); } catch { return []; } };
 
@@ -40,7 +41,9 @@ export function makeWhales(f: typeof fetch = fetch, nowMs: () => number = Date.n
   }
 
   async function hbarHolders(): Promise<SourceItem[]> {
-    const top = (await json(`${MIRROR}/balances?account.balance=gte:${HBAR_WHALE_TINYBARS}&limit=25&order=desc`)) as { balances?: { account: string; balance: number }[] };
+    // the mirror sorts by account id, not balance: read a page and keep the 25 largest
+    const page = (await json(`${MIRROR}/balances?account.balance=gte:${HBAR_WHALE_TINYBARS}&limit=100&order=desc`)) as { balances?: { account: string; balance: number }[] };
+    const top = { balances: [...(page.balances ?? [])].sort((a, b) => b.balance - a.balance).slice(0, 25) };
     const then = Math.floor(nowMs() / 1000 - 86_400);
     const out: SourceItem[] = [];
     for (const b of top.balances ?? []) {
@@ -60,6 +63,18 @@ export function makeWhales(f: typeof fetch = fetch, nowMs: () => number = Date.n
     async items(asset: 'ETH' | 'HBAR'): Promise<SourceItem[]> {
       const c = cache.get(asset);
       if (c && nowMs() - c.at < TTL) return c.items;
+      // desks tick together: one refresh per asset in flight, shared
+      let p = inflight.get(asset);
+      if (!p) {
+        p = refresh(asset).finally(() => inflight.delete(asset));
+        inflight.set(asset, p);
+      }
+      return p;
+    },
+  };
+
+  async function refresh(asset: 'ETH' | 'HBAR'): Promise<SourceItem[]> {
+    {
       const onChain = [...(await safe(dormantBtc)), ...(asset === 'HBAR' ? await safe(hbarHolders) : [])];
       const heads = [
         ...(await safe(() => news(`${asset === 'ETH' ? 'ethereum' : 'hbar'} whale`, f))).slice(0, 2),
@@ -68,6 +83,6 @@ export function makeWhales(f: typeof fetch = fetch, nowMs: () => number = Date.n
       const items = [...onChain, ...heads].slice(0, MAX_ITEMS);
       cache.set(asset, { at: nowMs(), items });
       return items;
-    },
-  };
+    }
+  }
 }

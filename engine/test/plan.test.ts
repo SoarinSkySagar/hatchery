@@ -95,3 +95,40 @@ test('at most one planning call per 240 s; forecasts that arrive meanwhile wait 
     vi.useRealTimers();
   }
 });
+
+test('the model cannot reverse a direction every group agrees on', async () => {
+  const r = await planDecision(llmSaying({ direction: -1, confidence: 0.6, relation: 'agree', reasoning: 'contrarian' }), 'HBAR', {
+    smart: fc('s', 1, 0.6), news: [{ topic: 'up', direction: 1, confidence: 0.6, rep: 1 }], newsMerged: fc('n', 1, 0.6), outside: null,
+  });
+  expect(r).toMatchObject({ direction: 1, fallback: true });
+});
+
+test('forecasts from another epoch or from retired nodes are not part of the plan', async () => {
+  const llm = llmSaying({ direction: 1, confidence: 0.6, relation: 'one-sided', reasoning: 'r' });
+  const t = tree();
+  const { createTaskNode } = await import('../src/tree/taskNodes');
+  const gone = createTaskNode(t, t.nodes[`news.${I}`]!, 'gone', 'researcher', { source: 'news' });
+  gone.status = 'pruned';
+  t.epoch = 3;
+  env.ctx.store.save(t);
+  post({ ...fc(`news.${I}`, -1, 0.9), epoch: 2 }, { ...fc(gone.name, -1, 0.9), epoch: 3 });
+  await intelTick(depsWith(llm), I);
+  expect(llm.chat).not.toHaveBeenCalled();
+  expect(deskReports()).toHaveLength(0);
+});
+
+test('a social post alone does not trigger another planning call', async () => {
+  vi.useFakeTimers({ now: 1_800_000_000_000 });
+  try {
+    const llm = llmSaying({ direction: 1, confidence: 0.6, relation: 'one-sided', reasoning: 'r' });
+    const deps = depsWith(llm);
+    post(fc(`news.${I}`, 1, 0.6));
+    await intelTick(deps, I);
+    post(fc(`social.${I}`, -1, 0.9));
+    vi.advanceTimersByTime(300_000);
+    await intelTick(deps, I);
+    expect(llm.chat).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

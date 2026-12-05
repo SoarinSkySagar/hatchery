@@ -25,6 +25,8 @@ const LEADERBOARD_TTL = 6 * 3600_000;
 const STATE_TTL = 15 * 60_000;
 const MAX_CANDIDATES = 200;
 const MAX_HOLDERS = 20;
+/** A positions refresh stops starting new requests after this long (a hung API must not hold a researcher for minutes). */
+const REFRESH_DEADLINE = 90_000;
 
 type Window = { pnl: string; roi: string; vlm: string };
 const num = (x: unknown) => (Number.isFinite(Number(x)) ? Number(x) : NaN);
@@ -66,19 +68,35 @@ export function makeSmartMoney(f: typeof fetch = fetch, nowMs: () => number = Da
   let board: { at: number; accounts: SmartAccount[] } | null = null;
   let states: { at: number; byAddress: Map<string, { coin: string; size: number }[]> } | null = null;
   const fills = new Map<string, { at: number; list: { coin: string; usd: number; buy: boolean }[] }>();
-  const info = async (body: object) => (await f(INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })).json();
+  // Every desk's researcher ticks at the same moment: one refresh in flight is shared, never repeated per desk
+  let boardP: Promise<SmartAccount[]> | null = null;
+  let statesP: Promise<Map<string, { coin: string; size: number }[]>> | null = null;
+  const fillsP = new Map<string, Promise<{ coin: string; usd: number; buy: boolean }[]>>();
+  const ok = async (r: Response) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+  const info = async (body: object) => ok(await f(INFO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) }));
 
   async function candidates() {
     if (board && nowMs() - board.at < LEADERBOARD_TTL) return board.accounts;
-    const j = (await (await f(LEADERBOARD, { signal: AbortSignal.timeout(60_000) })).json()) as { leaderboardRows?: unknown[] };
-    board = { at: nowMs(), accounts: pickCandidates(j.leaderboardRows ?? []) };
-    return board.accounts;
+    boardP ??= (async () => {
+      const j = (await ok(await f(LEADERBOARD, { signal: AbortSignal.timeout(60_000) }))) as { leaderboardRows?: unknown[] };
+      const accounts = pickCandidates(j.leaderboardRows ?? []);
+      board = accounts.length ? { at: nowMs(), accounts } : null; // an empty board is not kept: try again next tick
+      return accounts;
+    })().finally(() => { boardP = null; });
+    return boardP;
   }
 
   async function positions(accounts: SmartAccount[]) {
     if (states && nowMs() - states.at < STATE_TTL) return states.byAddress;
+    statesP ??= refreshPositions(accounts).finally(() => { statesP = null; });
+    return statesP;
+  }
+
+  async function refreshPositions(accounts: SmartAccount[]) {
     const byAddress = new Map<string, { coin: string; size: number }[]>();
+    const started = nowMs();
     for (let i = 0; i < accounts.length; i += 5) {
+      if (nowMs() - started > REFRESH_DEADLINE) break;
       await Promise.all(accounts.slice(i, i + 5).map(async (a) => {
         try {
           const s = (await info({ type: 'clearinghouseState', user: a.address })) as { assetPositions?: { position: { coin: string; szi: string } }[] };
@@ -93,13 +111,21 @@ export function makeSmartMoney(f: typeof fetch = fetch, nowMs: () => number = Da
   async function fillsOf(address: string) {
     const c = fills.get(address);
     if (c && nowMs() - c.at < STATE_TTL) return c.list;
-    let list: { coin: string; usd: number; buy: boolean }[] = [];
-    try {
-      const j = (await info({ type: 'userFillsByTime', user: address, startTime: nowMs() - 86_400_000 })) as { coin: string; px: string; sz: string; side: string }[];
-      list = (Array.isArray(j) ? j : []).map((x) => ({ coin: x.coin, usd: num(x.px) * num(x.sz), buy: x.side === 'B' })).filter((x) => Number.isFinite(x.usd));
-    } catch { /* no fills term for this account */ }
-    fills.set(address, { at: nowMs(), list });
-    return list;
+    let p = fillsP.get(address);
+    if (!p) {
+      p = (async () => {
+        try {
+          const j = (await info({ type: 'userFillsByTime', user: address, startTime: nowMs() - 86_400_000 })) as { coin: string; px: string; sz: string; side: string }[];
+          const list = (Array.isArray(j) ? j : []).map((x) => ({ coin: x.coin, usd: num(x.px) * num(x.sz), buy: x.side === 'B' })).filter((x) => Number.isFinite(x.usd));
+          fills.set(address, { at: nowMs(), list });
+          return list;
+        } catch {
+          return []; // no fills term this time; not cached, so the next tick tries again
+        }
+      })().finally(() => fillsP.delete(address));
+      fillsP.set(address, p);
+    }
+    return p;
   }
 
   return {
@@ -107,6 +133,7 @@ export function makeSmartMoney(f: typeof fetch = fetch, nowMs: () => number = Da
     async holdings(coin: 'ETH' | 'HBAR'): Promise<HoldingRead[]> {
       try {
         const accounts = await candidates();
+        if (accounts.length === 0) return [];
         const pos = await positions(accounts);
         const holders = accounts.filter((a) => pos.get(a.address)?.some((p) => p.coin === coin)).slice(0, MAX_HOLDERS);
         return await Promise.all(holders.map(async (a) => {
