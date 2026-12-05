@@ -32,6 +32,8 @@ export class Runner {
     const tree = this.deps.ctx.store.load();
     const node = tree?.nodes[name];
     if (!node || this.busy.has(name)) return;
+    // a stopped trader or pruned researcher keeps its timer and is skipped until an epoch rebirths it
+    if (this.venues && (node.role === 'trader' || node.role === 'researcher') && node.status !== 'active') return;
     this.busy.add(name);
     try {
       const v2 = this.venues ? { ...this.deps, venues: this.venues, cooldownSec: this.cooldownSec } : null;
@@ -59,7 +61,9 @@ export class Runner {
     if (!tree) throw new Error('tree not initialised');
     for (const n of Object.values(tree.nodes)) {
       if (onlyTeams && n.team && !onlyTeams.includes(n.team)) continue; // e.g. leave the old v1 teams alone
-      if (n.status !== 'active' || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher', 'embassy', 'scout', 'purse'].includes(n.role)) continue;
+      // durable traders and researchers get a timer whatever their status: an epoch may rebirth them mid-run
+      const reborn = (n.role === 'trader' || n.role === 'researcher') && (n.status === 'stopped' || n.status === 'pruned');
+      if ((n.status !== 'active' && !reborn) || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher', 'embassy', 'scout', 'purse'].includes(n.role)) continue;
       if (n.durable === false) continue; // task nodes are ticked by their durable host's schedule below
       const every = n.role === 'utility' ? seconds(tree.stacks?.[n.team ?? '']?.utility.every ?? '60s')
         : n.role === 'elder' || n.role === 'intel' || n.role === 'embassy' ? 60 : n.role === 'researcher' ? 300 : n.instrument || n.role === 'scout' || n.role === 'purse' ? 30 : 15;

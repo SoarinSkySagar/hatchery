@@ -18,7 +18,7 @@ import { EnsQueue } from '../src/tree/ensQueue';
 
 /**
  * The earning test: run every agent for a while on the testnets and measure honestly whether the desks make money.
- * usage: tsx scripts/run-live.ts [--hours 3] [--epoch-min 30] [--report-min 10] [--cooldown-sec 600] [--slow-writes-every 1] [--label name]
+ * usage: tsx scripts/run-live.ts [--hours 3] [--epoch-min 30] [--report-min 10] [--cooldown-sec 600] [--slow-writes-every 1] [--probation-min 60] [--idle-min 120] [--label name]
  * Prints REPORT lines and appends them to data/experiments/<label>.jsonl.
  */
 const arg = (name: string, def: number) => (process.argv.includes(name) ? Number(process.argv[process.argv.indexOf(name) + 1]) : def);
@@ -31,6 +31,8 @@ const slowEvery = arg('--slow-writes-every', 1);
 let epochCount = 0;
 const reportMin = arg('--report-min', 10);
 const keeperMin = arg('--keeper-min', 3);
+// tree evolution: no cut before this trial (and 3 epochs); a trader with nothing held and no trade this long is cut
+const evolve = { probationSec: arg('--probation-min', 60) * 60, idleSec: arg('--idle-min', 120) * 60 };
 
 const env = readEnv();
 const dataDir = new URL('../../data', import.meta.url).pathname;
@@ -132,7 +134,7 @@ const timers = [
     epochDone = new Promise<void>((r) => { finish = r; });
     try {
     const ended = tree().epoch; // the epoch that just ended
-    const s = await runEpochV2(ctx, { venues, ensQueue, feedback, computePool: 150, writeEns: true, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15), skipSlowWrites: ++epochCount % slowEvery !== 0, onPhase: (n, ms) => { if (n !== 'start') console.log(`EPOCH-PHASE ${n} ${(ms / 1000).toFixed(1)}s`); }, onTrader: (n, ms, w) => console.log(`EPOCH-TRADER ${n.split('.').slice(0, 2).join('.')} ${(ms / 1000).toFixed(1)}s [${w.join(',')}]`) });
+    const s = await runEpochV2(ctx, { venues, ensQueue, feedback, computePool: 150, writeEns: true, evolve, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15), skipSlowWrites: ++epochCount % slowEvery !== 0, onPhase: (n, ms) => { if (n !== 'start') console.log(`EPOCH-PHASE ${n} ${(ms / 1000).toFixed(1)}s`); }, onTrader: (n, ms, w) => console.log(`EPOCH-TRADER ${n.split('.').slice(0, 2).join('.')} ${(ms / 1000).toFixed(1)}s [${w.join(',')}]`) });
     for (const [n, f] of Object.entries(s.flows)) funded[n] = (funded[n] ?? 0) + f;
     // A seal that fails (network) is retried at every later epoch until it lands; it is idempotent.
     unsealed.add(ended);
@@ -146,7 +148,7 @@ const timers = [
         console.error(`[notary] seal of epoch ${e} failed, will retry:`, String(err).slice(0, 120));
       }
     }
-    console.log(`EPOCH ${JSON.stringify({ epoch: s.epoch, rho: s.rho, money: s.money, flows: s.flows, stopped: s.stopped, closed: s.closed, feedback: Object.keys(s.feedback).length, sealed: seals, unsealed: [...unsealed] })}`);
+    console.log(`EPOCH ${JSON.stringify({ epoch: s.epoch, rho: s.rho, money: s.money, flows: s.flows, stopped: s.stopped, closed: s.closed, cut: s.cut, reborn: s.reborn, survived: s.survived.length, deepest: s.deepest, feedback: Object.keys(s.feedback).length, sealed: seals, unsealed: [...unsealed] })}`);
     } finally {
       epochBusy = false;
       finish();
