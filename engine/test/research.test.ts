@@ -258,3 +258,14 @@ test('splitting a subtopic that is already a live branch leaves that branch alon
   await researchTick(deps, NEWS);
   expect(tree().nodes[kid.name]).toMatchObject({ rep: 1.7, compute: 3 });
 });
+
+test('the durable news researcher reads whale items with its headlines; social does not', async () => {
+  const whale = { title: 'Dormant BTC whale 1LdRcdxf moved coins', url: 'https://w', hash: 'b'.repeat(64) };
+  deps.whales = { items: async () => [whale] };
+  reply({ direction: 1, confidence: 0.6, topic: 'x' });
+  await researchTick(deps, NEWS);
+  expect(JSON.stringify(chat.mock.calls[0])).toContain('Dormant BTC whale');
+  reply({ direction: 1, confidence: 0.6, topic: 'x' });
+  await researchTick(deps, 'social.intel.hbar-desk.hatchery.eth');
+  expect(JSON.stringify(chat.mock.calls[1])).not.toContain('Dormant BTC whale');
+});

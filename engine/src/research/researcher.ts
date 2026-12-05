@@ -15,6 +15,8 @@ export interface ResearchDeps {
   epoch: number;
   /** When set, new task nodes also get ENS names, registered in the background. */
   ensQueue?: EnsQueue;
+  /** Whale items (headlines and on-chain watchlists) the durable news researcher adds to its headlines. */
+  whales?: { items(asset: 'ETH' | 'HBAR'): Promise<SourceItem[]> };
   /** Price and 24 h move of the desk's asset, used only by desks with intel.priceContext. */
   priceContext?: (asset: 'ETH' | 'HBAR') => Promise<{ price: number; change24h: number }>;
 }
@@ -67,6 +69,8 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   // a reborn researcher adds its focus; if that narrows the search to nothing it reads the plain query
   let { items } = await read(source, node0.focus ? `${query} ${node0.focus}` : query);
   if (items.length === 0 && node0.focus) ({ items } = await read(source, query));
+  // old and very large whales are tracked inside the news group only (its durable researcher, not its branches)
+  if (source === 'news' && !node0.source && deps.whales) items = [...items, ...(await deps.whales.items(spec.asset).catch(() => []))];
   if (items.length === 0) return null;
   if (!spend(ctx, name, 1)) return null;
 

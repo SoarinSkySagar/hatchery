@@ -7,6 +7,7 @@ import type { EnsQueue } from '../tree/ensQueue';
 import { researchTick } from '../research/researcher';
 import { smartTick } from '../research/smart';
 import { makeSmartMoney } from '../research/smartMoney';
+import { makeWhales } from '../research/whales';
 import { embassyTick, purseTick, scoutTick } from '../embassy/buy';
 import { deskTick, intelTick, traderV2Tick } from './desk';
 import { Elder } from './elder';
@@ -25,6 +26,8 @@ export class Runner {
   cooldownSec = 600;
   /** Hyperliquid smart-money reader shared by every desk's smart-money researcher (its caches are shared too). */
   smart: Parameters<typeof smartTick>[0]['smart'] = makeSmartMoney();
+  /** Whale reader shared by every desk's news researcher. */
+  whales = makeWhales();
 
   constructor(ctx: EngineCtx, llm: Llm, registry: BlockRegistry, private venues?: Record<'hedera' | 'sepolia', VenuePort>, private ensQueue?: EnsQueue) {
     this.deps = { ctx, llm, registry, cursors: new Map(), halted: new Map() };
@@ -42,7 +45,7 @@ export class Runner {
     try {
       const v2 = this.venues ? { ...this.deps, venues: this.venues, cooldownSec: this.cooldownSec } : null;
       if (v2 && node.role === 'researcher' && (node.source ?? node.topic) === 'smart') await smartTick({ ctx: this.deps.ctx, epoch: tree!.epoch, smart: this.smart }, name);
-      else if (v2 && node.role === 'researcher') await researchTick({ ctx: this.deps.ctx, llm: this.deps.llm, epoch: tree!.epoch, ensQueue: this.ensQueue }, name);
+      else if (v2 && node.role === 'researcher') await researchTick({ ctx: this.deps.ctx, llm: this.deps.llm, epoch: tree!.epoch, ensQueue: this.ensQueue, whales: this.whales }, name);
       else if (v2 && node.role === 'intel') await intelTick(v2, name);
       else if (v2 && node.role === 'desk') await deskTick(v2, name);
       else if (v2 && node.role === 'trader' && node.instrument) await traderV2Tick(v2, name);

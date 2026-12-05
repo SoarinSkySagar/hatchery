@@ -9,7 +9,7 @@ export interface SourceItem {
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const decode = (s: string) =>
   s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
-const item = (title: string, url: string): SourceItem | null => {
+export const item = (title: string, url: string): SourceItem | null => {
   const t = decode(title).slice(0, 160);
   return t ? { title: t, url: url.slice(0, 300), hash: sha(`${t}\n${url}`) } : null;
 };
@@ -19,7 +19,8 @@ const get = async (f: typeof fetch, url: string, headers: Record<string, string>
   return r;
 };
 
-async function news(query: string, f: typeof fetch): Promise<SourceItem[]> {
+/** Google News RSS for the last day (no key). Exported for the whale reader. */
+export async function news(query: string, f: typeof fetch): Promise<SourceItem[]> {
   const r = await get(f, `https://news.google.com/rss/search?q=${encodeURIComponent(query + ' when:1d')}&hl=en-US&gl=US&ceid=US:en`);
   const xml = await r.text();
   return [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].map((m) => item(m[1]!, m[2]!)).filter((x): x is SourceItem => !!x);
