@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Venues } from '../agents/warden';
 import type { Auth } from '../platform/auth';
+import { DEFAULT_RATE_LIMITS, RateLimiter, type RateLimits } from '../platform/rateLimit';
 import { findByOwner, getUser, publicUser, userDir, validUsername, type Owner, type User } from '../platform/registry';
 import type { SnapshotDeps } from './snapshot';
 import { createTreeReader, type TreeReader } from './treeReader';
@@ -17,10 +18,16 @@ export interface PlatformApiOptions {
   cacheSeconds?: number;
   /** Snapshot dependency overrides (tests). */
   readerDeps?: Partial<SnapshotDeps>;
+  /** Per-IP limits (default DEFAULT_RATE_LIMITS). The IP is Fastify's req.ip (honours its trustProxy setting). */
+  rateLimits?: Partial<RateLimits>;
+  /** Milliseconds (rate-limit windows; tests). */
+  now?: () => number;
 }
 
-/** Paths of the v3 platform API; reads are public and the POSTs are protected by a signature or a token, not by origin. */
+/** Paths of the v3 platform API. */
 const PLATFORM_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$)|users\/|u\/)/;
+/** The sign-in and account paths: only the allowed origins (the site) get a CORS grant. */
+const ACCOUNT_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$))/;
 
 /**
  * The v3 platform routes (spec "API contract"): sign-in, me, signup, and each user's tree by username. Registers on an
@@ -28,13 +35,19 @@ const PLATFORM_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$)|users\/|u\/)/;
  */
 export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions) {
   const { auth, dir } = opts;
+  const limits = { ...DEFAULT_RATE_LIMITS, ...opts.rateLimits };
+  const limiter = (k: keyof RateLimits) => new RateLimiter(limits[k][0], limits[k][1], opts.now);
+  const limited = { nonce: limiter('nonce'), verify: limiter('verify'), signup: limiter('signup') };
+  const tooMany = (reply: { code(c: number): { send(b: unknown): unknown } }) => reply.code(429).send({ error: 'too many requests from this address; wait a little and try again' });
 
-  // CORS: any origin may call these. Registered after createApi's hook, so it decides for the platform paths.
+  // CORS, registered after createApi's hook so it decides for the platform paths. Public reads: any origin. Sign-in,
+  // me and signup: only the allowed origins (the site); the signature, the origin-bound message and the token protect
+  // them, CORS only keeps other sites' pages from using a visitor's browser for them.
   app.addHook('onRequest', async (req, reply) => {
     if (!PLATFORM_PATH.test(req.url)) return;
     const origin = req.headers.origin;
-    // reads: any origin; POSTs and their preflight: the caller's origin (the bearer token and the signature protect them)
-    reply.header('access-control-allow-origin', req.method === 'GET' || !origin ? '*' : origin);
+    const account = ACCOUNT_PATH.test(req.url);
+    reply.header('access-control-allow-origin', !origin ? '*' : account ? (auth.allowedOrigin(origin) ? origin : 'null') : req.method === 'GET' ? '*' : origin);
     if (req.headers['access-control-request-private-network'] === 'true') reply.header('access-control-allow-private-network', 'true');
     reply.header('access-control-allow-methods', 'GET,POST,OPTIONS');
     reply.header('access-control-allow-headers', 'content-type,authorization');
@@ -47,12 +60,14 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
   const session = (req: { headers: Record<string, string | string[] | undefined> }) => auth.fromHeader(req.headers.authorization);
 
   app.get<{ Querystring: { address?: string; kind?: string } }>('/api/auth/nonce', async (req, reply) => {
-    const r = auth.nonce(req.query.address ?? '', req.query.kind as never);
-    return 'error' in r ? reply.code(400).send(r) : r;
+    if (!limited.nonce.hit(req.ip)) return tooMany(reply);
+    const r = auth.nonce(req.query.address ?? '', req.query.kind as never, req.headers.origin);
+    return 'error' in r ? reply.code(r.code).send({ error: r.error }) : r;
   });
 
-  app.post<{ Body: { address?: string; kind?: string; signature?: string } }>('/api/auth/verify', async (req, reply) => {
-    const r = await auth.verify(req.body ?? {});
+  app.post<{ Body: { message?: string; signature?: string } }>('/api/auth/verify', async (req, reply) => {
+    if (!limited.verify.hit(req.ip)) return tooMany(reply);
+    const r = await auth.verify(req.body ?? {}, req.headers.origin);
     if (!r.ok) return reply.code(r.code).send({ error: r.error });
     const user = findByOwner(dir, { kind: r.kind, address: r.address });
     return { token: r.token, address: r.address, kind: r.kind, ...(r.accountId ? { accountId: r.accountId } : {}), username: user?.username ?? null };
@@ -73,6 +88,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
   app.post<{ Body: { username?: unknown } }>('/api/signup', async (req, reply) => {
     const s = session(req);
     if (!s) return reply.code(401).send({ error: 'sign in first' });
+    if (!limited.signup.hit(req.ip)) return tooMany(reply);
     const username = req.body?.username;
     if (typeof username !== 'string') return reply.code(400).send({ error: 'needs a username' });
     const owner: Owner = { kind: s.k, address: s.a, ...(s.h ? { accountId: s.h } : {}) };

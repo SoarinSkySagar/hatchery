@@ -45,10 +45,12 @@ export interface ApiOptions {
     /** Optional shared secret for non-browser clients (curl): send it as x-hatchery-token. */
     token?: string;
   };
+  /** Behind a reverse proxy: take the client IP (rate limits) from X-Forwarded-For. Off by default (TRUST_PROXY). */
+  trustProxy?: boolean;
 }
 
 export function createApi(opts: ApiOptions) {
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, trustProxy: opts.trustProxy ?? false });
   const registryCaip = `eip155:${sepolia.id}:${IDENTITY_REGISTRY}`;
   const reader = createTreeReader(opts);
   const { store, journal, deps } = reader;

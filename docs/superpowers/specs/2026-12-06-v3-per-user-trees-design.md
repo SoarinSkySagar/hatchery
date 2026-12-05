@@ -53,8 +53,8 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 
 | Method | Path | In | Out |
 |---|---|---|---|
-| GET | `/api/auth/nonce?address=0x…&kind=evm\|hedera` | | `{ nonce, message }` (message is what the wallet signs; single use, 10 min) |
-| POST | `/api/auth/verify` | `{ address, kind, signature }` | `{ token, address, kind, accountId?, username: string \| null }`; 401 on a bad signature; for `hedera` 400 when the address has no Hedera account |
+| GET | `/api/auth/nonce?address=0x…&kind=evm\|hedera` | `Origin` header in `PLATFORM_ORIGINS` | `{ nonce, message }` (message is what the wallet signs; single use, 10 min); 403 when the Origin is missing or not allowed; 400 bad address or kind |
+| POST | `/api/auth/verify` | `{ message, signature }` (the message exactly as issued) | `{ token, address, kind, accountId?, username: string \| null }`; 400 not a sign-in message; 401 bad signature, unknown/used/expired nonce, a message that is not the one issued, or an `Origin` other than the message's URI; for `hedera` 400 when the address has no Hedera account |
 | GET | `/api/me` (auth) | | `{ address, kind, accountId?, username: string \| null, status?: User['status'], error? }` |
 | POST | `/api/signup` (auth) | `{ username }` | 202 `{ username, status: 'claiming' }`; 400 `{ error }` invalid name; 409 `{ error }` taken or this wallet already has a username |
 | GET | `/api/users/:username` | | `{ username, rootName, status, owner, createdAt, error? }` or 404 |
@@ -62,8 +62,20 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 | GET | `/api/u/:username/epochs/:n/leaves` | | same as today's `/api/epochs/:n/leaves` |
 | GET | `/api/u/:username/proofs/:leafId` | | same as today's `/api/proofs/:leafId` |
 
-- **Sign-in message** (exact):
-  `Sign in to Hatchery\nAddress: <address>\nNetwork: <Ethereum Sepolia | Hedera Testnet>\nNonce: <nonce>\nIssued: <ISO time>`
+- **Sign-in message** (EIP-4361, Sign-In with Ethereum; exact):
+  `${domain} wants you to sign in with your Ethereum account:\n${checksumAddress}\n\nSign in to Hatchery\n\nURI: ${uri}\nVersion: 1\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${iso}\nExpiration Time: ${iso + 10 min}`.
+  `uri` is the request's `Origin`, `domain` its host; chain id 11155111 (`evm`, Sepolia) or 296 (`hedera`). The origin
+  must be in `PLATFORM_ORIGINS` (comma-separated; default `http://localhost:5173,http://127.0.0.1:5173,https://hatchery-iota.vercel.app`).
+  Verify re-checks domain, URI (allowed, and equal to the request's Origin when one is sent), chain id, address, nonce
+  and expiry.
+- **Pending sign-ins** are keyed by nonce (several may be pending per address; one attempt never touches another's),
+  expire after 10 min, and are capped at 10 000 (the oldest is dropped).
+- **The site** signs only a message whose domain is its own host, whose address is the connected one and whose chain id
+  is the selected network's. It sends the token and runs sign-in/signup only against its build-time API
+  (`VITE_API_URL`); `?api=` changes where public tree reads go, never where the token goes.
+- **Rate limits** (per client IP, fixed window, in memory): nonce 20/min, verify 10/min, signup 3/hour; 429
+  `{ error }` past them. The IP is the socket's, or `X-Forwarded-For` when `TRUST_PROXY=1` (only behind a proxy).
+- **CORS**: public reads allow any origin; `/api/auth/*`, `/api/me` and `/api/signup` grant only `PLATFORM_ORIGINS`.
 - **Token**: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(payload, PLATFORM_SECRET))`, payload
   `{ a: address, k: kind, h?: accountId, exp }`, valid 7 days.
 - **Hedera sign-in**: the signature is checked like EVM; the account id comes from the Hedera mirror node

@@ -4,7 +4,7 @@ import Fastify from 'fastify';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApi } from '../src/api/server';
-import { registerPlatform } from '../src/api/platform';
+import { registerPlatform, type PlatformApiOptions } from '../src/api/platform';
 import { Auth } from '../src/platform/auth';
 import { reserve, updateUser, userDir, type Owner } from '../src/platform/registry';
 import { initUserRoot } from '../src/tree/spawn';
@@ -23,10 +23,11 @@ const mirror = (async (url: string) => {
   return a === addr ? new Response(JSON.stringify({ account: '0.0.8008' })) : new Response('{}', { status: 404 });
 }) as unknown as typeof fetch;
 
-const build = (base = Fastify()) => {
+const ORIGIN = 'https://hatchery.example';
+const build = (base = Fastify(), extra: Partial<PlatformApiOptions> = {}) => {
   registerPlatform(base, {
     dir,
-    auth: new Auth({ secret: SECRET, fetch: mirror }),
+    auth: new Auth({ secret: SECRET, fetch: mirror, origins: [ORIGIN, 'https://x.example'] }),
     signup: async (owner, username) => {
       signups.push({ owner, username });
       const r = reserve(dir, owner, username, 'hatchery.eth');
@@ -34,6 +35,7 @@ const build = (base = Fastify()) => {
     },
     cacheSeconds: 0.001,
     readerDeps: { readRecent: async () => [], remainingAllowance: async () => 0, sepoliaSpentToday: async () => 0 },
+    ...extra,
   });
   return base;
 };
@@ -44,38 +46,94 @@ beforeEach(() => {
   app = build();
 });
 
+const site = { origin: ORIGIN };
+const nonceOf = async (kind: 'evm' | 'hedera' = 'evm', w = wallet, a = app) => (await a.inject({ url: `/api/auth/nonce?address=${w.address}&kind=${kind}`, headers: site })).json() as { nonce: string; message: string };
 const signIn = async (kind: 'evm' | 'hedera' = 'evm') => {
-  const n = (await app.inject(`/api/auth/nonce?address=${wallet.address}&kind=${kind}`)).json();
+  const n = await nonceOf(kind);
   const signature = await wallet.signMessage({ message: n.message });
-  return app.inject({ method: 'POST', url: '/api/auth/verify', payload: { address: wallet.address, kind, signature } });
+  return app.inject({ method: 'POST', url: '/api/auth/verify', headers: site, payload: { message: n.message, signature } });
 };
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
-test('nonce: message to sign; bad input is 400', async () => {
-  const r = await app.inject(`/api/auth/nonce?address=${wallet.address}&kind=evm`);
+test('nonce: an EIP-4361 message for the calling site; bad input is 400; another origin is 403', async () => {
+  const r = await app.inject({ url: `/api/auth/nonce?address=${wallet.address}&kind=evm`, headers: site });
   expect(r.statusCode).toBe(200);
-  expect(r.json().message).toMatch(/^Sign in to Hatchery\nAddress: 0x[0-9a-fA-F]{40}\nNetwork: Ethereum Sepolia\nNonce: [0-9a-f]+\nIssued: /);
-  expect((await app.inject('/api/auth/nonce?address=nope&kind=evm')).statusCode).toBe(400);
-  expect((await app.inject(`/api/auth/nonce?address=${wallet.address}&kind=btc`)).statusCode).toBe(400);
+  expect(r.json().message).toMatch(new RegExp(`^hatchery\\.example wants you to sign in with your Ethereum account:\\n${wallet.address}\\n\\nSign in to Hatchery\\n\\nURI: https://hatchery\\.example\\nVersion: 1\\nChain ID: 11155111\\nNonce: ${r.json().nonce}\\nIssued At: `));
+  expect((await app.inject({ url: '/api/auth/nonce?address=nope&kind=evm', headers: site })).statusCode).toBe(400);
+  expect((await app.inject({ url: `/api/auth/nonce?address=${wallet.address}&kind=btc`, headers: site })).statusCode).toBe(400);
+  expect((await app.inject({ url: `/api/auth/nonce?address=${wallet.address}&kind=evm`, headers: { origin: 'https://evil.example' } })).statusCode).toBe(403);
+  expect((await app.inject(`/api/auth/nonce?address=${wallet.address}&kind=evm`)).statusCode).toBe(403); // no Origin
 });
 
 test('verify: a good signature gives a token and no username yet; a bad one is 401', async () => {
   const r = await signIn();
   expect(r.statusCode).toBe(200);
   expect(r.json()).toMatchObject({ address: addr, kind: 'evm', username: null, token: expect.any(String) });
-  const n = (await app.inject(`/api/auth/nonce?address=${wallet.address}&kind=evm`)).json();
+  const n = await nonceOf();
   const other = privateKeyToAccount(generatePrivateKey());
-  const bad = await app.inject({ method: 'POST', url: '/api/auth/verify', payload: { address: wallet.address, kind: 'evm', signature: await other.signMessage({ message: n.message }) } });
+  const bad = await app.inject({ method: 'POST', url: '/api/auth/verify', headers: site, payload: { message: n.message, signature: await other.signMessage({ message: n.message }) } });
   expect(bad.statusCode).toBe(401);
+});
+
+test('verify from another origin than the one that asked is 401', async () => {
+  const n = await nonceOf();
+  const signature = await wallet.signMessage({ message: n.message });
+  const r = await app.inject({ method: 'POST', url: '/api/auth/verify', headers: { origin: 'https://x.example' }, payload: { message: n.message, signature } });
+  expect(r.statusCode).toBe(401);
 });
 
 test('verify on hedera returns the account id; an address without one is 400', async () => {
   const r = await signIn('hedera');
   expect(r.json()).toMatchObject({ kind: 'hedera', accountId: '0.0.8008' });
   const stranger = privateKeyToAccount(generatePrivateKey());
-  const n = (await app.inject(`/api/auth/nonce?address=${stranger.address}&kind=hedera`)).json();
-  const bad = await app.inject({ method: 'POST', url: '/api/auth/verify', payload: { address: stranger.address, kind: 'hedera', signature: await stranger.signMessage({ message: n.message }) } });
+  const n = await nonceOf('hedera', stranger);
+  const bad = await app.inject({ method: 'POST', url: '/api/auth/verify', headers: site, payload: { message: n.message, signature: await stranger.signMessage({ message: n.message }) } });
   expect(bad.statusCode).toBe(400);
+});
+
+test('per-IP rate limits: nonce 20/min, verify 10/min, signup 3/hour; 429 past them, other IPs unaffected', async () => {
+  let clock = 1_000_000;
+  const a = build(Fastify(), { now: () => clock });
+  const from = (ip: string) => ({ remoteAddress: ip, headers: site });
+  const nonce = (ip: string) => a.inject({ url: `/api/auth/nonce?address=${wallet.address}&kind=evm`, ...from(ip) });
+  for (let i = 0; i < 20; i++) expect((await nonce('10.0.0.1')).statusCode).toBe(200);
+  const over = await nonce('10.0.0.1');
+  expect(over.statusCode).toBe(429);
+  expect(over.json().error).toMatch(/too many/i);
+  expect((await nonce('10.0.0.2')).statusCode).toBe(200);
+  clock += 60_000;
+  expect((await nonce('10.0.0.1')).statusCode).toBe(200); // a new window
+
+  const verify = (ip: string) => a.inject({ method: 'POST', url: '/api/auth/verify', payload: {}, ...from(ip) });
+  for (let i = 0; i < 10; i++) expect((await verify('10.0.0.3')).statusCode).toBe(400);
+  expect((await verify('10.0.0.3')).statusCode).toBe(429);
+
+  const n = await nonceOf('evm', wallet, a);
+  const { token } = (await a.inject({ method: 'POST', url: '/api/auth/verify', headers: site, payload: { message: n.message, signature: await wallet.signMessage({ message: n.message }) } })).json();
+  const signup = (ip: string) => a.inject({ method: 'POST', url: '/api/signup', remoteAddress: ip, headers: bearer(token), payload: { username: 'No!' } });
+  for (let i = 0; i < 3; i++) expect((await signup('10.0.0.4')).statusCode).toBe(400);
+  expect((await signup('10.0.0.4')).statusCode).toBe(429);
+  clock += 59 * 60_000;
+  expect((await signup('10.0.0.4')).statusCode).toBe(429);
+  clock += 60_000;
+  expect((await signup('10.0.0.4')).statusCode).toBe(400);
+});
+
+test('behind a proxy (trustProxy) the client IP comes from X-Forwarded-For; without it the header is ignored', async () => {
+  const nonce = (a: ReturnType<typeof Fastify>, xff: string) => a.inject({ url: `/api/auth/nonce?address=${wallet.address}&kind=evm`, headers: { ...site, 'x-forwarded-for': xff } });
+  const proxied = build(Fastify({ trustProxy: true }));
+  for (let i = 0; i < 20; i++) expect((await nonce(proxied, '203.0.113.1')).statusCode).toBe(200);
+  expect((await nonce(proxied, '203.0.113.1')).statusCode).toBe(429);
+  expect((await nonce(proxied, '203.0.113.2')).statusCode).toBe(200);
+  const direct = build(Fastify());
+  for (let i = 0; i < 20; i++) expect((await nonce(direct, `203.0.113.${i}`)).statusCode).toBe(200);
+  expect((await nonce(direct, '203.0.113.99')).statusCode).toBe(429); // one client: the spoofed header changes nothing
+  // createApi passes the switch to Fastify (TRUST_PROXY in the platform script)
+  for (const trustProxy of [true, false]) {
+    const api = createApi({ dataDir: mkdtempSync(`${tmpdir()}/hatchery-legacy-`), rootAccountId: '0.0.1', apiUrl: 'http://api', trustProxy });
+    api.get('/ip', async (req) => ({ ip: req.ip }));
+    expect((await api.inject({ url: '/ip', headers: { 'x-forwarded-for': '198.51.100.7' } })).json().ip).toBe(trustProxy ? '198.51.100.7' : '127.0.0.1');
+  }
 });
 
 test('me needs a valid token', async () => {
@@ -172,7 +230,7 @@ function describe_cors() {
     build(full);
   });
 
-  test('alongside the legacy API: auth and signup POSTs are allowed from any origin, with the authorization header', async () => {
+  test('alongside the legacy API: auth and signup POSTs are allowed from the allowed origins, with the authorization header', async () => {
     const pre = await full.inject({ method: 'OPTIONS', url: '/api/signup', headers: { origin: 'https://hatchery.example', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' } });
     expect(pre.statusCode).toBe(204);
     expect(pre.headers['access-control-allow-origin']).toBe('https://hatchery.example');
@@ -185,6 +243,11 @@ function describe_cors() {
     // the legacy action routes keep their origin rule
     const act = await full.inject({ method: 'POST', url: '/api/actions/epoch', headers: { origin: 'https://evil.example' } });
     expect(act.headers['access-control-allow-origin']).toBe('null');
+    // another site gets no CORS grant for the sign-in and signup routes (reads stay public)
+    const evil = await full.inject({ method: 'OPTIONS', url: '/api/auth/verify', headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST' } });
+    expect(evil.headers['access-control-allow-origin']).toBe('null');
+    expect((await full.inject({ url: '/api/auth/nonce?kind=evm', headers: { origin: 'https://evil.example' } })).headers['access-control-allow-origin']).toBe('null');
+    expect((await full.inject({ url: '/api/users/x', headers: { origin: 'https://evil.example' } })).headers['access-control-allow-origin']).toBe('*');
   });
 
   test('a standalone platform app answers the preflight too', async () => {

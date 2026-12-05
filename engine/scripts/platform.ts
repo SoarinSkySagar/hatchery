@@ -13,7 +13,7 @@ import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputati
 import { createLlm } from '../src/llm/client';
 import { Keeper } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';
-import { Auth } from '../src/platform/auth';
+import { Auth, originsFromEnv } from '../src/platform/auth';
 import { liveSignupDeps, ROOT_HBAR } from '../src/platform/live';
 import { loadRegistry, userDir, type User } from '../src/platform/registry';
 import { recoverInterrupted, signup } from '../src/platform/signup';
@@ -153,10 +153,13 @@ const rescan = async () => {
 const signupJobs = new Set<Promise<void>>();
 const signups = { idle: async () => { while (signupJobs.size) await Promise.all([...signupJobs]); } };
 const signupDeps = await liveSignupDeps(env, dataDir, { onReady: (u) => void startEngine(u), log: (l) => console.log(l) });
-const app = createApi({ dataDir, rootAccountId: env.HEDERA_OPERATOR_ID!, apiUrl, sepoliaRpc: env.SEPOLIA_RPC_URL });
+// TRUST_PROXY=1 only behind a reverse proxy: the per-IP limits then use X-Forwarded-For
+const app = createApi({ dataDir, rootAccountId: env.HEDERA_OPERATOR_ID!, apiUrl, sepoliaRpc: env.SEPOLIA_RPC_URL, trustProxy: /^(1|true|yes)$/i.test(env.TRUST_PROXY ?? '') });
+const origins = originsFromEnv(env.PLATFORM_ORIGINS);
+console.log(`[platform] sign-in offered to: ${origins.join(', ')}`);
 registerPlatform(app, {
   dir: dataDir,
-  auth: new Auth({ secret: env.PLATFORM_SECRET }),
+  auth: new Auth({ secret: env.PLATFORM_SECRET, origins }),
   signup: async (owner, username) => {
     const r = await signup(signupDeps, { owner, username });
     if ('job' in r) {
