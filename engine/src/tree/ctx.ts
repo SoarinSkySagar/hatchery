@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { PrivateKey } from '@hashgraph/sdk';
 import { createPublicClient, http, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { createEnsAdapter, ETH_REGISTRY } from '../ens/ensAdapter';
@@ -12,14 +13,33 @@ import { Journal } from '../proofs/journal';
 import { acquireLock } from './lock';
 import { fileStore } from './store';
 
-/** Wire the engine to the real chains from the env. Needs HEDERA_*, SEPOLIA_*, ENS_PARENT_NAME, API_URL. */
-export async function buildLiveCtx(env: Record<string, string>, dataDir: string): Promise<EngineCtx & { close(): void; journal: Journal }> {
+/** A user's own root agent (v3): its ENS name, Hedera account and key. */
+export interface UserRoot {
+  name: string;
+  accountId: string;
+  key: PrivateKey;
+}
+
+/** The tree's root: the operator under ENS_PARENT_NAME, or a user's own root agent when given. */
+export function rootIdentity(env: Record<string, string>, op: { accountId: string; key: PrivateKey }, root?: UserRoot) {
+  return root
+    ? { rootName: root.name, rootAccountId: root.accountId, rootKey: root.key }
+    : { rootName: env.ENS_PARENT_NAME!, rootAccountId: op.accountId, rootKey: op.key };
+}
+
+/**
+ * Wire the engine to the real chains from the env. Needs HEDERA_*, SEPOLIA_*, ENS_PARENT_NAME, API_URL.
+ * With `root` the tree belongs to a user's root agent (v3); the operator still pays Hedera fees and the platform wallet
+ * still owns and writes every ENS name (all under ENS_PARENT_NAME, served by its resolver).
+ */
+export async function buildLiveCtx(env: Record<string, string>, dataDir: string, root?: UserRoot): Promise<EngineCtx & { close(): void; journal: Journal }> {
   const release = acquireLock(dataDir); // one writer at a time
-  const rootName = env.ENS_PARENT_NAME!;
   const op = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!);
+  const { rootName, rootAccountId, rootKey } = rootIdentity(env, op, root);
   const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL!) });
   const abi = JSON.parse(readFileSync(new URL('../../abi/UserRegistryImpl.json', import.meta.url), 'utf8'));
-  const resolver = (await pub.readContract({ address: ETH_REGISTRY, abi, functionName: 'getResolver', args: [rootName.replace(/\.eth$/, '')] })) as Hex;
+  const platformName = env.ENS_PARENT_NAME!;
+  const resolver = (await pub.readContract({ address: ETH_REGISTRY, abi, functionName: 'getResolver', args: [platformName.replace(/\.eth$/, '')] })) as Hex;
 
   const key = env.SEPOLIA_ROOT_KEY as Hex;
   const ens = createEnsAdapter({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: key, resolver });
@@ -35,7 +55,7 @@ export async function buildLiveCtx(env: Record<string, string>, dataDir: string)
     },
     // The real FleetGuard registry when config/sepolia.json exists (Task 9), otherwise a no-op
     fleet: existsSync(new URL('../../../config/sepolia.json', import.meta.url)) ? createFleet({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: key }) : noopFleet,
-    rootName, rootAccountId: op.accountId, rootKey: op.key,
+    rootName, rootAccountId, rootKey,
     ensOwner: ens.account.address, apiUrl: env.API_URL ?? 'http://localhost:8787',
   };
   const journal = new Journal(`${dataDir}/journal`);
