@@ -141,13 +141,38 @@ test('a forecast that called the move raises reputation, a wrong one lowers it',
   expect(s.reputations[`social.intel.${D}`]!).toBeLessThan(1);
 });
 
-test('the epoch retires task nodes and closes a researcher after two epochs below the floor', async () => {
-  edit((t) => { t.nodes[`social.intel.${D}`]!.rep = 0.05; });
+const noProbation = () => ({ ...deps(), evolve: { probationSec: 0, probationEpochs: 0 } });
+
+test('a researcher below the floor for two epochs after probation is reborn with a new focus', async () => {
+  const S = `social.intel.${D}`;
+  edit((t) => { t.nodes[S]!.rep = 0.05; });
+  await runEpochV2(env.ctx, noProbation());
+  expect(tree().nodes[S]!.generation).toBe(0);
+  const s = await runEpochV2(env.ctx, noProbation());
+  expect(tree().nodes[S]).toMatchObject({ status: 'active', generation: 1, rep: 1, lowRepEpochs: 0, focus: 'hashgraph council' });
+  expect(s.closed).toContain(S);
+  expect(s.cut).toContainEqual({ name: S, reason: 'low-rep' });
+  expect(s.reborn).toContain(S);
+  expect(env.logs.find((l) => l.kind === 'cut' && l.agent === S)!.data).toMatchObject({ reason: 'low-rep' });
+  expect(env.logs.find((l) => l.kind === 'reborn' && l.agent === S)!.data).toMatchObject({ generation: 1, focus: 'hashgraph council' });
+});
+
+test('a researcher inside probation is not cut', async () => {
+  const S = `social.intel.${D}`;
+  edit((t) => { t.nodes[S]!.rep = 0.05; });
   await runEpochV2(env.ctx, deps());
-  expect(tree().nodes[`social.intel.${D}`]!.status).toBe('active');
   const s = await runEpochV2(env.ctx, deps());
-  expect(tree().nodes[`social.intel.${D}`]!.status).toBe('pruned');
-  expect(s.closed).toContain(`social.intel.${D}`);
+  expect(tree().nodes[S]).toMatchObject({ status: 'active', generation: 0 });
+  expect(s.cut).toEqual([]);
+});
+
+test('a desk whose researchers were pruned before gets them back', async () => {
+  const S = `social.intel.${D}`;
+  edit((t) => { t.nodes[S]!.status = 'pruned'; t.nodes[S]!.rep = 0.1; });
+  const s = await runEpochV2(env.ctx, deps());
+  expect(tree().nodes[S]).toMatchObject({ status: 'active', generation: 1, rep: 1 });
+  expect(s.reborn).toContain(S);
+  expect(s.compute[S]).toBeGreaterThan(0);
 });
 
 test('the epoch advances the counter and remembers prices and values', async () => {

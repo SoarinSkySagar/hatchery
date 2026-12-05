@@ -8,7 +8,7 @@ import { spawnDesk } from '../src/tree/spawnV2';
 import { createTaskNode } from '../src/tree/taskNodes';
 import type { Tree } from '../src/tree/types';
 import {
-  deepestDepth, ensureBirth, EVOLVE_DEFAULTS, flowCompute, GENOME_BOUNDS, isIdle, mutateTrader, pastProbation, seedFor, traderGenome,
+  deepestDepth, ensureBirth, nextFocus, EVOLVE_DEFAULTS, flowCompute, GENOME_BOUNDS, isIdle, mutateTrader, pastProbation, seedFor, traderGenome,
 } from '../src/tree/evolve';
 import { makeEnv } from './fakes';
 
@@ -103,4 +103,17 @@ test('deepest depth counts only active nodes', () => {
   expect(deepestDepth(tree)).toBe(b.depth);
   b.status = 'pruned';
   expect(deepestDepth(tree)).toBe(a.depth);
+});
+
+test('nextFocus picks the best branch topic of the desk, else the next query', () => {
+  const host = tree.nodes[`news.intel.${D}`]!;
+  const a = createTaskNode(tree, host, 'a', 'researcher', { rep: 1.4, topic: 'etf flows' });
+  const b = createTaskNode(tree, host, 'b', 'researcher', { rep: 1.8, topic: 'whale moves' });
+  const c = createTaskNode(tree, host, 'c', 'researcher', { rep: 0.7, topic: 'noise' });
+  const q = ['hedera hbar', 'hashgraph council', 'hbar etf'];
+  expect(nextFocus(tree, 'hbar-desk', new Set([a.name, b.name]), undefined, q)).toBe('whale moves');
+  expect(nextFocus(tree, 'hbar-desk', new Set([c.name]), undefined, q)).toBe('hashgraph council'); // nothing beat a coin flip
+  expect(nextFocus(tree, 'hbar-desk', new Set(), 'hashgraph council', q)).toBe('hbar etf');
+  expect(nextFocus(tree, 'hbar-desk', new Set(), 'hbar etf', q)).toBe('hedera hbar');
+  expect(nextFocus(tree, 'other-desk', new Set([b.name]), undefined, q)).toBe('hashgraph council');
 });

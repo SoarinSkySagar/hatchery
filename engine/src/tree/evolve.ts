@@ -90,3 +90,26 @@ export function flowCompute(tree: Tree, name: string, amount: number, out: Recor
 export function deepestDepth(tree: Tree): number {
   return Object.values(tree.nodes).reduce((m, n) => (n.status === 'active' ? Math.max(m, n.depth ?? 0) : m), 0);
 }
+
+/** A reborn researcher's focus: the best branch topic its desk found this epoch, else the next query in the desk's list. */
+export function nextFocus(tree: Tree, desk: string, scored: Set<string>, current: string | undefined, queries: string[]): string {
+  const best = Object.values(tree.nodes)
+    .filter((n) => n.durable === false && n.team === desk && scored.has(n.name) && (n.rep ?? 1) >= 1 && n.topic)
+    .sort((a, b) => (b.rep ?? 1) - (a.rep ?? 1) || a.name.localeCompare(b.name))[0];
+  if (best) return best.topic!;
+  const i = current === undefined ? -1 : queries.indexOf(current);
+  return queries[(i < 0 ? 1 : i + 1) % queries.length]!;
+}
+
+/** Rebirth in place: same account, keys and topics; a new generation with a fresh reputation and trial. */
+export function rebirthResearcher(tree: Tree, n: AgentNode, focus: string, epoch: number, nowSec: number): string[] {
+  Object.assign(n, { generation: (n.generation ?? 0) + 1, rep: 1, lowRepEpochs: 0, bornEpoch: epoch, bornAt: nowSec, focus, status: 'active' as const });
+  const retired: string[] = [];
+  for (const c of Object.values(tree.nodes)) {
+    if (c.durable === false && c.status !== 'pruned' && c.name.endsWith(`.${n.name}`)) {
+      c.status = 'pruned';
+      retired.push(c.name);
+    }
+  }
+  return retired;
+}

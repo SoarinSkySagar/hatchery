@@ -64,7 +64,9 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   if (!spec || !source) return null;
 
   const query = node0.source ? `${node0.topic} ${spec.intel.queries[0]}` : spec.intel.queries[deps.epoch % spec.intel.queries.length]!;
-  const { items } = await read(source, query);
+  // a reborn researcher adds its focus; if that narrows the search to nothing it reads the plain query
+  let { items } = await read(source, node0.focus ? `${query} ${node0.focus}` : query);
+  if (items.length === 0 && node0.focus) ({ items } = await read(source, query));
   if (items.length === 0) return null;
   if (!spend(ctx, name, 1)) return null;
 

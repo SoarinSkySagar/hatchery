@@ -234,3 +234,17 @@ test('a node retired during its debate drops its result at the next step instead
   });
   await expect(researchTick(deps, NEWS)).resolves.toBeNull();
 });
+
+test('a durable researcher with a focus searches with it, and without it when that finds nothing', async () => {
+  const queries: string[] = [];
+  setNode(NEWS, { focus: 'whale moves' });
+  deps.fetchSource = async (_k, q) => { queries.push(q); return { items }; };
+  reply({ direction: 1, confidence: 0.6, topic: 'x' });
+  expect(await researchTick(deps, NEWS)).not.toBeNull();
+  expect(queries).toEqual(['hedera hbar whale moves']);
+  queries.length = 0;
+  deps.fetchSource = async (_k, q) => { queries.push(q); return { items: q.includes('whale') ? [] : items }; };
+  reply({ direction: 1, confidence: 0.6, topic: 'x' });
+  expect(await researchTick(deps, NEWS)).not.toBeNull();
+  expect(queries).toEqual(['hedera hbar whale moves', 'hedera hbar']);
+});

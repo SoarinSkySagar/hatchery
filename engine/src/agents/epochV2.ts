@@ -5,7 +5,7 @@ import type { EngineCtx } from '../tree/ports';
 import type { EnsQueue } from '../tree/ensQueue';
 import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
-import { deepestDepth, flowCompute } from '../tree/evolve';
+import { deepestDepth, ensureBirth, EVOLVE_DEFAULTS, flowCompute, nextFocus, pastProbation, rebirthResearcher, type EvolveOpts } from '../tree/evolve';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
 import { MAX_LEVERAGE } from '../traders/common';
@@ -34,7 +34,11 @@ export interface EpochV2Deps {
   skipSlowWrites?: boolean;
   /** Posts each registered trader's epoch return to the ERC-8004 Reputation Registry. */
   feedback?: FeedbackPort;
+  /** Tree evolution: probation and idle limits (defaults: 1 h and 3 epochs, 2 h idle). */
+  evolve?: Partial<EvolveOpts>;
 }
+
+export type CutReason = 'low-rep' | 'low-score' | 'idle' | 'stopped';
 
 export interface EpochV2Summary {
   epoch: number;
@@ -55,6 +59,9 @@ export interface EpochV2Summary {
   survived: string[];
   /** Depth of the deepest active node after the epoch. */
   deepest: number;
+  /** Decision makers cut this epoch and why; every cut is reborn (listed in `reborn`, with revived ones). */
+  cut: { name: string; reason: CutReason }[];
+  reborn: string[];
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 1);
@@ -80,6 +87,23 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   const epoch = advance ? tree.epoch + 1 : tree.epoch;
   const desks = Object.values(tree.nodes).filter((n) => n.role === 'desk' && n.status === 'active');
   const traders = (d: AgentNode) => Object.values(tree.nodes).filter((n) => n.parent === d.name && n.role === 'trader' && n.status === 'active');
+  const evo: EvolveOpts = { ...EVOLVE_DEFAULTS, ...deps.evolve };
+  const cut: EpochV2Summary['cut'] = [];
+  const reborn: string[] = [];
+  const deskSpec = (team: string) => tree.desks?.[team] as { asset: 'ETH' | 'HBAR'; intel: { queries: string[] }; trading?: { minConfidence?: number } };
+
+  // 0. Evolution bookkeeping: nodes from before evolution start their trial now, and a desk whose researchers were
+  // pruned under the old rules gets them back (reborn in place), so no desk stays silent.
+  ensureBirth(tree, epoch, now());
+  const teams = new Set(desks.map((d) => d.team));
+  for (const n of Object.values(tree.nodes)) {
+    if (n.role !== 'researcher' || n.durable === false || n.status !== 'pruned' || !teams.has(n.team)) continue;
+    const focus = nextFocus(tree, n.team!, new Set(), n.focus, deskSpec(n.team!).intel.queries);
+    for (const gone of rebirthResearcher(tree, n, focus, epoch, now())) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
+    reborn.push(n.name);
+    await ctx.log({ agent: n.name, kind: 'reborn', ts: now(), data: { generation: n.generation, focus, reason: 'revived' } });
+  }
+  ctx.store.save(tree);
 
   phase('1 values');
   // 1. Value every active trader
@@ -152,9 +176,15 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   for (const n of Object.values(tree.nodes)) {
     if (n.role !== 'researcher' || n.durable === false || n.status !== 'active') continue;
     n.lowRepEpochs = (n.rep ?? 1) < repFloor ? (n.lowRepEpochs ?? 0) + 1 : 0;
-    if (n.lowRepEpochs >= 2) {
-      n.status = 'pruned';
+    // Cut only after a fair trial; a cut researcher is reborn in place with a new focus (the desk never loses it)
+    if (n.lowRepEpochs >= 2 && pastProbation(n, epoch, now(), evo)) {
+      await ctx.log({ agent: n.name, kind: 'cut', ts: now(), data: { reason: 'low-rep', rep: n.rep, epochsAlive: epoch - (n.bornEpoch ?? epoch), generation: n.generation } });
+      const focus = nextFocus(tree, n.team!, reportedNow, n.focus, deskSpec(n.team!).intel.queries);
+      for (const gone of rebirthResearcher(tree, n, focus, epoch, now())) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
+      await ctx.log({ agent: n.name, kind: 'reborn', ts: now(), data: { generation: n.generation, focus } });
       closed.push(n.name);
+      cut.push({ name: n.name, reason: 'low-rep' });
+      reborn.push(n.name);
     }
   }
   // Task nodes that reported this epoch and beat a coin flip live on (and may split again); the rest are retired
@@ -295,7 +325,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
 
   phase('done');
   const reputations = Object.fromEntries(Object.values(tree.nodes).filter((n) => n.rep !== undefined).map((n) => [n.name, n.rep!]));
-  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, flows, compute, stopped, tookProfit, closed, feedback, survived: kept, deepest: deepestDepth(tree) };
+  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, flows, compute, stopped, tookProfit, closed, feedback, survived: kept, deepest: deepestDepth(tree), cut, reborn };
   await ctx.log({ agent: tree.root, kind: 'realloc', ts: now(), data: { epoch, rho: risk.rho, money, compute, stopped, closed } });
   return summary;
 }
