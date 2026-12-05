@@ -1,0 +1,116 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+
+/**
+ * The platform registry (v3): every user's username, owner wallet and signup status, in `<dir>/platform.json`.
+ * One platform process writes it (spec decision 7), so a read-modify-write here never races another writer.
+ */
+
+export type OwnerKind = 'evm' | 'hedera';
+export interface Owner {
+  kind: OwnerKind;
+  address: string;
+  /** Hedera account id (kind `hedera`), from the mirror node at sign-in. */
+  accountId?: string;
+}
+export type UserStatus = 'claiming' | 'spawning' | 'ready' | 'failed';
+export interface User {
+  username: string;
+  rootName: string;
+  owner: Owner;
+  status: UserStatus;
+  error?: string;
+  rootAccountId?: string;
+  desks: string[];
+  createdAt: number;
+  /** Signup progress (internal): the root's tUSD was minted, so a retry does not mint it twice. */
+  funded?: boolean;
+}
+export interface Registry {
+  users: Record<string, User>;
+  byOwner: Record<string, string>;
+}
+
+export const RESERVED = ['hatchery', 'www', 'api', 'app', 'admin', 'root', 'platform', 'elder', 'warden', 'notary', 'embassy', 'gate', 'scout', 'purse'];
+const USERNAME = /^[a-z][a-z0-9-]{1,18}[a-z0-9]$/;
+
+export const validUsername = (name: string): boolean => typeof name === 'string' && USERNAME.test(name) && !RESERVED.includes(name);
+export const ownerKey = (o: Pick<Owner, 'kind' | 'address'>): string => `${o.kind}:${o.address.toLowerCase()}`;
+export const userDir = (dir: string, username: string): string => `${dir}/users/${username}`;
+const registryPath = (dir: string) => `${dir}/platform.json`;
+
+export function loadRegistry(dir: string): Registry {
+  const p = registryPath(dir);
+  return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as Registry) : { users: {}, byOwner: {} };
+}
+
+export function saveRegistry(dir: string, reg: Registry): void {
+  mkdirSync(dir, { recursive: true });
+  const p = registryPath(dir);
+  writeFileSync(`${p}.tmp`, JSON.stringify(reg, null, 2));
+  renameSync(`${p}.tmp`, p); // a crash mid-write never leaves a half file
+}
+
+export function getUser(dir: string, username: string): User | null {
+  return loadRegistry(dir).users[username] ?? null;
+}
+
+export function findByOwner(dir: string, owner: Pick<Owner, 'kind' | 'address'>): User | null {
+  const reg = loadRegistry(dir);
+  const name = reg.byOwner[ownerKey(owner)];
+  return name ? reg.users[name] ?? null : null;
+}
+
+export function updateUser(dir: string, username: string, patch: Partial<Omit<User, 'username' | 'owner'>>): User {
+  const reg = loadRegistry(dir);
+  const u = reg.users[username];
+  if (!u) throw new Error(`unknown user ${username}`);
+  const next: User = { ...u, ...patch };
+  for (const [k, v] of Object.entries(patch)) if (v === undefined) delete (next as unknown as Record<string, unknown>)[k];
+  reg.users[username] = next;
+  saveRegistry(dir, reg);
+  return next;
+}
+
+export type ReserveResult = { ok: true; user: User; retry: boolean } | { ok: false; code: 400 | 409; error: string };
+
+/**
+ * Claim `username` for `owner` (status `claiming`). One username per wallet; a name is never shared. The owner of a
+ * `failed` signup may claim the same name again: it resumes from the progress kept in the record.
+ */
+export function reserve(dir: string, owner: Owner, username: string, platformName: string, now = Math.floor(Date.now() / 1000)): ReserveResult {
+  if (!validUsername(username)) return { ok: false, code: 400, error: 'a username is 3 to 20 lowercase letters, digits or inner hyphens, starts with a letter and is not reserved' };
+  const reg = loadRegistry(dir);
+  const key = ownerKey(owner);
+  const mine = reg.byOwner[key];
+  if (mine && mine !== username) return { ok: false, code: 409, error: `this wallet already has a username (${mine})` };
+  const existing = reg.users[username];
+  if (existing && ownerKey(existing.owner) !== key) return { ok: false, code: 409, error: 'username taken' };
+  if (existing) {
+    if (existing.status !== 'failed') return { ok: false, code: 409, error: existing.status === 'ready' ? `this wallet already has a username (${username})` : 'signup already in progress' };
+    const { error: _drop, ...rest } = existing;
+    const user: User = { ...rest, status: 'claiming', owner: { ...existing.owner, ...owner } };
+    reg.users[username] = user;
+    saveRegistry(dir, reg);
+    return { ok: true, user, retry: true };
+  }
+  const user: User = { username, rootName: `${username}.${platformName}`, owner, status: 'claiming', desks: [], createdAt: now };
+  reg.users[username] = user;
+  reg.byOwner[key] = username;
+  saveRegistry(dir, reg);
+  return { ok: true, user, retry: false };
+}
+
+/** Drop a fresh reservation (the name turned out to be taken on ENS). */
+export function unreserve(dir: string, username: string): void {
+  const reg = loadRegistry(dir);
+  const u = reg.users[username];
+  if (!u) return;
+  delete reg.users[username];
+  if (reg.byOwner[ownerKey(u.owner)] === username) delete reg.byOwner[ownerKey(u.owner)];
+  saveRegistry(dir, reg);
+}
+
+/** What anyone may see about a user. */
+export function publicUser(u: User) {
+  return { username: u.username, rootName: u.rootName, status: u.status, owner: u.owner, createdAt: u.createdAt, ...(u.error ? { error: u.error } : {}) };
+}
