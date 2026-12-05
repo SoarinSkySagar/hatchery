@@ -16,11 +16,14 @@ import './styles/landing.css';
 import './styles/pages.css';
 import './styles/app.css';
 import App from './App';
+import { SessionProvider } from './data/session';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <SessionProvider>
+        <App />
+      </SessionProvider>
     </BrowserRouter>
   </StrictMode>,
 );
