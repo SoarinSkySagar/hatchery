@@ -96,6 +96,14 @@ docker run -d --name hatchery-api -p 8787:8787 -v "$PWD/data:/data:ro" \
 
 Live run: `scripts/run-live.ts --hours 5 --epoch-min 10 [--probation-min 60] [--idle-min 120] --label perf2` (prints REPORT and EPOCH lines with cut, reborn, survived and deepest; results in `data/experiments/<label>.jsonl`). Add a researcher to a live desk: `scripts/add-researcher.ts smart <desk>...`. Other live scripts: `scripts/spawn-desks.ts hbar-desk eth-desk`, `scripts/keeper.ts`, `scripts/demo-v2.ts <desk> [--names]`, `scripts/hcs10-gate.ts` with `scripts/hcs10-client.ts`, `scripts/peer-server.ts` with `scripts/embassy-setup.ts`. One engine process at a time may write the data directory (a lock enforces it).
 
+**Run the platform (v3, one tree per user).** One process serves the API (the legacy read-only routes plus sign-in, signup and `/api/u/<username>/...`), runs the keeper, the signup jobs and every ready user's engine (runner, epochs, seals):
+
+```bash
+pnpm -C engine tsx scripts/platform.ts --epoch-min 30 --keeper-min 3
+```
+
+It needs the usual `HEDERA_OPERATOR_ID`, `HEDERA_OPERATOR_KEY`, `SEPOLIA_RPC_URL`, `SEPOLIA_ROOT_KEY`, `ENS_PARENT_NAME` (the platform name, `hatchery.eth`), the `LLM_*` settings, and `PLATFORM_SECRET` (signs the session tokens; any long random string). `HOST`, `PORT`, `API_URL` and `DATA_DIR` work as for `serve.ts`. The registry is `data/platform.json`; each user's tree lives in `data/users/<username>/`. Do not run another engine process on the same data directory.
+
 `contracts/lib` (Uniswap v4 template dependencies) is not committed. Recreate it from <https://github.com/uniswapfoundation/v4-template>: clone with `--recurse-submodules`, run `git submodule update --init --recursive` inside `lib/uniswap-hooks/lib/v4-periphery` and `lib/uniswap-hooks/lib/v4-core`, then copy `lib/` into `contracts/lib`.
 
 ## Layout
