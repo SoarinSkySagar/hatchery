@@ -86,6 +86,14 @@ pnpm -C engine tsx scripts/serve.ts            # API on :8787 (ACTIONS=off for r
 npm --prefix web install && npm --prefix web run dev   # dashboard on :5173
 ```
 
+**Hosted site and the API in Docker.** The site is on Vercel at <https://hatchery-iota.vercel.app> (it reads `http://localhost:8787` by default; add `?api=<url>` to read another backend, remembered in your browser). Run the read-only API as a container (code only in the image; the data directory is mounted read-only and nothing secret is passed):
+
+```bash
+docker build -t hatchery-api .
+docker run -d --name hatchery-api -p 8787:8787 -v "$PWD/data:/data:ro" \
+  -e HEDERA_OPERATOR_ID=0.0.xxxx -e SEPOLIA_RPC_URL=https://... hatchery-api
+```
+
 Live run: `scripts/run-live.ts --hours 5 --epoch-min 10 [--probation-min 60] [--idle-min 120] --label perf2` (prints REPORT and EPOCH lines with cut, reborn, survived and deepest; results in `data/experiments/<label>.jsonl`). Add a researcher to a live desk: `scripts/add-researcher.ts smart <desk>...`. Other live scripts: `scripts/spawn-desks.ts hbar-desk eth-desk`, `scripts/keeper.ts`, `scripts/demo-v2.ts <desk> [--names]`, `scripts/hcs10-gate.ts` with `scripts/hcs10-client.ts`, `scripts/peer-server.ts` with `scripts/embassy-setup.ts`. One engine process at a time may write the data directory (a lock enforces it).
 
 `contracts/lib` (Uniswap v4 template dependencies) is not committed. Recreate it from <https://github.com/uniswapfoundation/v4-template>: clone with `--recurse-submodules`, run `git submodule update --init --recursive` inside `lib/uniswap-hooks/lib/v4-periphery` and `lib/uniswap-hooks/lib/v4-core`, then copy `lib/` into `contracts/lib`.
