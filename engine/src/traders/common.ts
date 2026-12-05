@@ -42,6 +42,20 @@ export interface Situation {
   maxTrade: number;
   /** True while the trader is inside its cooldown after its last action. */
   cooling: boolean;
+  /** Swap input (token units) the chain's swap guard still allows today; Infinity where there is no guard. */
+  swapRoom: number;
+}
+
+/**
+ * What the swap guard leaves room for today. It adds up raw input amounts: a buy counts its tUSD, a sell its tETH
+ * (one ETH counts as one unit, so a sell of $50 uses about 0.04). Buys keep SELL_RESERVE units back so the trader can
+ * always get out of a position; a trader that spent its day on buys could otherwise not sell until UTC midnight.
+ */
+export const SELL_RESERVE = 1;
+export function fitDaily(s: Pick<Situation, 'swapRoom' | 'price'>, side: 'buy' | 'sell', usd: number): number {
+  if (!Number.isFinite(s.swapRoom)) return usd;
+  if (side === 'buy') return floor2(Math.min(usd, Math.max(0, s.swapRoom - SELL_RESERVE)));
+  return floor2(Math.min(usd, s.swapRoom * s.price));
 }
 
 export const nameOf = (n: AgentNode) => n.name;
@@ -67,6 +81,7 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
   const depth = venue.depthUsd ? await venue.depthUsd().catch(() => null) : null;
   const cooling = (deps.cooldownSec ?? 0) > 0 && Math.floor(Date.now() / 1000) - (node.lastActionAt ?? 0) < (deps.cooldownSec ?? 0);
   const key = deps.ctx.store.keys.get(name);
+  const room = venue.swapDailyLeft ? await venue.swapDailyLeft(node.evmAddress).catch(() => null) : null;
   return {
     node, venue, asset: spec.asset, price: p.price, V: val.usd,
     cash: val.parts.usd ?? 0,
@@ -75,6 +90,7 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
     E: exposure(node.risk, val.usd, rho),
     maxTrade: depth ? depth * MAX_DEPTH_SHARE : Infinity,
     cooling,
+    swapRoom: room ?? Infinity,
     ref: { key: key.toStringRaw(), address: node.evmAddress, account: node.hederaAccountId },
   };
 }
@@ -117,6 +133,10 @@ export async function act(deps: V2Deps, s: Situation, decision: Record<string, u
     deps.ctx.store.save(t);
   } catch (e) {
     await logTo(deps, s.node.name, 'refused', { reason: 'rejected-on-chain', error: String(e).slice(0, 160), decision });
+    // a rejection starts the cooldown too: the same trade retried every tick fails the same way (it once ran 200 times)
+    const t = deps.ctx.store.load()!;
+    t.nodes[s.node.name]!.lastActionAt = Math.floor(Date.now() / 1000);
+    deps.ctx.store.save(t);
   }
 }
 

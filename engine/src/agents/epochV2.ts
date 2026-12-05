@@ -58,6 +58,10 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
  * One epoch of the v2 tree (spec 6): value traders -> stop-loss and take-profit -> score forecasts against the real
  * move -> update reputations -> split money and compute by reputation -> close weak research nodes -> recover risk.
  */
+/** Registry caps are written at this multiple of the trader's share, and rewritten once the share falls below CAP_SHRINK of them. */
+const CAP_HEADROOM = 1.25;
+const CAP_SHRINK = 0.6;
+
 export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<EpochV2Summary> {
   const pool = deps.computePool ?? 120;
   let t = Date.now();
@@ -164,11 +168,15 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   const deskValue = (d: AgentNode) => live(d).reduce((s, t) => s + (values[t.name] ?? 0), 0);
   const deskMoney = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), Math.floor(desks.reduce((s, d) => s + deskValue(d), 0)), floor * 3);
   const deskCompute = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), pool, 4);
+  // One step per trader. Hedera and Sepolia steps run side by side (separate root wallets); steps on the same chain
+  // run one after another, because each chain's root sends must stay in nonce order.
+  const steps: { t: AgentNode; C: number }[] = [];
   for (const d of desks) {
     const ts = live(d);
     const share = splitByReputation(ts.map((t) => ({ id: t.name, rep: t.rep ?? 1 })), deskMoney[d.name]!, floor);
-    for (const t of ts) {
-      const C = share[t.name]!;
+    for (const t of ts) steps.push({ t, C: share[t.name]! });
+  }
+  const step = async ({ t, C }: { t: AgentNode; C: number }) => {
       const tStart = Date.now();
       const writes: string[] = [];
       try {
@@ -186,12 +194,15 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
         nonAllowance -= give;
       }
       const node = tree.nodes[t.name]!;
-      // Each write is a chain transaction (12-24 s on Sepolia, one at a time): skip the ones that would change almost nothing
-      const prevLimit = node.limit ?? 0;
-      if (Math.abs(C - prevLimit) > Math.max(1, prevLimit * 0.02) || node.capLeverage !== MAX_LEVERAGE) {
+      // Each write is a chain transaction (5-24 s, one at a time per chain). The registry caps are spending ceilings, so
+      // they are written with headroom and only rewritten when the share outgrows them or falls far below them.
+      const cap = node.capUsd ?? node.limit ?? 0;
+      if (C > cap || C < cap * CAP_SHRINK || node.capLeverage !== MAX_LEVERAGE) {
         writes.push('caps');
-        await venue.registerAgent(t.evmAddress, { maxPerSwapUsd: C, maxPerDayUsd: C * 2, maxLeverage: t.instrument === 'perps' ? MAX_LEVERAGE : 1 });
+        const newCap = Math.round(C * CAP_HEADROOM * 100) / 100;
+        await venue.registerAgent(t.evmAddress, { maxPerSwapUsd: newCap, maxPerDayUsd: newCap * 2, maxLeverage: t.instrument === 'perps' ? MAX_LEVERAGE : 1 });
         node.capLeverage = MAX_LEVERAGE;
+        node.capUsd = newCap;
       }
       node.limit = C;
       const newAllowance = Math.max(0, Math.floor((C - nonAllowance) * 100) / 100);
@@ -213,7 +224,11 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
         // one trader's failed transfer must not abort the whole epoch (the old limit stays until the next one)
         await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'epoch-trader-step', trader: t.name, error: String(e).slice(0, 160) } });
       }
-    }
+  };
+  const byChain = new Map<string, typeof steps>();
+  for (const s of steps) byChain.set(s.t.venue ?? 'hedera', [...(byChain.get(s.t.venue ?? 'hedera') ?? []), s]);
+  await Promise.all([...byChain.values()].map(async (chain) => { for (const s of chain) await step(s); }));
+  for (const d of desks) {
     const rs = Object.values(tree.nodes).filter((n) => n.role === 'researcher' && n.durable !== false && n.status === 'active' && n.team === d.team);
     const rsShare = splitByReputation(rs.map((r) => ({ id: r.name, rep: r.rep ?? 1 })), deskCompute[d.name]!, 4);
     for (const r of rs) { r.compute = rsShare[r.name]!; compute[r.name] = rsShare[r.name]!; }

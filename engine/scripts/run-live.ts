@@ -110,22 +110,26 @@ runner.cooldownSec = cooldownSec;
 // The perp registry cap is otherwise only refreshed by an epoch; set it now so traders do not ask for more than it allows.
 for (const d of desks) for (const t of tradersOf(d)) {
   if (t.instrument !== 'perps' || t.status !== 'active') continue;
-  await venues[t.venue ?? 'hedera'].registerAgent(t.evmAddress, { maxPerSwapUsd: t.limit ?? 100, maxPerDayUsd: (t.limit ?? 100) * 2, maxLeverage: MAX_LEVERAGE })
+  await venues[t.venue ?? 'hedera'].registerAgent(t.evmAddress, { maxPerSwapUsd: t.capUsd ?? t.limit ?? 100, maxPerDayUsd: (t.capUsd ?? t.limit ?? 100) * 2, maxLeverage: MAX_LEVERAGE })
     .catch((e) => console.error('[caps]', t.name, String(e).slice(0, 120)));
 }
 runner.start(only);
 runner.startTaskSweep(60);
 let stopping = false;
 let epochBusy = false;
+// While an epoch moves money, balances change before `funded` learns about it: a report then shows the move as P&L
+let epochDone: Promise<void> = Promise.resolve();
 const unsealed = new Set<number>();
 const every = (min: number, f: () => Promise<unknown>) => setInterval(() => { if (!stopping) void f().catch((e) => console.error('[loop]', String(e).slice(0, 160))); }, min * 60_000);
 
 const timers = [
   every(keeperMin, () => keeper.round()),
-  every(reportMin, () => report('REPORT')),
+  every(reportMin, async () => { if (epochBusy) return void console.log('REPORT-SKIP epoch is moving money'); await report('REPORT'); }),
   every(epochMin, async () => {
     if (epochBusy) { console.log('EPOCH-SKIP previous epoch still running'); return; }
     epochBusy = true;
+    let finish!: () => void;
+    epochDone = new Promise<void>((r) => { finish = r; });
     try {
     const ended = tree().epoch; // the epoch that just ended
     const s = await runEpochV2(ctx, { venues, ensQueue, feedback, computePool: 150, writeEns: true, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15), skipSlowWrites: ++epochCount % slowEvery !== 0, onPhase: (n, ms) => { if (n !== 'start') console.log(`EPOCH-PHASE ${n} ${(ms / 1000).toFixed(1)}s`); }, onTrader: (n, ms, w) => console.log(`EPOCH-TRADER ${n.split('.').slice(0, 2).join('.')} ${(ms / 1000).toFixed(1)}s [${w.join(',')}]`) });
@@ -145,6 +149,7 @@ const timers = [
     console.log(`EPOCH ${JSON.stringify({ epoch: s.epoch, rho: s.rho, money: s.money, flows: s.flows, stopped: s.stopped, closed: s.closed, feedback: Object.keys(s.feedback).length, sealed: seals, unsealed: [...unsealed] })}`);
     } finally {
       epochBusy = false;
+      finish();
     }
   }),
 ];
@@ -154,6 +159,8 @@ const stop = async () => {
   stopping = true;
   timers.forEach(clearInterval);
   runner.stop();
+  // let a running epoch finish (at most 15 min) so the final numbers are not caught halfway through a reallocation
+  await Promise.race([epochDone, new Promise((r) => setTimeout(r, 15 * 60_000))]);
   await report('FINAL');
   ctx.close();
   process.exit(0);

@@ -220,3 +220,35 @@ test('outside peers are graded like researchers: a call that matched the real mo
   expect(tree().peers!.wrong!.rep).toBeLessThan(1);
   expect(tree().peers!.quiet!.rep).toBe(1);
 });
+
+test('registry caps get headroom and are not rewritten while the share stays inside them', async () => {
+  const caps: Record<string, number> = {};
+  const v = (): VenuePort => ({ ...venue(), registerAgent: async (a: string, c: { maxPerSwapUsd: number }) => { calls.push(`register:${a}`); caps[a] = c.maxPerSwapUsd; } }) as unknown as VenuePort;
+  const d = () => ({ ...deps(), venues: { hedera: v(), sepolia: v() } });
+  await runEpochV2(env.ctx, d());
+  const spot = tree().nodes[N('spot')]!;
+  expect(caps[spot.evmAddress]).toBeCloseTo(spot.limit! * 1.25, 1);
+  expect(spot.capUsd).toBe(caps[spot.evmAddress]);
+  calls.length = 0;
+  await runEpochV2(env.ctx, d());
+  expect(calls.filter((c) => c.startsWith('register'))).toEqual([]);
+  // a share that outgrows its cap gets a new one
+  edit((t) => { t.nodes[N('spot')]!.capUsd = 1; });
+  await runEpochV2(env.ctx, d());
+  expect(calls.filter((c) => c.startsWith('register'))).toEqual([`register:${addr('spot')}`]);
+});
+
+test('hedera and sepolia trader steps run side by side, each chain in order', async () => {
+  edit((t) => { t.nodes[N('spot')]!.venue = 'sepolia'; });
+  const log: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  // the first epoch writes every trader's caps (no cap recorded yet), so registerAgent marks each step
+  const slow = (): VenuePort => ({ ...venue(), registerAgent: async () => { log.push('sepolia:start'); await gate; log.push('sepolia:end'); } }) as unknown as VenuePort;
+  const fast = (): VenuePort => ({ ...venue(), registerAgent: async (a: string) => { log.push(`hedera:${a}`); if (log.filter((x) => x.startsWith('hedera')).length === 2) release(); } }) as unknown as VenuePort;
+  await runEpochV2(env.ctx, { ...deps(), venues: { hedera: fast(), sepolia: slow() } });
+  // the hedera steps finished while the sepolia step was still waiting on its chain
+  expect(log.indexOf('sepolia:start')).toBeLessThan(log.indexOf('sepolia:end'));
+  expect(log.filter((x) => x.startsWith('hedera'))).toHaveLength(2);
+  expect(log.indexOf('sepolia:end')).toBeGreaterThan(log.findIndex((x) => x.startsWith('hedera')));
+});

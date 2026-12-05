@@ -59,6 +59,8 @@ export interface AgentNode {
   lastValue?: number;
   /** Perp leverage cap last written to the chain registry (the epoch rewrites it when the config changes). */
   capLeverage?: number;
+  /** Per-swap spending cap last written to the chain registry, in USD (the daily cap is twice this). */
+  capUsd?: number;
   /** Unix seconds of the trader's last executed action (for its cooldown). */
   lastActionAt?: number;
   /** HCS-10 gate: connections other agents opened with us. */

@@ -46,6 +46,8 @@ export interface ChainIO {
   perpPosition?(addr: Hex, asset: Asset): Promise<{ isLong: boolean; margin: bigint; size: bigint } | null>;
   /** Margin this agent may still open today under the registry's daily cap (wei of tUSD). */
   perpDailyLeft?(addr: Hex): Promise<bigint>;
+  /** Input the swap guard still allows this agent today (wei of whichever token goes in: the guard adds them up). */
+  swapDailyLeft?(addr: Hex): Promise<bigint>;
   write: {
     approveTrader(addr: Hex, usdWei: bigint): Promise<string>;
     draw(t: TraderRef, usdWei: bigint): Promise<string>;
@@ -83,6 +85,8 @@ export interface VenuePort {
   position(addr: Hex, asset: Asset): Promise<{ isLong: boolean; margin: number; size: number } | null>;
   /** USD of perp margin the chain still allows this agent to open today (null when the venue has no perps). */
   perpDailyLeft?(addr: Hex): Promise<number | null>;
+  /** Token units of swap input the guard still allows today (null when the venue has no swap guard). */
+  swapDailyLeft?(addr: Hex): Promise<number | null>;
   /** Capital in USD: holdings + undrawn allowance + perp equity (a losing position counts as 0, never below). */
   value(addr: Hex): Promise<{ usd: number; parts: Record<string, number> }>;
   registerAgent(addr: Hex, caps: Caps): Promise<void>;
@@ -139,6 +143,9 @@ export function makeVenue(kind: VenueKind, io: ChainIO): VenuePort {
       if (kind === 'sepolia' || !io.perpDailyLeft) return null;
       return fromWei(await io.perpDailyLeft(addr));
     },
+    async swapDailyLeft(addr) {
+      return io.swapDailyLeft ? fromWei(await io.swapDailyLeft(addr)) : null;
+    },
     async position(addr, a) {
       if (kind === 'sepolia' || !io.perpPosition) return null;
       const p = await io.perpPosition(addr, a);
@@ -170,6 +177,7 @@ const AMM = hAbi('HatchAMM');
 const PERP = hAbi('HatchPerp');
 const REGISTRY = hAbi('FleetRegistry');
 const BOARD = hAbi('HatchBoard');
+const GUARD = hAbi('FleetGuard');
 import { keccak256, toHex } from 'viem';
 export const assetId = (a: Asset): Hex => keccak256(toHex(a));
 const now = () => Math.floor(Date.now() / 1000);
@@ -310,6 +318,13 @@ export function sepoliaIO(env: Record<string, string>): ChainIO {
     eth: (addr) => read<bigint>(cfg.tETH, ERC20, 'balanceOf', [addr]),
     allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [root.address, addr]),
     perpEquity: async () => 0n,
+    swapDailyLeft: async (addr) => {
+      // FleetGuard's day number (block.timestamp / 1 days) and its running total of input amounts
+      const day = BigInt(Math.floor(Date.now() / 1000 / 86400));
+      const [, , maxPerDay] = await read<[boolean, bigint, bigint]>(cfg.registry, REGISTRY, 'agents', [addr]);
+      const spent = await read<bigint>(cfg.hook, GUARD, 'spent', [addr, day]);
+      return maxPerDay > spent ? maxPerDay - spent : 0n;
+    },
     ...(board ? {
       boardTokens: { asset: cfg.tETH, usd: cfg.tUSD },
       boardOrders: async (limit: number) => {

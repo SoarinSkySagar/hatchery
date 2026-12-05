@@ -13,7 +13,7 @@ const D = 'hbar-desk.hatchery.eth';
 const T = (i: string) => `${i}.${D}`;
 let env: ReturnType<typeof makeEnv>;
 let deps: V2Deps;
-let v: { price: number; stale: boolean; V: number; holdings: number; remaining: number; pos: { isLong: boolean; margin: number; size: number } | null; calls: string[]; dailyLeft?: number };
+let v: { price: number; stale: boolean; V: number; holdings: number; remaining: number; pos: { isLong: boolean; margin: number; size: number } | null; calls: string[]; dailyLeft?: number; swapLeft?: number };
 
 const venue = (): VenuePort =>
   ({
@@ -27,6 +27,7 @@ const venue = (): VenuePort =>
     perpClose: async () => { v.calls.push('close'); v.pos = null; return 'tx'; },
     position: async () => v.pos,
     perpDailyLeft: async () => v.dailyLeft ?? null,
+    swapDailyLeft: async () => v.swapLeft ?? null,
     value: async () => ({ usd: v.V, parts: { hbar: v.holdings } }),
     registerAgent: async () => undefined,
     allow: async () => 'tx',
@@ -285,4 +286,41 @@ test('a bold desk acts on a 0.5 confidence call that a default desk ignores', as
   brief(forecast(1, 0.5));
   await traderV2Tick(deps, T('spot'));
   expect(v.calls.length).toBeGreaterThan(0);
+});
+
+test('a rejected trade starts the cooldown instead of being retried on every tick', async () => {
+  v.holdings = 0;
+  deps.cooldownSec = 600;
+  const bad = venue(); bad.spot = async () => { v.calls.push('spot'); throw new Error('OverDailyCap'); };
+  deps.venues.hedera = bad;
+  brief(forecast(1, 0.9));
+  await traderV2Tick(deps, T('spot'));
+  brief(forecast(1, 0.9));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls.filter((c) => c === 'spot')).toHaveLength(1);
+  expect(env.logs.filter((l) => l.kind === 'decision').pop()!.data).toMatchObject({ action: 'none', reason: 'cooldown' });
+});
+
+test('spot buys only what the daily swap cap allows, keeping room to sell', async () => {
+  v.holdings = 0;
+  v.swapLeft = 6; // $6 of guard room: buy at most $5, one unit stays for a sell
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual(['draw:5', 'spot:buy:5']);
+});
+
+test('spot with no daily cap room left sends nothing and says why', async () => {
+  v.holdings = 0;
+  v.swapLeft = 0.5;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual([]);
+  expect(env.logs.filter((l) => l.kind === 'decision').pop()!.data).toMatchObject({ action: 'none', reason: 'daily-cap' });
+});
+
+test('a sell still fits after a day of buys: the guard counts it in asset units', async () => {
+  v.swapLeft = 1; // only the reserve is left; selling $1.2 of HBAR at $0.05 needs 24 units, so it is cut to $0.05 x 1
+  brief(forecast(-1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual(['spot:sell:0.05']);
 });

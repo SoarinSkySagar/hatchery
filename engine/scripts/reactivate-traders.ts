@@ -31,6 +31,7 @@ for (const name of names) {
   const capital = Math.round((held + allowance) * 100) / 100;
   n.status = 'active';
   n.capLeverage = lev;
+  n.capUsd = C;
   n.lastValue = capital;
   if (n.risk) n.risk.V0 = capital;
   ctx.store.save(tree);
