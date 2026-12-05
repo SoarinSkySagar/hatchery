@@ -27,7 +27,8 @@ export class Notary {
     const tree = buildTree(entries.map(leafHash));
     const rootNode = this.ctx.store.load()!.nodes[this.ctx.store.load()!.root]!;
     const hcsTx = await this.ctx.hedera.postMessage(rootNode.topics.log, this.ctx.rootKey, { kind: 'seal', epoch, root: tree.root, leaves: entries.length, ts: now() });
-    await this.ctx.ens.setRecords(rootNode.name, { text: { 'hatchery.merkle': `${epoch}:${tree.root}` } });
+    // The root is already anchored on Hedera; a flaky Sepolia RPC must not lose the seal. The ENS record is a convenience mirror.
+    await this.ctx.ens.setRecords(rootNode.name, { text: { 'hatchery.merkle': `${epoch}:${tree.root}` } }).catch((e) => console.error('[notary] ens record not set:', String(e).slice(0, 120)));
     const seal: Seal = { epoch, root: tree.root, leaves: entries.length, hcsTx, sealedAt: now() };
     writeFileSync(path, JSON.stringify(seal, null, 2));
     return seal;
