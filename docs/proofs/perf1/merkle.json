@@ -1,0 +1,2771 @@
+{
+  "topic": "0.0.11718170",
+  "epochs": [
+    {
+      "epoch": 22,
+      "entries": 4464,
+      "sealedLeaves": 4464,
+      "lateEntries": [],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "localSeal": {
+        "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+        "hcsTx": "0.0.11698494@1796474544.334393691",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+        "leaves": 4464,
+        "consensus": "1796474550.898983104",
+        "sequence": 58,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 23,
+      "entries": 2032,
+      "sealedLeaves": 2031,
+      "lateEntries": [
+        {
+          "agent": "buyer.hbar-price.hatchery.eth",
+          "kind": "decision",
+          "ts": 1796475255
+        }
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "localSeal": {
+        "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+        "hcsTx": "0.0.11698494@1796475251.979425445",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+        "leaves": 2031,
+        "consensus": "1796475256.204976389",
+        "sequence": 60,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 24,
+      "entries": 1662,
+      "sealedLeaves": 1662,
+      "lateEntries": [],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "localSeal": {
+        "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+        "hcsTx": "0.0.11698494@1796476487.566718421",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+        "leaves": 1662,
+        "consensus": "1796476492.979204104",
+        "sequence": 62,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 25,
+      "entries": 3173,
+      "sealedLeaves": 3173,
+      "lateEntries": [],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "localSeal": {
+        "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+        "hcsTx": "0.0.11698494@1796477038.357958959",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+        "leaves": 3173,
+        "consensus": "1796477045.415549821",
+        "sequence": 64,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 26,
+      "entries": 573,
+      "sealedLeaves": 573,
+      "lateEntries": [],
+      "root": "0x5313295f3f36a309dc06998d5a110b47bba756715519b4082abc8e5fc632e1fe",
+      "localSeal": {
+        "root": "0x5313295f3f36a309dc06998d5a110b47bba756715519b4082abc8e5fc632e1fe",
+        "hcsTx": "0.0.11698494@1796477579.110750227",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x5313295f3f36a309dc06998d5a110b47bba756715519b4082abc8e5fc632e1fe",
+        "leaves": 573,
+        "consensus": "1796477584.817400900",
+        "sequence": 66,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 27,
+      "entries": 465,
+      "sealedLeaves": 465,
+      "lateEntries": [],
+      "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+      "localSeal": {
+        "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+        "hcsTx": "0.0.11698494@1796478985.612431664",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+        "leaves": 465,
+        "consensus": "1796478989.757106104",
+        "sequence": 68,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 28,
+      "entries": 103,
+      "sealedLeaves": 103,
+      "lateEntries": [],
+      "root": "0x51095e421e15b1a36dbba9631595eaf9c4dc88c1cb7a7c1a7441f4fbc604f447",
+      "localSeal": {
+        "root": "0x51095e421e15b1a36dbba9631595eaf9c4dc88c1cb7a7c1a7441f4fbc604f447",
+        "hcsTx": "0.0.11698494@1796479429.746626757",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x51095e421e15b1a36dbba9631595eaf9c4dc88c1cb7a7c1a7441f4fbc604f447",
+        "leaves": 103,
+        "consensus": "1796479436.543292104",
+        "sequence": 70,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 29,
+      "entries": 34,
+      "sealedLeaves": 34,
+      "lateEntries": [],
+      "root": "0xc17edf8861e5c4613dd8c6bcef596d7c3a0cbdb90613e323428bc5c8afb580b3",
+      "localSeal": {
+        "root": "0xc17edf8861e5c4613dd8c6bcef596d7c3a0cbdb90613e323428bc5c8afb580b3",
+        "hcsTx": "0.0.11698494@1796480050.366145986",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0xc17edf8861e5c4613dd8c6bcef596d7c3a0cbdb90613e323428bc5c8afb580b3",
+        "leaves": 34,
+        "consensus": "1796480057.996961104",
+        "sequence": 72,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 30,
+      "entries": 30,
+      "sealedLeaves": 30,
+      "lateEntries": [],
+      "root": "0x0cdc495d050f2a006860614dee69906b9a673f3fb15fff1e6c57d9e3e08c6053",
+      "localSeal": {
+        "root": "0x0cdc495d050f2a006860614dee69906b9a673f3fb15fff1e6c57d9e3e08c6053",
+        "hcsTx": "0.0.11698494@1796480986.840266169",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x0cdc495d050f2a006860614dee69906b9a673f3fb15fff1e6c57d9e3e08c6053",
+        "leaves": 30,
+        "consensus": "1796480994.753190806",
+        "sequence": 74,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 31,
+      "entries": 65,
+      "sealedLeaves": 65,
+      "lateEntries": [],
+      "root": "0x0aaa785b6946f5f3d2237cd0f6cfecb3ce047ad4827f8eee7435ef50396ba12d",
+      "localSeal": {
+        "root": "0x0aaa785b6946f5f3d2237cd0f6cfecb3ce047ad4827f8eee7435ef50396ba12d",
+        "hcsTx": "0.0.11698494@1796481924.522138111",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x0aaa785b6946f5f3d2237cd0f6cfecb3ce047ad4827f8eee7435ef50396ba12d",
+        "leaves": 65,
+        "consensus": "1796481932.621427104",
+        "sequence": 77,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 32,
+      "entries": 34,
+      "sealedLeaves": 34,
+      "lateEntries": [],
+      "root": "0xcfa9489f24fca9e2ce07e7d2ff4293ee3455de9ed62121729b3b4e216845146f",
+      "localSeal": {
+        "root": "0xcfa9489f24fca9e2ce07e7d2ff4293ee3455de9ed62121729b3b4e216845146f",
+        "hcsTx": "0.0.11698494@1796482453.047523163",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0xcfa9489f24fca9e2ce07e7d2ff4293ee3455de9ed62121729b3b4e216845146f",
+        "leaves": 34,
+        "consensus": "1796482458.323215104",
+        "sequence": 79,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 33,
+      "entries": 8,
+      "sealedLeaves": 8,
+      "lateEntries": [],
+      "root": "0x979307f32264bb4a0ede146b9fedc76511d8e48668c211360511ee4b7763c6de",
+      "localSeal": {
+        "root": "0x979307f32264bb4a0ede146b9fedc76511d8e48668c211360511ee4b7763c6de",
+        "hcsTx": "0.0.11698494@1796483637.577207790",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x979307f32264bb4a0ede146b9fedc76511d8e48668c211360511ee4b7763c6de",
+        "leaves": 8,
+        "consensus": "1796483642.684795534",
+        "sequence": 82,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 34,
+      "entries": 98,
+      "sealedLeaves": 98,
+      "lateEntries": [],
+      "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+      "localSeal": {
+        "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+        "hcsTx": "0.0.11698494@1796484446.435401230",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+        "leaves": 98,
+        "consensus": "1796484454.430287104",
+        "sequence": 90,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 35,
+      "entries": 63,
+      "sealedLeaves": 63,
+      "lateEntries": [],
+      "root": "0x1f6aec24104539c890da59b8b95c98ac2d6d99b4a1cfa3ad854d58fe5c47168f",
+      "localSeal": {
+        "root": "0x1f6aec24104539c890da59b8b95c98ac2d6d99b4a1cfa3ad854d58fe5c47168f",
+        "hcsTx": "0.0.11698494@1796485356.476419981",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x1f6aec24104539c890da59b8b95c98ac2d6d99b4a1cfa3ad854d58fe5c47168f",
+        "leaves": 63,
+        "consensus": "1796485361.325146104",
+        "sequence": 92,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 36,
+      "entries": 42,
+      "sealedLeaves": 42,
+      "lateEntries": [],
+      "root": "0xfc09dfe25bb016bc1e260044b4373b3a8ae4ec2ef6590dac03c825fe34dd679b",
+      "localSeal": {
+        "root": "0xfc09dfe25bb016bc1e260044b4373b3a8ae4ec2ef6590dac03c825fe34dd679b",
+        "hcsTx": "0.0.11698494@1796486786.692438377",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0xfc09dfe25bb016bc1e260044b4373b3a8ae4ec2ef6590dac03c825fe34dd679b",
+        "leaves": 42,
+        "consensus": "1796486791.088309104",
+        "sequence": 95,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 37,
+      "entries": 64,
+      "sealedLeaves": 64,
+      "lateEntries": [],
+      "root": "0xf05d855b3e44565456b713ad5e6c0d5a03197e2ee1eb58ae04ecb94f8959fec3",
+      "localSeal": {
+        "root": "0xf05d855b3e44565456b713ad5e6c0d5a03197e2ee1eb58ae04ecb94f8959fec3",
+        "hcsTx": "0.0.11698494@1796487961.030865157",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0xf05d855b3e44565456b713ad5e6c0d5a03197e2ee1eb58ae04ecb94f8959fec3",
+        "leaves": 64,
+        "consensus": "1796487968.908886703",
+        "sequence": 97,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 38,
+      "entries": 8,
+      "sealedLeaves": 8,
+      "lateEntries": [],
+      "root": "0x39287693b7ee611342e409c2ba90a50fd409c8232f5ab334afb42b228c148a9f",
+      "localSeal": {
+        "root": "0x39287693b7ee611342e409c2ba90a50fd409c8232f5ab334afb42b228c148a9f",
+        "hcsTx": "0.0.11698494@1796488395.674484309",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x39287693b7ee611342e409c2ba90a50fd409c8232f5ab334afb42b228c148a9f",
+        "leaves": 8,
+        "consensus": "1796488400.654850104",
+        "sequence": 99,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 39,
+      "entries": 53,
+      "sealedLeaves": 53,
+      "lateEntries": [],
+      "root": "0x5d13b881ac9763203cd4fb9ccdeb846cc0bc015f7c3bca267cba65cb7a4467f9",
+      "localSeal": {
+        "root": "0x5d13b881ac9763203cd4fb9ccdeb846cc0bc015f7c3bca267cba65cb7a4467f9",
+        "hcsTx": "0.0.11698494@1796489605.046749400",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x5d13b881ac9763203cd4fb9ccdeb846cc0bc015f7c3bca267cba65cb7a4467f9",
+        "leaves": 53,
+        "consensus": "1796489610.367421604",
+        "sequence": 101,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 40,
+      "entries": 47,
+      "sealedLeaves": 47,
+      "lateEntries": [],
+      "root": "0x34c9f5f8feebe67a6ca43b6e508a79f2800c538d34a30772e6663f1e286975dd",
+      "localSeal": {
+        "root": "0x34c9f5f8feebe67a6ca43b6e508a79f2800c538d34a30772e6663f1e286975dd",
+        "hcsTx": "0.0.11698494@1796490156.868579066",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x34c9f5f8feebe67a6ca43b6e508a79f2800c538d34a30772e6663f1e286975dd",
+        "leaves": 47,
+        "consensus": "1796490161.275149666",
+        "sequence": 103,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 41,
+      "entries": 43,
+      "sealedLeaves": 43,
+      "lateEntries": [],
+      "root": "0x1f8a5d476c15b03e8126dd1c28de9cc4ab47f9cf7007b5ab9a9a942f19df8496",
+      "localSeal": {
+        "root": "0x1f8a5d476c15b03e8126dd1c28de9cc4ab47f9cf7007b5ab9a9a942f19df8496",
+        "hcsTx": "0.0.11698494@1796490877.676610985",
+        "matches": true
+      },
+      "hedera": {
+        "root": "0x1f8a5d476c15b03e8126dd1c28de9cc4ab47f9cf7007b5ab9a9a942f19df8496",
+        "leaves": 43,
+        "consensus": "1796490882.109037431",
+        "sequence": 105,
+        "topic": "0.0.11718170",
+        "matches": true
+      }
+    },
+    {
+      "epoch": 42,
+      "entries": 34,
+      "sealedLeaves": 34,
+      "lateEntries": [],
+      "root": "0x4f037d6cb1e7376f0cb7560138fd45933f25215b646b2771f7db60166eccabe7",
+      "localSeal": null,
+      "hedera": null
+    }
+  ],
+  "trades": [
+    {
+      "leafId": "e22-1564",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796473686.828454458"
+        },
+        "ts": 1796473695,
+        "txId": "0.0.11734946@1796473686.828454458"
+      },
+      "leaf": "0xc325df95c7a7c90125130032a152b84229a19a671fe35be40b5a6e14d27774af",
+      "proof": [
+        "0x8af18aa1bd327ba80f5c8c3c4901a451b09e2cc3f92b4934b513f951efd7fc11",
+        "0x18cb30c98a363e55544caead96530dbccbc32a62ebb11c9dcda4459784840c3d",
+        "0xf2086188cdee1b0f84e6021bc02bbf55b34183072835e5f0017517adcd020e7e",
+        "0x93261e6f17e3c1a404890faab331c77d7d003b6435ca30a683649dc83f86a0ea",
+        "0x443884c536b9f4de9d9a3cd63a5dc788c68c9782277b55e632aa057152da439d",
+        "0x99048955790fa4e69b3517d4bccccb9bfa4af9332dc8b699e0eadd3751c1c6fc",
+        "0x44aa1948d5382ae30eb1f47ff04c4fe0195eee20e062be630916e080cc8b71f8",
+        "0x50c2e5b6e6506a5415bff644c298c5c0e72f43f3aa17917364563313a326adf6",
+        "0xd08dc32f2a2604e4af861c4eeebebdcf16cd730a0c8e19a52e8ff40aecda6915",
+        "0xa05f5b0987a12135ddd78b304740a7731e1e2b90ecbc5d1bd861b96c5a2c6ee3",
+        "0x0d7f0d207f25de40d208a915e933843e490081e373b199a31a4f02694730d331",
+        "0x522d97c65d44440169c6fe4f8932bfb6fb68377c0ca2eddeab1ef582718d19b7",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-1570",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796473688.406572926"
+        },
+        "ts": 1796473696,
+        "txId": "0.0.11740598@1796473688.406572926"
+      },
+      "leaf": "0x7272ad43c7b60b01eb9221e26a7268146b6d034928db04cb2a204aee85f594c4",
+      "proof": [
+        "0x12fbfdf304900ea07a3397c64ae48370edf5f5fc1bd533c7cc0be7408e76f2d4",
+        "0x52b69e1a1466ed2526d8db0d658cf68226b03e768cc469bbc43f492038bdb234",
+        "0x1bc0ee93c8ac4d133794b8697af1228d9ba7e26bd66b8015e384b3c563e804a4",
+        "0xa4c42c9b2936a35e080df2ef654ecc42655cc47ed79c052bac79e56deea96ba3",
+        "0xc30934b9466f847acc862e14485d1b74ed323ddf7dbe9c46e1b887f541c1a406",
+        "0x4c0f3c9dfcfb1bf061c606b1c6dc1abaf9960a76e75ffbfcfa57761799946c52",
+        "0x44aa1948d5382ae30eb1f47ff04c4fe0195eee20e062be630916e080cc8b71f8",
+        "0x50c2e5b6e6506a5415bff644c298c5c0e72f43f3aa17917364563313a326adf6",
+        "0xd08dc32f2a2604e4af861c4eeebebdcf16cd730a0c8e19a52e8ff40aecda6915",
+        "0xa05f5b0987a12135ddd78b304740a7731e1e2b90ecbc5d1bd861b96c5a2c6ee3",
+        "0x0d7f0d207f25de40d208a915e933843e490081e373b199a31a4f02694730d331",
+        "0x522d97c65d44440169c6fe4f8932bfb6fb68377c0ca2eddeab1ef582718d19b7",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-1637",
+      "entry": {
+        "agent": "spot.eth-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 33.23,
+          "out": "0x8cbfb96bb93704d635efccccceb7589c1fd2019725f525e3d4f6301f970a41db"
+        },
+        "ts": 1796473710,
+        "txId": "0x8cbfb96bb93704d635efccccceb7589c1fd2019725f525e3d4f6301f970a41db"
+      },
+      "leaf": "0x077c8b2b294660677638898be49ba0175ffd398959dfe5c9da642e1573301386",
+      "proof": [
+        "0x3c8dc14ae4a3d4ae808ca991e9757355b216251c71c48a5146573219a2653468",
+        "0xdde53a9a5d83f4e7c3be1c08daace26d752ea796888c1c4e8cb7f524c169ca6c",
+        "0xb9e91e0f6cc35c201df93651c4e372a099afd3910de3ae6f2a6873904d7d4a77",
+        "0x5f91ceecdd0e38374777bb45dc2948f7abe881b70c6ae66a42938408150cd2a2",
+        "0x037423b74e7db5925f83405b6b93ad31ddee6b32a345a48e17475a07256a2a3e",
+        "0x1f2381bb54661894bef1d0a4e8be727b62c1255660ccdef01750c0cdc3ae2613",
+        "0xb851cfc666873196f86b8f0c285f076ece30390f66f1ce81fae14ef3e1814052",
+        "0x50c2e5b6e6506a5415bff644c298c5c0e72f43f3aa17917364563313a326adf6",
+        "0xd08dc32f2a2604e4af861c4eeebebdcf16cd730a0c8e19a52e8ff40aecda6915",
+        "0xa05f5b0987a12135ddd78b304740a7731e1e2b90ecbc5d1bd861b96c5a2c6ee3",
+        "0x0d7f0d207f25de40d208a915e933843e490081e373b199a31a4f02694730d331",
+        "0x522d97c65d44440169c6fe4f8932bfb6fb68377c0ca2eddeab1ef582718d19b7",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-2607",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796473918.479373675"
+        },
+        "ts": 1796473923,
+        "txId": "0.0.11740497@1796473918.479373675"
+      },
+      "leaf": "0x55bd971c33c4da7299278fb19c57b89d832b4ebfb7d5b32d5007efbe58094442",
+      "proof": [
+        "0x2ac33e776e0aff436926d3e5a6682b1f1816977db8d896df53ca1c0cc8c22a62",
+        "0xdb2757c2c5fbb2e3707976b78974d7a6b641638365991c5cb78856e1fbe063bd",
+        "0x12d3a46005b2fb84b7981c4b9e0dc4c12969f3ca28d74d6e6b7d1750671b2844",
+        "0xe697d7cf771d66cda1c3ffbae2f20919f0961ac5e2b8ed2738fc3b89bf461069",
+        "0xb77850892741ffa3dc591b9603a47ee4171f6dc0d8cdad767f42ffe1a3a2056d",
+        "0xee609a5f63909fe77bfe8b2a0fb2777082f488a5f2d88621dae4745497050fc5",
+        "0x7d96d6df3f5f1c364f4ceb02666f1e195a4e920ef111ccf1e1efe3a6bd271aa7",
+        "0xc4877f12f944d5431cb7cc0f314f4f870aa18db0348b35ae907773be2bb2bffb",
+        "0x8caa1e69e189bb8605e7f1ab5ed09a9defaf20ac34bb018bb44369c553c67664",
+        "0xd71c487ce0d5527fca64a194cffdd9fba9b3d4136d5688c418388581b8c2c906",
+        "0x622e141b761a279355dd799e79f779e1e835ff2ff524d94152bb3b9336d9d2c1",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-2840",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796473996.073647029"
+        },
+        "ts": 1796474001,
+        "txId": "0.0.11734946@1796473996.073647029"
+      },
+      "leaf": "0x4eb4f878c293c0f7341274e0b6f3440e9c452f60ff2d53211366e1e1d18f0baa",
+      "proof": [
+        "0xdc5fb8ceba87bf70da4ce3db4e2165b0f0273ff5cdb1c9158114553c2a33dcba",
+        "0xdc038b64498c4ceefd8842df3a8c4abd42626995f8811eb2d2171839592e513b",
+        "0x4033ca74cfc8a587c307b8d9fcf754e34ab5cf1dd386b6b1bbf11ac95554e5c2",
+        "0x9f87aa96b4aaffa52a132fff6af9b2ee55b802f7dd61b865bbfc051d8a9898f1",
+        "0x20750a67dc82c6eef6a419298fc1f1292d2fcfb78227cbe05355deb3f0127d32",
+        "0xb2f8515ffde0d468d83e95a8c145d0d4ef7dc9faed02bac743e6eed2be31235f",
+        "0x8d3852a29e3cbd1c3d3c217ad009f4cd304fd716d9978eefd29d43b1cb17f2ff",
+        "0x5d08c030b8e086264235ac7ff707829f00c23f9321fd26f340723b94dbf4971d",
+        "0x257dd764ddae2f8477bed84ee7fb1aa6247756977a1f26e7ac109d49db2ce36e",
+        "0xd71c487ce0d5527fca64a194cffdd9fba9b3d4136d5688c418388581b8c2c906",
+        "0x622e141b761a279355dd799e79f779e1e835ff2ff524d94152bb3b9336d9d2c1",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-2850",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796473996.944872650"
+        },
+        "ts": 1796474004,
+        "txId": "0.0.11740598@1796473996.944872650"
+      },
+      "leaf": "0xe42d0a09f9d36ebcef901dcd46d4f629919bc889badea289208ea4eddd629aa1",
+      "proof": [
+        "0x0f50681adb2490245dce8f4fbdf304373acf97b6c8b87bd42e84146b334ea282",
+        "0xc7e378331071ded81ac79b37675e2e60c91dc73c31b6d94b426c04129a463e93",
+        "0x3122b35c445bfbff1ae2f8557bedbb9fcb24d7e2169d3a72db8751ec0c7c2a85",
+        "0xf408dbec72a8f94a9cb33d4b029131bac3f55548d2bd085ef2a6cacdc8d1d1aa",
+        "0x3cf3b9b4be5a2b0b46e5dd5f0ecea6d782eb36c567db2c595c35d8bcc143aa75",
+        "0x50c6ad594ee7ef378f3fc65a4795c9060df0e27653e0e866bcd23f41ba0353e2",
+        "0x8d3852a29e3cbd1c3d3c217ad009f4cd304fd716d9978eefd29d43b1cb17f2ff",
+        "0x5d08c030b8e086264235ac7ff707829f00c23f9321fd26f340723b94dbf4971d",
+        "0x257dd764ddae2f8477bed84ee7fb1aa6247756977a1f26e7ac109d49db2ce36e",
+        "0xd71c487ce0d5527fca64a194cffdd9fba9b3d4136d5688c418388581b8c2c906",
+        "0x622e141b761a279355dd799e79f779e1e835ff2ff524d94152bb3b9336d9d2c1",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-2929",
+      "entry": {
+        "agent": "spot.eth-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 1.97,
+          "out": "0xe95091c5d6fbf7b0d61583ae285c6c372fab0f287438682a9f68097400e5c386"
+        },
+        "ts": 1796474031,
+        "txId": "0xe95091c5d6fbf7b0d61583ae285c6c372fab0f287438682a9f68097400e5c386"
+      },
+      "leaf": "0x807ae204f15739f48a0fce0045cd435aa2e7f9460b01f762f72159b67ccdb695",
+      "proof": [
+        "0x03f41ee6c9ff41e9b42752ea5d5a0e6944055496c00e684552525b21330b2ff5",
+        "0x09ce6d06aa9390eb6986b9674d400e5a271a7686a470d022ceef225264012e61",
+        "0x9fb3dcc57a178dd896d3f6585c92d591342941519a4425fe501089e094313aae",
+        "0x305db86a6fe8f73a345ab960bf722bb4ea111f1bd170c1bcdec844691dd55497",
+        "0x22fbe734fd5e5f20e207bfbfaa235e2fd41dff2f2009b39f781ca5dcc0190565",
+        "0x0bac3d049ca5daed0263197518e428d237b9b53cae73f1d0ba2e02878d4dc1d4",
+        "0x68a11196ed517e788d40dbb4d29744c72111bf6ceef8b0b655158037664d8c01",
+        "0x5d08c030b8e086264235ac7ff707829f00c23f9321fd26f340723b94dbf4971d",
+        "0x257dd764ddae2f8477bed84ee7fb1aa6247756977a1f26e7ac109d49db2ce36e",
+        "0xd71c487ce0d5527fca64a194cffdd9fba9b3d4136d5688c418388581b8c2c906",
+        "0x622e141b761a279355dd799e79f779e1e835ff2ff524d94152bb3b9336d9d2c1",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-3519",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796474226.674655918"
+        },
+        "ts": 1796474232,
+        "txId": "0.0.11740497@1796474226.674655918"
+      },
+      "leaf": "0xe5b031d5936c44217d0f013d9156020fbd86b5d5e24975a7c49973e0edaf8dbe",
+      "proof": [
+        "0x31f7c6c758fbd082209f41d34278eac6a34d590e2bca588c76242bef90c243bd",
+        "0x259a3609a77461b8e4b41e19e29d9309d802b1ad0c7c23dddf09645170e037eb",
+        "0x3c63b3ab08ecbe467b04b48f33791da057599026e51be642b05e5696697b17ca",
+        "0xd26a39c60c536b6360bfc75b94d49f37c732eea73bbe88da0f59bea74ec1dba5",
+        "0xe5713c89e7fd31b12570b2b64012f8df362f7e801c3c347114a7b36648e90300",
+        "0x8216c1a27e451c536137f9c1e6ebbf816ea20cfb161313bec198544127f3eefd",
+        "0x4e260b69f3d225ac9abab2b31b53fc1790e983a42ac66c614b3e3943e3228ab9",
+        "0x337a1f5ef51c09971e1e850d26f0b15862167e5202c9984a025e0f273c095a3b",
+        "0x005f24f6531fb87b17f96d8f1522fbd1dc2d6cc927853d28a58235c7680d9443",
+        "0xefc06e971c6cbce14886bc474669449bf097c11315b2f1012af46fd1e57adea5",
+        "0xdf4a5f5a7f8f49c21c588fe5d3a4744552b80689a9587ed244fb17dde718bf5b",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-3734",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796474305.294312963"
+        },
+        "ts": 1796474309,
+        "txId": "0.0.11734946@1796474305.294312963"
+      },
+      "leaf": "0xdf07bf241769694a7001d6c68406137c429d962697716508be3e8a2f26a5e926",
+      "proof": [
+        "0x59f1bcb8a1e0de253ac19be4a49a89b98d72165cb62ba59b9e347f92efe2714f",
+        "0xc0f70b48a4c17d6f93b9ff033dbf2a9ea0c87546db49f12142bb82a74d8eff5c",
+        "0x0bd51aa38f9fdd37e0d4ffbd9cbea6bd7d8b64b1a8986abe8e80e16f1ed71011",
+        "0xb0316375d30843cbfc7484d0d60f58425e26964359275d38ec93df46aab06d66",
+        "0xf82907a28c2b4a7c14125882cd6cab2c1083ae849b6a704a04e7c1b430def858",
+        "0xa306ec37b30192454b1b11a8126d966030239909d4802ef09d88eb7730a5f43a",
+        "0xaf7b5c59908f8f97ddb3ac7d92cd46e4552867c59d9cce00b2e6ed777a24ee3b",
+        "0x516e535eb521b6181f8fc87b788c294c6938cdbd2dac585552088ec7b9da2c73",
+        "0x3719fbf5f976e2c8ae3b437efb52f051d113abd5ae1c743c773225fa44762141",
+        "0x8639777f1f7742d42dfd842015781f9fc6fe95cef111e430b9f5287564209168",
+        "0xdf4a5f5a7f8f49c21c588fe5d3a4744552b80689a9587ed244fb17dde718bf5b",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-3743",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796474303.254808428"
+        },
+        "ts": 1796474312,
+        "txId": "0.0.11740598@1796474303.254808428"
+      },
+      "leaf": "0xb9ec0f63b48c7a7c2150f857f011c3d05ada707c5213d8284d5bf73e8b70c7a1",
+      "proof": [
+        "0xf6a93032503a63611ef134f609cb29d8922ec9b11c007261fc6df822c5fc5082",
+        "0x0b8b720c021944386f73f99677a3c22760f8863231e14698f061726e10f12fc6",
+        "0x13691875ffe45ac3c09449671c1eb39c8f55841c791d6bcf11cf2a168a2ff835",
+        "0x7c54d2a849707866161fa3f7c55fab7262d91173cabae792ea98567c964db377",
+        "0xf82907a28c2b4a7c14125882cd6cab2c1083ae849b6a704a04e7c1b430def858",
+        "0xa306ec37b30192454b1b11a8126d966030239909d4802ef09d88eb7730a5f43a",
+        "0xaf7b5c59908f8f97ddb3ac7d92cd46e4552867c59d9cce00b2e6ed777a24ee3b",
+        "0x516e535eb521b6181f8fc87b788c294c6938cdbd2dac585552088ec7b9da2c73",
+        "0x3719fbf5f976e2c8ae3b437efb52f051d113abd5ae1c743c773225fa44762141",
+        "0x8639777f1f7742d42dfd842015781f9fc6fe95cef111e430b9f5287564209168",
+        "0xdf4a5f5a7f8f49c21c588fe5d3a4744552b80689a9587ed244fb17dde718bf5b",
+        "0x9221213e6830a66f58cf093c258840cae5f05ba247669005a3c9fb5fbfe6da89",
+        "0x578c1e91924c16efb79bbf3ee66dfe011d6ce0b168564d3692c1289315a8e141"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e22-4446",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796474534.366611306"
+        },
+        "ts": 1796474543,
+        "txId": "0.0.11740497@1796474534.366611306"
+      },
+      "leaf": "0x8b91e829dc47ee9b4c615debc2de6aac4d1929c0182b8c4bab9be30c8469fade",
+      "proof": [
+        "0x03a8e7dcaaea2eec9541b56b56ccba31c2e7a1c276a3f4eecea07f83a2db0135",
+        "0x9ea66bef3dc4733a33f8ddaffc7f4d5468dca37e08032ec996ad6ccab9b75514",
+        "0xd49567814baead25644f88b973ede3c05feca989df04e475dd7a0946469e6c33",
+        "0x100e2d7de501cc0f1c44cff213fac27e439b560cfa745a2013b2848514371050",
+        "0x44bbeafcaf0b0b685d260e11c48ed1739147cf22efaf347feddbf35050481241",
+        "0x4226839173da2fc1e4e78fa71a43c9383b99bd4ded40558cf98619c5198f3cdd",
+        "0x6de2d82c1a844c3972cc8f9802342bac02a202a4b24b980bfc73b47aa0b342e9",
+        "0x59c977d7a8d50dad858d6df62f01218371068a0894b0646e85a8ce3bfaa268ee",
+        "0x3d32d889022b4e3a3b65509fc161b5ec3d5aab69cf549914e5f04c41887306dc"
+      ],
+      "root": "0x5c16e4ebe6b4aa7e5789a2e854f2f2617fdabcf3a209f6af77559ae820b50670",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-37",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796474557.022606898"
+        },
+        "ts": 1796474562,
+        "txId": "0.0.11740598@1796474557.022606898"
+      },
+      "leaf": "0x2c12111950a24be0bd34cbb6d240f2207d698071ca29ad07fbc91d2629925907",
+      "proof": [
+        "0xa026b5d86db13eb45dc05699089fe627b38cb273c1a9d4c350651ce317d656e5",
+        "0x88b8343cdbdedd25416af4092080cdf8b769852afd4b17dfa5a8099bb1a5ee6a",
+        "0x19a2134cdcc9da5514741614fbe99da442797e9490862bdcdf155749ca96ca69",
+        "0x61b9e9c584dc5c04c60618b5a806cdd36d6769b8f8815afc70ea767676c3461c",
+        "0x60e25952863391399b62342f939fbe4e95343d1cf434cbbcd6219995b0786b7c",
+        "0xeb37344136cd86d85f5f382da90cd6dad69cd184ea1042c3080bb677e1b45380",
+        "0xae6b5f88d058de1bbca06444cfda16b24273051a5a1ad141f3dcf3e3b2ea26a2",
+        "0x3cd76eda19aeeb469cad1eaf43694d65c558ad9b901e84e2ff3bcc21f5583336",
+        "0x0147b15f5fa2729cf53690d3200f96f731fab3d5dd8fc7abb4467c218f8c07ab",
+        "0xe5c1918390d74e48daf64d597c0e8991e3ad06b0a221339765a008ac2de32241",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-38",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796474558.860423601"
+        },
+        "ts": 1796474563,
+        "txId": "0.0.11740497@1796474558.860423601"
+      },
+      "leaf": "0xd82218ea8102261e592008ce8c2e776ad97aa4e3d654418a17a93045d9109d37",
+      "proof": [
+        "0x6112298f56f61ba601424581876d12b816992b3be999007b0f445fc7cfe011c0",
+        "0x7b1236d5185ee7500ad2c2f1aa0d26c2e069f9a3ae376d6e92ee03b3e6bb2735",
+        "0x19a2134cdcc9da5514741614fbe99da442797e9490862bdcdf155749ca96ca69",
+        "0x61b9e9c584dc5c04c60618b5a806cdd36d6769b8f8815afc70ea767676c3461c",
+        "0x60e25952863391399b62342f939fbe4e95343d1cf434cbbcd6219995b0786b7c",
+        "0xeb37344136cd86d85f5f382da90cd6dad69cd184ea1042c3080bb677e1b45380",
+        "0xae6b5f88d058de1bbca06444cfda16b24273051a5a1ad141f3dcf3e3b2ea26a2",
+        "0x3cd76eda19aeeb469cad1eaf43694d65c558ad9b901e84e2ff3bcc21f5583336",
+        "0x0147b15f5fa2729cf53690d3200f96f731fab3d5dd8fc7abb4467c218f8c07ab",
+        "0xe5c1918390d74e48daf64d597c0e8991e3ad06b0a221339765a008ac2de32241",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-78",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796474570.402184496"
+        },
+        "ts": 1796474577,
+        "txId": "0.0.11734946@1796474570.402184496"
+      },
+      "leaf": "0x1147894aa100332e9091ea9fd12da0b16be9ba8a3edf840454023976f82355a7",
+      "proof": [
+        "0xf40ccb602751c88af52d5707fb58891dcb1e8b1894b4f696689e6af2fd86ce71",
+        "0x9fb634f5e0a11a9f6d2133509622a286bc7a69bb0f3a60167e4f08bf6c34b129",
+        "0x45071e24893af993edb0201df7735348f92d37ae6d0739a5cc7836402bb8c6a6",
+        "0x338c0df101f86d71adf8da43a6474cdc6a2cf904191ac19b92fcdde66da35957",
+        "0x14d43ef9ce5e509ac524254ac88d721a3cb87a8f96a2b10d2cd768ad33a37809",
+        "0x4f649c595378a6fa39ebacc6a32f72d852c8cccb8be20883de6d5c8b5c2b4e98",
+        "0x0a6cf47ec9bb90398a5686c46ddb81d3ccf625096f4a9be3eaadeee8812f671c",
+        "0x3cd76eda19aeeb469cad1eaf43694d65c558ad9b901e84e2ff3bcc21f5583336",
+        "0x0147b15f5fa2729cf53690d3200f96f731fab3d5dd8fc7abb4467c218f8c07ab",
+        "0xe5c1918390d74e48daf64d597c0e8991e3ad06b0a221339765a008ac2de32241",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-757",
+      "entry": {
+        "agent": "spot.eth-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 47.37,
+          "out": "0x276d658924ca318a4c8765ef0ff682e5cf7f4bb21c941ec991234fd68c9c6222"
+        },
+        "ts": 1796474813,
+        "txId": "0x276d658924ca318a4c8765ef0ff682e5cf7f4bb21c941ec991234fd68c9c6222"
+      },
+      "leaf": "0x16bef06f0782d85f0ba6908af1798dca921081f471482ad4caf03bc35a662189",
+      "proof": [
+        "0x74f56ff3384243d832fcc5a90fd20d5bc851b787bed6a9651d554b426ce7ffe6",
+        "0xea689c75ad4cce304c5cd6296ba90ec91f1433002d280db237f206e27fe92ce1",
+        "0x64052c0a34c25796aa198d0869d151fa6b6cbdcf4bc224d4daae292e1912c777",
+        "0x5a174864645437e17cec6f3147d9798f4e1cacd5c3208095dad18ce5935e9912",
+        "0x4eb529f194914852aa0dc631021a7304f1a02e62fae38f95eac1382bf48d1f85",
+        "0x270b39f94c35232e9b58b45f918c12fe8fa27efd7f51ad7bdf60e2495b7320be",
+        "0xff63e9e79595cfdfc23ba405d404e39a387611025d33d2ae9801f2b14b64481c",
+        "0xd3f6c2f9247fb4d0628ad38f64b9dbf9bef4eeaaccf64f378ed8a46bd76b7bed",
+        "0x1f8e6f8c9dd46abc5797645e0ff0e81487044ec5e2915e2c1841280660aeaeb3",
+        "0x636d8a7957c5d069359d7377bb233f0409dc30f4e15683e602dd9382ed432b67",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-943",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796474874.381493968"
+        },
+        "ts": 1796474882,
+        "txId": "0.0.11740497@1796474874.381493968"
+      },
+      "leaf": "0x90067c8f52166832e6c9f56344ce64ab1412d766c2b7e301e7ae8a82510ac03b",
+      "proof": [
+        "0xbeefb9d6b11b8b401323bc548d49932ebeeeb30ec2386a83d1b53da431b7e098",
+        "0xc7cd04877fae668e4f8e04c70f85f325099f1ab74941e05086c7cdcc188c4c8c",
+        "0x81d5f807e0b8a892de52e210eed5909584674070c139eaa24d2464206efe9808",
+        "0x058fe49f74f680ba26b41c4713f318e1f9c18cb98f849059760417c3c12e1bcc",
+        "0x49b2c6a2eef5d9d46caa1c3026f6c58e1066717c2c1ede6f06695f6f699c2600",
+        "0x006bf8631396910b58656c0362b0c96f713bd629ad168c71e999603447ee77ef",
+        "0xfc30157f9361eeb20a462dab4cac2e2464357944ef5066382b16ed2066f2a1f9",
+        "0xeb2037b5f5caca6b6327aa590313359a50cbf7797036d8c15ff729367babaf72",
+        "0x3ce9005d4a0ecef0980b1b07f15a2a7f908a20b05fda5c0c17165ba396e8f3be",
+        "0x636d8a7957c5d069359d7377bb233f0409dc30f4e15683e602dd9382ed432b67",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-960",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796474883.892856540"
+        },
+        "ts": 1796474887,
+        "txId": "0.0.11734946@1796474883.892856540"
+      },
+      "leaf": "0x9737b95cb3e028438361b3486c05ce64df73a81819a7fbb91b8e9eaa064ba89d",
+      "proof": [
+        "0xc9cd5ede308739846033167721103652d0b3016784f3dcd5ecafb8be59709f3b",
+        "0x8b142edb2c7d1ec5b4a9552b2afcc08aadd59fb3c7e11df73b4fdbe561cef0f4",
+        "0xc5485237087ebc1bad928f5807efc9d56b3cdbf16beea141fcc0eae5db47d8ac",
+        "0xeeeb4481cea82758d11fcaf161f8c044d6dcc97fe54295997f0767b547e36e8e",
+        "0xad391d65172920fdc039fb601fbd11726615c3b08ac5150f69c71b0731a2ff0b",
+        "0x728263ddf5080239518f1a9acb4ee4105d41f2e7d549381ed63663643d0100e6",
+        "0x207f4fefcb5969243ddcb83119be2d43b61a36a248df982ef5a959ed36d26dd5",
+        "0xeb2037b5f5caca6b6327aa590313359a50cbf7797036d8c15ff729367babaf72",
+        "0x3ce9005d4a0ecef0980b1b07f15a2a7f908a20b05fda5c0c17165ba396e8f3be",
+        "0x636d8a7957c5d069359d7377bb233f0409dc30f4e15683e602dd9382ed432b67",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-971",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796474887.657139202"
+        },
+        "ts": 1796474891,
+        "txId": "0.0.11740598@1796474887.657139202"
+      },
+      "leaf": "0xe56af35c4a8681c71d7ba248cf4d497eb5b1d0797692bc12c8a646b3f9313552",
+      "proof": [
+        "0x59d93650216f954516c1eeae070e11b5bc82731d6a5f92492e1d787c86994c67",
+        "0x4e34239c02f49e1fff4080cdaa24583249fe0800a5e631affe02c85445f87464",
+        "0x78acb5996aa2606d4996eb1d650fb3b979c12064211fc53ff4d0078fedcac63d",
+        "0xf6515c29ef348e0748f69d4c85c7e6bc807bcc4c811a333bfa9db2448be7563e",
+        "0xad391d65172920fdc039fb601fbd11726615c3b08ac5150f69c71b0731a2ff0b",
+        "0x728263ddf5080239518f1a9acb4ee4105d41f2e7d549381ed63663643d0100e6",
+        "0x207f4fefcb5969243ddcb83119be2d43b61a36a248df982ef5a959ed36d26dd5",
+        "0xeb2037b5f5caca6b6327aa590313359a50cbf7797036d8c15ff729367babaf72",
+        "0x3ce9005d4a0ecef0980b1b07f15a2a7f908a20b05fda5c0c17165ba396e8f3be",
+        "0x636d8a7957c5d069359d7377bb233f0409dc30f4e15683e602dd9382ed432b67",
+        "0x7ade4b1de4b2deeb55b9835562f20fbc8ed9fc4e684c69f7e445ffd07334eb53"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-1133",
+      "entry": {
+        "agent": "perps.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "short",
+          "margin": 3.01,
+          "leverage": 3.84,
+          "out": "0.0.11740599@1796474942.314922905"
+        },
+        "ts": 1796474946,
+        "txId": "0.0.11740599@1796474942.314922905"
+      },
+      "leaf": "0xd9cbf2b4c671ee3d01abe5607e2f2c84fd04aca900ebb6ca4309ad2068b0c339",
+      "proof": [
+        "0x89dd8b5321c41f58ea757aac669eef5c95124dc22e471acd1c284d01cdd55e5b",
+        "0x8ba89c53f79513f48d5a029f405dfc2878e2c72c39cb1b34591d327c77fb249a",
+        "0xa706682298ae7cbe9267756ced332d664c3187adf1c65b6d45dd6e1f35b35fa7",
+        "0x8f4afea60e39c9ddf65d5c95973a6c6871c8994e5300b76b14609879f1b1f767",
+        "0x2f2bf336e84e7fbcd806faf1b5a188711c69e0e8f9462d568439dd6e5f655ffa",
+        "0xde80d8fa88186233e6f0849d2d00e5ebfe43d65462bbd4915f48baf9f5aea0e1",
+        "0xfd0e826079b3e908c40c7252908ff9232c1851a515a926090bd2228d45cfb27d",
+        "0x3fb12076a7a5dfbe9d83d0655d919953f8e4a9e2b1742f440f87af6a2ce7e087",
+        "0x8b7e3fca93ee82715ee216b2f798222fe7c4f62cd4be541ec72c2bded8497886",
+        "0x34661268feea3aee61d924dbc97dc9e7f24933e271871a439709dbdcecd7276f",
+        "0xb2c46003e0b248000239b3c57286e8880d9d00b97fb358c607c7e2a89c30e53f"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-1856",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796475187.190313678"
+        },
+        "ts": 1796475195,
+        "txId": "0.0.11734946@1796475187.190313678"
+      },
+      "leaf": "0x102081e31399c3f36be2e243805d5451edfd9b558bcc53b30466d8d6d9a58bf8",
+      "proof": [
+        "0xad2cb9fac12acbafbf9d0e2acfaacaef238f4d642531cfdc1c349eaf5c22cc32",
+        "0xa85fbc252d6f881e5bc27fe86150e156b3cb1cc72fee152ed78457421323f55c",
+        "0x202a345d0e2a981ea9d66c6292f62c5ebbe451336c5fbc253d0abbc238309b38",
+        "0x06022231343398da18127baa8b3d8ceb703fc366eb4c5b9faf5d02dfa0a1706e",
+        "0x9b11539c1a7e26480d858ad4b750dd3007d690a5562ca38e15a998de80b08f2d",
+        "0xf4e948dcf851bc40c68627bb40a46e13f96bb3b0011cbfe1aac58bb3ce2e551f",
+        "0xd0d6ff50d6e1337007a9f79274c343894cc83f9952f01a79643d55127775b331",
+        "0xf716636d79edc73acf291f9688fd029629fcd5f792110292feabeb00fdac7589",
+        "0x91f01ee82c9bcf298ed979dbfbedf8f333f19a578134b0f560c2f6524146c16e",
+        "0x6a3f06d829625022167c81a02783321d989c1d562b21886ae87fcd36e0b24bbc",
+        "0xb2c46003e0b248000239b3c57286e8880d9d00b97fb358c607c7e2a89c30e53f"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-1858",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796475187.529422180"
+        },
+        "ts": 1796475195,
+        "txId": "0.0.11740497@1796475187.529422180"
+      },
+      "leaf": "0xe8cd710febf3ded8f1fdbd3849b4258baa35f336bd3ada38c43f8135e6e1c1f3",
+      "proof": [
+        "0x5bc3bf442ae02fc645ad611dc71735c886ddbedb6ad0c33f01ff8bb629c24b43",
+        "0x72bf358ec45ee8ebd95131643d79e84611e821f1edc9eb5f7bd3197587da8ac5",
+        "0x202a345d0e2a981ea9d66c6292f62c5ebbe451336c5fbc253d0abbc238309b38",
+        "0x06022231343398da18127baa8b3d8ceb703fc366eb4c5b9faf5d02dfa0a1706e",
+        "0x9b11539c1a7e26480d858ad4b750dd3007d690a5562ca38e15a998de80b08f2d",
+        "0xf4e948dcf851bc40c68627bb40a46e13f96bb3b0011cbfe1aac58bb3ce2e551f",
+        "0xd0d6ff50d6e1337007a9f79274c343894cc83f9952f01a79643d55127775b331",
+        "0xf716636d79edc73acf291f9688fd029629fcd5f792110292feabeb00fdac7589",
+        "0x91f01ee82c9bcf298ed979dbfbedf8f333f19a578134b0f560c2f6524146c16e",
+        "0x6a3f06d829625022167c81a02783321d989c1d562b21886ae87fcd36e0b24bbc",
+        "0xb2c46003e0b248000239b3c57286e8880d9d00b97fb358c607c7e2a89c30e53f"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e23-1868",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796475191.643923767"
+        },
+        "ts": 1796475199,
+        "txId": "0.0.11740598@1796475191.643923767"
+      },
+      "leaf": "0x5f4ec49c043d494fc2b3aa0044f88082eb38d514c60931c85fb9dc1c4d0a53f3",
+      "proof": [
+        "0x039e75b489102711cda037c66aca8ac2a7bb7317c970723659fc0dee60f93034",
+        "0xe081c6c43d726f69994f229dbea8ab9a742e342a2bd4d64fa84f22a6e585d30e",
+        "0xac5410cbaf754548d44f64a7a7a9ab367e372d6c431063dc1f2fa6608ab16c83",
+        "0xf374f009dd810272675e1359d2d7f2eea1132d1ae8345ae5516c0e9d6fb70391",
+        "0x9b11539c1a7e26480d858ad4b750dd3007d690a5562ca38e15a998de80b08f2d",
+        "0xf4e948dcf851bc40c68627bb40a46e13f96bb3b0011cbfe1aac58bb3ce2e551f",
+        "0xd0d6ff50d6e1337007a9f79274c343894cc83f9952f01a79643d55127775b331",
+        "0xf716636d79edc73acf291f9688fd029629fcd5f792110292feabeb00fdac7589",
+        "0x91f01ee82c9bcf298ed979dbfbedf8f333f19a578134b0f560c2f6524146c16e",
+        "0x6a3f06d829625022167c81a02783321d989c1d562b21886ae87fcd36e0b24bbc",
+        "0xb2c46003e0b248000239b3c57286e8880d9d00b97fb358c607c7e2a89c30e53f"
+      ],
+      "root": "0x56a0c44b96ddaf45dce2cd18723709d770838400f47113cd5b08f965c75ba6a9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-11",
+      "entry": {
+        "agent": "perps.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "long",
+          "margin": 4,
+          "leverage": 4,
+          "out": "0.0.11740599@1796475251.800956212"
+        },
+        "ts": 1796475258,
+        "txId": "0.0.11740599@1796475251.800956212"
+      },
+      "leaf": "0x9b55a8a38b7bb6b1047bbbd72c6ba0ed91ad60651095a6f7c01797b97f694a9a",
+      "proof": [
+        "0x352d48c7756d226827cacc35f1d4aff23bd15d60a14317ac3288b420d30e2ad9",
+        "0x93285b6b2b02cf708bd8204942868c04da80879fbda8f4f519eb57eda1b31ff6",
+        "0x2efb2e4d33616702485802020864b19a927dfa20f79de727fda7e34b4f41d4fa",
+        "0x3deef642aee5c62afc5fd5164e5a669ae7e49ca12782fb737ced2c6153a4e0ed",
+        "0xfde2fd6c5aad6d963c980b1c2ae2a69652668c8ff5e9c5a0d7fde1cb50fe89e0",
+        "0xcf4102ddc2dd6ff9f263de3ecc80c06d5580258ac5369645770f6ef16364f160",
+        "0x047b45eebf915ffce8a8354cbbc848463133a833650d2aa279c49ae175b5bf50",
+        "0xb05cf6e689c02baf16092492897090a92ea100c8fdd53bb682abedeb1cd5f165",
+        "0x5e0c8abafcf8687ca1973f8f0ecd533467949a53a0667452f7fcdd9effa760d6",
+        "0x823778e6918f35c00ea830533e47692e35fc020ef1a3f84ed2be6463a03a137d",
+        "0x20afa8cce164e8a6e17de517510a45e09f21b7c6a52b31630e6cc80a4224b7da"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-41",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796475264.262533666"
+        },
+        "ts": 1796475268,
+        "txId": "0.0.11734946@1796475264.262533666"
+      },
+      "leaf": "0xf09fdcda4be28e4465da6458b650b38fcec043b4e00a293481eacefbbc8661f7",
+      "proof": [
+        "0xe0f187c3aa29d20b24c4581682e69f30150d092e7d34fbd73b0a201e48399ea4",
+        "0xead66c7171bef0c6f7ddda58ff5b1bdc52aea0534cf8d8b9247ee472862cb86d",
+        "0xc70ac6b939de8f4727b5ab71f7cc7b97664b583b488cb66cf9dc345e35944ab3",
+        "0xbe68c29bc7150875076407c96849af64855d540ea9f592c675d2a62d43a53141",
+        "0x9f1e3910324f19075890efe6779ef3ab4c4b40cda08853d3bb33c728a17b00ad",
+        "0x702e04ea656cd0e1cdf0d87586e9ca1b4829922a19d541dcc1ccaead12d5d220",
+        "0x047b45eebf915ffce8a8354cbbc848463133a833650d2aa279c49ae175b5bf50",
+        "0xb05cf6e689c02baf16092492897090a92ea100c8fdd53bb682abedeb1cd5f165",
+        "0x5e0c8abafcf8687ca1973f8f0ecd533467949a53a0667452f7fcdd9effa760d6",
+        "0x823778e6918f35c00ea830533e47692e35fc020ef1a3f84ed2be6463a03a137d",
+        "0x20afa8cce164e8a6e17de517510a45e09f21b7c6a52b31630e6cc80a4224b7da"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-43",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796475262.619679122"
+        },
+        "ts": 1796475268,
+        "txId": "0.0.11740497@1796475262.619679122"
+      },
+      "leaf": "0x006ebbc97c627b78c6b145ea95cacb12c9414019cfc1394ff7e7ebefd4985ee7",
+      "proof": [
+        "0xc618649839f6a38e6584dcaa7d6f143f971d483e9a092f8234d03b4f7e212610",
+        "0xf562940be2959c88a6b18def6907e78d08e847db3bae19c7c493c4ff4485e793",
+        "0xc70ac6b939de8f4727b5ab71f7cc7b97664b583b488cb66cf9dc345e35944ab3",
+        "0xbe68c29bc7150875076407c96849af64855d540ea9f592c675d2a62d43a53141",
+        "0x9f1e3910324f19075890efe6779ef3ab4c4b40cda08853d3bb33c728a17b00ad",
+        "0x702e04ea656cd0e1cdf0d87586e9ca1b4829922a19d541dcc1ccaead12d5d220",
+        "0x047b45eebf915ffce8a8354cbbc848463133a833650d2aa279c49ae175b5bf50",
+        "0xb05cf6e689c02baf16092492897090a92ea100c8fdd53bb682abedeb1cd5f165",
+        "0x5e0c8abafcf8687ca1973f8f0ecd533467949a53a0667452f7fcdd9effa760d6",
+        "0x823778e6918f35c00ea830533e47692e35fc020ef1a3f84ed2be6463a03a137d",
+        "0x20afa8cce164e8a6e17de517510a45e09f21b7c6a52b31630e6cc80a4224b7da"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-50",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796475262.326085142"
+        },
+        "ts": 1796475271,
+        "txId": "0.0.11740598@1796475262.326085142"
+      },
+      "leaf": "0x3d2309d45e16e04b350f5cdf11e8d5645d76a1106c816e07f58c271a022a98c4",
+      "proof": [
+        "0xdc83c7114203f8ac62c868999f9d326df8fa798482b3fe8a8520bb4f8467fe38",
+        "0x879229fda4671232894c44c4cc4f8be94bd4627767c119f5916f3047687eb3ce",
+        "0x46e6e9f363c25864e1e586101ee80ab49cdd5be5867c1e5087f0dcab85eb3f75",
+        "0x1dcc577d6dce58733e4a02b6784e8260f13bb865dad54de4acd3d81ad6f4b37a",
+        "0xd4d4b1e0d9e06d69461b2c965c22cc762ad91a68b1541571dbd06fc256e04165",
+        "0x702e04ea656cd0e1cdf0d87586e9ca1b4829922a19d541dcc1ccaead12d5d220",
+        "0x047b45eebf915ffce8a8354cbbc848463133a833650d2aa279c49ae175b5bf50",
+        "0xb05cf6e689c02baf16092492897090a92ea100c8fdd53bb682abedeb1cd5f165",
+        "0x5e0c8abafcf8687ca1973f8f0ecd533467949a53a0667452f7fcdd9effa760d6",
+        "0x823778e6918f35c00ea830533e47692e35fc020ef1a3f84ed2be6463a03a137d",
+        "0x20afa8cce164e8a6e17de517510a45e09f21b7c6a52b31630e6cc80a4224b7da"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-1035",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796475579.169668742"
+        },
+        "ts": 1796475587,
+        "txId": "0.0.11740598@1796475579.169668742"
+      },
+      "leaf": "0x0d885332a2eb0f86928e4b5ebcf0df2627f6734be186a90ba471a36ba62ddf21",
+      "proof": [
+        "0xa92ad694772a1e13a3be2f336aa268822a1be57ea98f36944be42c68b43d4491",
+        "0xa44dadf5c58e08ae4ec310ff617b46e48f2d704c477db2c07e33eac024c1b800",
+        "0x5b381b6ba02cb35fc55269fe65d655c1d5b35b96462dedab401bfcdfba1f5573",
+        "0xec9210a5f78bc849f2a3a70689c213c7141912700ca4a5a8ccfbae3d1d46f976",
+        "0xea8cc49c8f85f4fffeb40297883e8c2729ba1c8c20e6b2a5f6b975fed6f063b1",
+        "0xe11b7b6b9bde290bff9b3445d9e58fc16eccdaf9d91611996ed7fde88768fcf2",
+        "0x41c63eb3ab66f13ecf775ceab15ff25d31ad1d6c830e8c53733d2ec4ab3b8f5a",
+        "0x386e4e3b62ff472e2a1b8dbd9036b8ad526fc7624aa345928d3841b86ec85e5a",
+        "0xe468b65d1e5368f4fee25435608e7e8c0814cd8c9817a57ca5113b13e32694a2",
+        "0xb9be046c384efae07f3b06513f266b1d399e93b73c536539f59c0801c7dd4a81",
+        "0xe67fb733b994ea11b4ee827b1bfe862f7dde5227fe3e81fb27a130d307b1a6fb"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-1042",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796475586.262335221"
+        },
+        "ts": 1796475590,
+        "txId": "0.0.11734946@1796475586.262335221"
+      },
+      "leaf": "0x0b6d91070530e5ff6b13dd225f82d2e61567e7ade8b6d2a6aba7acb84ffad523",
+      "proof": [
+        "0xf4215fa93f317bf63e5e516fa869c7e65655d4cc14f1e371ca92bf90120b6e2f",
+        "0x69827442fc33d43238ae9e23b317ccd5bcc56cf177ec20506f1f2040c559999d",
+        "0x6524275cbcabaf701096e88708fec40158cb0e01f8fddcecfb0c3746ebe509d9",
+        "0x4bf7bd6dde16ec1e874a7c7fe34cbfe23e1bc6be37dfd99520674f35bbbb4304",
+        "0x57c1f736192da5b258b225e5d4a23bafae1cbe2ef36ae5923d55db835ca9f5ba",
+        "0xe11b7b6b9bde290bff9b3445d9e58fc16eccdaf9d91611996ed7fde88768fcf2",
+        "0x41c63eb3ab66f13ecf775ceab15ff25d31ad1d6c830e8c53733d2ec4ab3b8f5a",
+        "0x386e4e3b62ff472e2a1b8dbd9036b8ad526fc7624aa345928d3841b86ec85e5a",
+        "0xe468b65d1e5368f4fee25435608e7e8c0814cd8c9817a57ca5113b13e32694a2",
+        "0xb9be046c384efae07f3b06513f266b1d399e93b73c536539f59c0801c7dd4a81",
+        "0xe67fb733b994ea11b4ee827b1bfe862f7dde5227fe3e81fb27a130d307b1a6fb"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-1067",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796475591.854049135"
+        },
+        "ts": 1796475598,
+        "txId": "0.0.11740497@1796475591.854049135"
+      },
+      "leaf": "0x8611ab2147972155ccece5978dd9b403ee0c88b7cf372bcb596e3242942c8a6b",
+      "proof": [
+        "0x622705c4f2cd53acec7ae6942fab78cdd9073ba31601261204c902189b0ff5f8",
+        "0x0c466464194aaf48552a9db7af7f0afe92513c13be62eb90820b8145aac4f082",
+        "0x5c9d17fcdd9337a3e3149111594c5cf8bcbdf61742cdf6ed01b25c522bd62bef",
+        "0x27399af930b1dbde903461a94851b2bb00d7522e996dc0ba357389483bf198d2",
+        "0x96e7c59e1fb92209fa825d77f7974cf6de3fb432c6857c4438b8aef1b1a7d0a7",
+        "0x96fa047f401edfd0369599a86baf0a55cb014241767b0d7351c603df30d4e68d",
+        "0x41c63eb3ab66f13ecf775ceab15ff25d31ad1d6c830e8c53733d2ec4ab3b8f5a",
+        "0x386e4e3b62ff472e2a1b8dbd9036b8ad526fc7624aa345928d3841b86ec85e5a",
+        "0xe468b65d1e5368f4fee25435608e7e8c0814cd8c9817a57ca5113b13e32694a2",
+        "0xb9be046c384efae07f3b06513f266b1d399e93b73c536539f59c0801c7dd4a81",
+        "0xe67fb733b994ea11b4ee827b1bfe862f7dde5227fe3e81fb27a130d307b1a6fb"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e24-1127",
+      "entry": {
+        "agent": "spot.eth-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 59.37,
+          "out": "0xf33a8a0b8dedc8d76bd57384533b633b468dbad8660da2b0d52d5b5bfc81f71a"
+        },
+        "ts": 1796475616,
+        "txId": "0xf33a8a0b8dedc8d76bd57384533b633b468dbad8660da2b0d52d5b5bfc81f71a"
+      },
+      "leaf": "0xf23298679557d7916c325663ba7ff5d31b900c3c5b1b3d872185a8fb758ec193",
+      "proof": [
+        "0xe7a96001f457e802b17dffbc21d526b81ddb4ac32f3e804c7cc1d5354191c41e",
+        "0x46a96bca9e32dbd5479b84659bb39ab97813a81017951cef157819ca87d71f15",
+        "0x03e613707bb982478dff8df69ad2c584f151df64c7afdb830c5165eda6da6d4b",
+        "0x9ce651ed90c1f25380e1029f9628ef32119e259c6ffae5a65ae88ff46d2504bd",
+        "0x930973715d39d1877ecc74d237528e3b6532113ee749deca77a2330686342d21",
+        "0xbeafd5e61630a9df54e803e733956a08a075aa4bfbb6d1a1923fd6550c3f5290",
+        "0x5132728ae3a97f737f6ae10a713d4576abbbd79615bb893ab717537d42321e2b",
+        "0x386e4e3b62ff472e2a1b8dbd9036b8ad526fc7624aa345928d3841b86ec85e5a",
+        "0xe468b65d1e5368f4fee25435608e7e8c0814cd8c9817a57ca5113b13e32694a2",
+        "0xb9be046c384efae07f3b06513f266b1d399e93b73c536539f59c0801c7dd4a81",
+        "0xe67fb733b994ea11b4ee827b1bfe862f7dde5227fe3e81fb27a130d307b1a6fb"
+      ],
+      "root": "0xb6f864e27a3dafbce678029af321ed1281916c774284a5a03b570da4e32d1dba",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-29",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796475785.663921711"
+        },
+        "ts": 1796475794,
+        "txId": "0.0.11740497@1796475785.663921711"
+      },
+      "leaf": "0x2ac7ee4ea61b636ddc681400d493691227c2a592f2fc5b056d420956e077d21b",
+      "proof": [
+        "0xa85db1f7ec3369c82335b8dfd437c7736af2cadcb6b0eb9ffb0bfa2d7e124603",
+        "0xfd635a117f4f6bf7b8d844ab071fed05c9ef881c5a0fd1aa063fab56dc1cd02a",
+        "0x671d7de51d44c6060d75f643a591b4449ad004a176bbba67c58458273d8ab5cb",
+        "0x48f61e69763ad6f8bc73abe45bdda8c9802b0af9f1996937885b10f8c2455d12",
+        "0x1c92d1a7093ddc6fa5a98823e96036c3015bab7eee72cb786d309af151dfcd1a",
+        "0x33e94a99c0f319ed2ef74abd860ec7014af8ba070d7ffb90236e5ddbbe86283a",
+        "0x92d8e376eddf5f007ce3d414ff22b0b7bf0e31250c1599f186a499af7d6c0e0b",
+        "0x178e8bd1fca88fe28ac49afc223394f2fb7ca59cbfbbecd2e5c4c79a2bd15146",
+        "0xd1f2cd9f797c7f1bbaf4bc6e1f20572c7262a3fa0dca67028ec8dd400fde0dca",
+        "0x4965224afe5199854a1f77ddfaa573b87247d402021bcc03ab86c6f3f612cdb4",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-31",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796475788.747575712"
+        },
+        "ts": 1796475794,
+        "txId": "0.0.11740598@1796475788.747575712"
+      },
+      "leaf": "0x0a2ce83b04451e14fa8cb15813bca1337b6c2d01003958bd35da3bf98b72c73b",
+      "proof": [
+        "0xaf5c816bbe6a62ea5742488e7fc2472c52a57709de75cad0874fca30421718e0",
+        "0x1ed61c6ada4fd988fb813242096ee91252d640bbb21cae78c511c862e83cfa78",
+        "0x671d7de51d44c6060d75f643a591b4449ad004a176bbba67c58458273d8ab5cb",
+        "0x48f61e69763ad6f8bc73abe45bdda8c9802b0af9f1996937885b10f8c2455d12",
+        "0x1c92d1a7093ddc6fa5a98823e96036c3015bab7eee72cb786d309af151dfcd1a",
+        "0x33e94a99c0f319ed2ef74abd860ec7014af8ba070d7ffb90236e5ddbbe86283a",
+        "0x92d8e376eddf5f007ce3d414ff22b0b7bf0e31250c1599f186a499af7d6c0e0b",
+        "0x178e8bd1fca88fe28ac49afc223394f2fb7ca59cbfbbecd2e5c4c79a2bd15146",
+        "0xd1f2cd9f797c7f1bbaf4bc6e1f20572c7262a3fa0dca67028ec8dd400fde0dca",
+        "0x4965224afe5199854a1f77ddfaa573b87247d402021bcc03ab86c6f3f612cdb4",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-35",
+      "entry": {
+        "agent": "spot.eth-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 50.63,
+          "out": "0x15d510353f291d8c63dbc24f34be8a14ca509f0290cf06a5886ead5cb5daa60a"
+        },
+        "ts": 1796475796,
+        "txId": "0x15d510353f291d8c63dbc24f34be8a14ca509f0290cf06a5886ead5cb5daa60a"
+      },
+      "leaf": "0x7c61466265e546619bd97384fa56084d10d1e89f6570fc24d6623ba0bf0e6786",
+      "proof": [
+        "0x05e4c45cb87c7fe51431b36930a8f0cbc1c09ad0d43aa5b3298140e54fdc965b",
+        "0xba4e6fcfa56bc3e270f22a58796edcd941d136be6c5852e9b38e81b3cd410427",
+        "0x6d4cf861e673492274ca560d7ee9d538e2cda312792efc4173f2ee6e44b2af9a",
+        "0x7a5307946b335fdb146496e7bd14f8a5783ed02a1fd699d2e9f9dee45238310e",
+        "0x61562cf137fb889be2eb3f412b453e6de5ccbc6025bd1e9f493985621e2f50f9",
+        "0x4ec3a0f63d563e2262666288f4cb8090bbc52680bb5650d8476d2a00f527f2c3",
+        "0x92d8e376eddf5f007ce3d414ff22b0b7bf0e31250c1599f186a499af7d6c0e0b",
+        "0x178e8bd1fca88fe28ac49afc223394f2fb7ca59cbfbbecd2e5c4c79a2bd15146",
+        "0xd1f2cd9f797c7f1bbaf4bc6e1f20572c7262a3fa0dca67028ec8dd400fde0dca",
+        "0x4965224afe5199854a1f77ddfaa573b87247d402021bcc03ab86c6f3f612cdb4",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-37",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796475788.626337743"
+        },
+        "ts": 1796475796,
+        "txId": "0.0.11734946@1796475788.626337743"
+      },
+      "leaf": "0x2c261fa2ca94821cc3eb5aec08274ae4adacd58b1cfbc0c36f8e79c893999198",
+      "proof": [
+        "0xa4ce1f239084afd5411f99b6e7dc80d761d1328c2d947d5c3418bf3ddc4c481b",
+        "0x0d3b2c2c9d97d01f6552f08d5fbf9a5a277572952fcba4c03cb3255e0430c5bc",
+        "0x780dfa92c87dc3b825f6b205cbf154718984911afd0e18ef57f7627407c2e696",
+        "0x7a5307946b335fdb146496e7bd14f8a5783ed02a1fd699d2e9f9dee45238310e",
+        "0x61562cf137fb889be2eb3f412b453e6de5ccbc6025bd1e9f493985621e2f50f9",
+        "0x4ec3a0f63d563e2262666288f4cb8090bbc52680bb5650d8476d2a00f527f2c3",
+        "0x92d8e376eddf5f007ce3d414ff22b0b7bf0e31250c1599f186a499af7d6c0e0b",
+        "0x178e8bd1fca88fe28ac49afc223394f2fb7ca59cbfbbecd2e5c4c79a2bd15146",
+        "0xd1f2cd9f797c7f1bbaf4bc6e1f20572c7262a3fa0dca67028ec8dd400fde0dca",
+        "0x4965224afe5199854a1f77ddfaa573b87247d402021bcc03ab86c6f3f612cdb4",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-961",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796476098.111059905"
+        },
+        "ts": 1796476102,
+        "txId": "0.0.11740497@1796476098.111059905"
+      },
+      "leaf": "0x1939b90046092aa582dfbaabd7a81c0ede96ab2208dfdc5d12666f9e8b271f8a",
+      "proof": [
+        "0xbbabfae25bc4aace0989600e74aa17487249dbda9a69e3a355a219bc14ede925",
+        "0xd74d55f54dd3cc6dca0fce3f40d66e9d958265e3f0de9b9b0dc8fd05ed3284ab",
+        "0xe02d85e018b93dfbb85df32ab14fd149464626c912dde7982cb36ab7ca03be2d",
+        "0xfce8fbc0b6ba95377eea8e35cd75fdd9c1392c86f8c3310a8b3dec8aec35305e",
+        "0xbc0c08f7976f465e94511570e7ded2e4aa108ee0986a032097f6bf9d2d9f5578",
+        "0x87f4c3de01a5b821abd7c0021bc7f1dea092ead396d733c9686f013cb8f62af2",
+        "0x5c78f3c64985f3b693c23a36372ac355597590e6adbbe923f720f6c11a617e7c",
+        "0xad7fef27e3cf583e1e663d7d2bfb3b4a372ccaa60c601a3860689f1931863eaf",
+        "0x5218fa118c69fcf4c333a1015f688885a2a844f50b749fb719bb1c951568b803",
+        "0x45fedf0262b2628f65b900f15ac0bbf8bd140ef8c81628a0a375b9ec778ceb39",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-972",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796476103.809315596"
+        },
+        "ts": 1796476108,
+        "txId": "0.0.11740598@1796476103.809315596"
+      },
+      "leaf": "0x08e36bf7fec95d07f8ca6c53fe3a65e56f1b6d63b0fe35d7bc7e912f535f8c20",
+      "proof": [
+        "0xab413152fdedf5ccd89fe09e3463b0e0349491e82f096e6312bc7370eaa598ae",
+        "0x612bce19243866ddfa7d734996062cf21e8cc15dd023b9d82235f8989aec18b0",
+        "0x2185b1775032d7c9da25d599c1198ad22b785c470d996fbf66db8b6e28a90d72",
+        "0x5073aa5f946bed953f518c4f38381c0674ea3dfc42189a02f4bb7a0de76d9493",
+        "0xbc0c08f7976f465e94511570e7ded2e4aa108ee0986a032097f6bf9d2d9f5578",
+        "0x87f4c3de01a5b821abd7c0021bc7f1dea092ead396d733c9686f013cb8f62af2",
+        "0x5c78f3c64985f3b693c23a36372ac355597590e6adbbe923f720f6c11a617e7c",
+        "0xad7fef27e3cf583e1e663d7d2bfb3b4a372ccaa60c601a3860689f1931863eaf",
+        "0x5218fa118c69fcf4c333a1015f688885a2a844f50b749fb719bb1c951568b803",
+        "0x45fedf0262b2628f65b900f15ac0bbf8bd140ef8c81628a0a375b9ec778ceb39",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-985",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796476108.501427274"
+        },
+        "ts": 1796476113,
+        "txId": "0.0.11734946@1796476108.501427274"
+      },
+      "leaf": "0x0cee4c18a4c503c7f083bff381577ff786d670eb6292417f03a8b3191f973874",
+      "proof": [
+        "0xa00bf235b02b463ee299ef04f11de38fa0468b8e524c5ed6049383ba3917b025",
+        "0xe0dc04387b30f9fac42d70f43177a0d3d562646b5ee2f3080fe24c485ba0969e",
+        "0x375ee61c678363c8098c512834e86e73b9e2b89a0a3bd2a8a54b2004be910774",
+        "0x127c6e3e4163a395f9849700d51e8ed6db6e088057b38cfef30028a4d620f0df",
+        "0x10fe8e9e005ac53e7ffbb7d87098bed212a8aba485cc0e6196a3c1248f9eacdb",
+        "0x87f4c3de01a5b821abd7c0021bc7f1dea092ead396d733c9686f013cb8f62af2",
+        "0x5c78f3c64985f3b693c23a36372ac355597590e6adbbe923f720f6c11a617e7c",
+        "0xad7fef27e3cf583e1e663d7d2bfb3b4a372ccaa60c601a3860689f1931863eaf",
+        "0x5218fa118c69fcf4c333a1015f688885a2a844f50b749fb719bb1c951568b803",
+        "0x45fedf0262b2628f65b900f15ac0bbf8bd140ef8c81628a0a375b9ec778ceb39",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-1003",
+      "entry": {
+        "agent": "spot.eth-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 8.48,
+          "out": "0x1864e3a699866985d1b6c71f603bfc1ac639aa613212e505154f2622f73b9122"
+        },
+        "ts": 1796476119,
+        "txId": "0x1864e3a699866985d1b6c71f603bfc1ac639aa613212e505154f2622f73b9122"
+      },
+      "leaf": "0x8c20b18352e6ca54f5785e3edd5b5143b5a43ee73010bbe060e97c4513b4f8ba",
+      "proof": [
+        "0x51da4f51406f25bb4c5ef7a8b5cf8361701aa308b7569d63c672c11f4c58659d",
+        "0x0222095d874b124fa3df6e3f26dda004b72793eb968b38ec3e5991c85182fc09",
+        "0x105cee43f3f998ed3b4339703821ac2fda32d5e77e6025372e69df411b4d7276",
+        "0xce40fb61422597b84885ffc5f48cb73ef911503e75ed1b9c01c795f22e283207",
+        "0x404be712f35bc05843a51365295e266a9fa0cff10830f55137ec7155506e93f6",
+        "0xa6493ae901f1628a33289b5e61a75ac07de901a795df2c3243ff8c7638a6acc1",
+        "0x5c78f3c64985f3b693c23a36372ac355597590e6adbbe923f720f6c11a617e7c",
+        "0xad7fef27e3cf583e1e663d7d2bfb3b4a372ccaa60c601a3860689f1931863eaf",
+        "0x5218fa118c69fcf4c333a1015f688885a2a844f50b749fb719bb1c951568b803",
+        "0x45fedf0262b2628f65b900f15ac0bbf8bd140ef8c81628a0a375b9ec778ceb39",
+        "0x5dd443579baec5c0fa8e41c7210d5bf4c41a27a492ed198b88898f165604ea7c",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-1859",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796476409.473344956"
+        },
+        "ts": 1796476414,
+        "txId": "0.0.11740497@1796476409.473344956"
+      },
+      "leaf": "0x63a184876e54ad342b1a6e0d46055b375a7109bf9afe93e326a8e537041c48c4",
+      "proof": [
+        "0x097e601d482f19e9c69338f869b86bc3d7a3442ee58d4d3486777d49fcc8c7fd",
+        "0x3623b99b5e9de032595b23b383392ab71c05fe69b9f01c8e86013dbdd5972f97",
+        "0x4d411df3d6873e05963da2b7fc65a4fb3955d915e9647cc8860b31b9c21d9c2d",
+        "0xd1c760349478b296ac989ee6855475fc8253f5f41019b776ff79eec1687e1cb5",
+        "0xa712c2d8cd943c9b2c2c9e56adb29f56d73d78461fc890616daedbcc15067369",
+        "0xfb9562cb1ecd81b40031c08b11f5101f289aad6731525c5d5d46edbb7977b885",
+        "0x270b921ff8e5dd275b162ca1f176bb3ae41bafd786b8b0d2d6a8ac0e4d29fcde",
+        "0xe0a9831cbffca0f092ef08570d6ac7741f6f2199975724103a7e5437cbb4a566",
+        "0x05d74c089a38ec64dfcd7fd9f080a3f68b6be22ba0c1ed218a4669a56157168c",
+        "0xc8fbb3eeaecaa02a90dfecb35b6459331df74f4cc284d8c6b1522f735e6499ef",
+        "0xd21c3b0a96222a3e8a5ef6db1280ca215154fb9eac1646ee811a7de859b14748",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-1862",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796476406.888179651"
+        },
+        "ts": 1796476415,
+        "txId": "0.0.11740598@1796476406.888179651"
+      },
+      "leaf": "0x23a66680d74d91187a5dad24b03965f9b6f5ee5bb4f415329d52e89354741c59",
+      "proof": [
+        "0xd710c7845fb812d4fc13dbf953399a2905ae06d0751ed28fbc2359f684f331c6",
+        "0x3deb89b4290954546e55fafc67a75a3cb46a7207c3ec8a429476d358cb3651f5",
+        "0x23108bccd4c7ab335769bbdede7eb92869a152d65fb98e6c8fa074eea93efdb7",
+        "0xd1c760349478b296ac989ee6855475fc8253f5f41019b776ff79eec1687e1cb5",
+        "0xa712c2d8cd943c9b2c2c9e56adb29f56d73d78461fc890616daedbcc15067369",
+        "0xfb9562cb1ecd81b40031c08b11f5101f289aad6731525c5d5d46edbb7977b885",
+        "0x270b921ff8e5dd275b162ca1f176bb3ae41bafd786b8b0d2d6a8ac0e4d29fcde",
+        "0xe0a9831cbffca0f092ef08570d6ac7741f6f2199975724103a7e5437cbb4a566",
+        "0x05d74c089a38ec64dfcd7fd9f080a3f68b6be22ba0c1ed218a4669a56157168c",
+        "0xc8fbb3eeaecaa02a90dfecb35b6459331df74f4cc284d8c6b1522f735e6499ef",
+        "0xd21c3b0a96222a3e8a5ef6db1280ca215154fb9eac1646ee811a7de859b14748",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-1874",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796476413.798530063"
+        },
+        "ts": 1796476420,
+        "txId": "0.0.11734946@1796476413.798530063"
+      },
+      "leaf": "0x85ec49660de59ff210bb9877a997de395e3428be1560f6b8a589bbccf62ebffb",
+      "proof": [
+        "0x6cf15251a08e041761ed713cbc0889b736c071a65ced1e51de5e47bc8e689ffa",
+        "0x359bd2bf5ae4dfc0a283a4f0a99deb18fc240184bf295c6813481ddc9235a306",
+        "0x71c700f7d2f48b5c29f80f7d252357bff573daac7d5bde6851a9ed2df6dd2dea",
+        "0x56a3ccb3e77eea9967520a19afdafa1ddd8da79c809843b1b505af73a397cd7a",
+        "0x86e17b99ac2a72a9cceb519e1a4d362c16a0b55f5ec7ec222dbc963162e24475",
+        "0xfb9562cb1ecd81b40031c08b11f5101f289aad6731525c5d5d46edbb7977b885",
+        "0x270b921ff8e5dd275b162ca1f176bb3ae41bafd786b8b0d2d6a8ac0e4d29fcde",
+        "0xe0a9831cbffca0f092ef08570d6ac7741f6f2199975724103a7e5437cbb4a566",
+        "0x05d74c089a38ec64dfcd7fd9f080a3f68b6be22ba0c1ed218a4669a56157168c",
+        "0xc8fbb3eeaecaa02a90dfecb35b6459331df74f4cc284d8c6b1522f735e6499ef",
+        "0xd21c3b0a96222a3e8a5ef6db1280ca215154fb9eac1646ee811a7de859b14748",
+        "0x2f8075b310e746a1a9cdc115875f8ad8eede8b486082e9e279472cd8ee7d63d1"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-2594",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796476718.985375661"
+        },
+        "ts": 1796476726,
+        "txId": "0.0.11740497@1796476718.985375661"
+      },
+      "leaf": "0x5bf3df0b784e0a373152b689b38be4e1bf9cf992dc2032c271071cd4da2aaab8",
+      "proof": [
+        "0x50e45f46e28990b911e7afe598cb8874982190b35fb6536f90f01c488974e6b4",
+        "0x0fd90f9a25f92a94666523f7a3ed0a73b13c7afdc0a80cf461f2342705c2aced",
+        "0x94e38cda9784d8c79b28e2f9a1db33801578d1c1e6cbc7563b11b2df42f5b7c2",
+        "0x650058a08c3c13bb22b3d9d1ddc9188ba5ac4183c14f1750d119feb72b674591",
+        "0x7f74e7d39a3bc39b25c4992fca7efcdaa4fe6b9c70881b507acd16be356c6637",
+        "0xc7bd5b35a561f4c1a2c388c7b922189eedeecd94433f8a4b7ef9971ddf1d465b",
+        "0x9c4c89f0c1f614f4ad1634af845a33c36170b3051b34c22f61af73e10be17a72",
+        "0x3d3bfd3e4b4a92b150207466ca5c7ca99bbd665edf4f8d9b4361ae17c2b42a8a",
+        "0xf893b69205034dee668dec8c6a954e9c4f72edc0d838f553348a5493a3997223",
+        "0x573e6fcbd6931f128433365c6fb3fa8edfaa577dbec1d59339997bb32acf7953",
+        "0x0bcaa146b4945b51f597ab8a21849b94447b9766c99b5490520552f1a990baff",
+        "0xf78afaff99a25987551c176a9aeb58af9fc9891faf3e9b8c796fe318853b9bd8"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-2605",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796476722.412371341"
+        },
+        "ts": 1796476731,
+        "txId": "0.0.11734946@1796476722.412371341"
+      },
+      "leaf": "0x8db4f25f46bc7f117fefc7178a867fae47b4d5972e13d4e86a2bb704f5a60d60",
+      "proof": [
+        "0x6bc8c4f3393cdc48546faa702f2025f29de403beccc331c3feb4bad28e1f8cf0",
+        "0xc43bd8d95b87017150d2587d1c8e32e5257a8ac615a67bc5289e14eced4bcbde",
+        "0x6432d10edff974570b2fcc17b6f4a5150c9c47e1fb8f2c239f97f04aff71272f",
+        "0xec20c80a9a56ebde5751f2829195d86f6530f49c34f3e48a94d6c115a3914cd9",
+        "0x7f74e7d39a3bc39b25c4992fca7efcdaa4fe6b9c70881b507acd16be356c6637",
+        "0xc7bd5b35a561f4c1a2c388c7b922189eedeecd94433f8a4b7ef9971ddf1d465b",
+        "0x9c4c89f0c1f614f4ad1634af845a33c36170b3051b34c22f61af73e10be17a72",
+        "0x3d3bfd3e4b4a92b150207466ca5c7ca99bbd665edf4f8d9b4361ae17c2b42a8a",
+        "0xf893b69205034dee668dec8c6a954e9c4f72edc0d838f553348a5493a3997223",
+        "0x573e6fcbd6931f128433365c6fb3fa8edfaa577dbec1d59339997bb32acf7953",
+        "0x0bcaa146b4945b51f597ab8a21849b94447b9766c99b5490520552f1a990baff",
+        "0xf78afaff99a25987551c176a9aeb58af9fc9891faf3e9b8c796fe318853b9bd8"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-2672",
+      "entry": {
+        "agent": "spot.eth-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 41.3,
+          "out": "0x09940e860dc3adbc855a34e6a4f00262590cbde864b856883fb1ebcdc0719f8c"
+        },
+        "ts": 1796476768,
+        "txId": "0x09940e860dc3adbc855a34e6a4f00262590cbde864b856883fb1ebcdc0719f8c"
+      },
+      "leaf": "0x2d41a60098b52a85148b2842b5517cfa9611267c6f9b421b2f69e56950ab6575",
+      "proof": [
+        "0x9157369b5bdce18ee68a774bb14c56c78b8eb885b88fd928a8549c0dc502602e",
+        "0x957ab09b69a3e66b2155dda20bd88c7d14a4f76fe20b5c3565710aa91ea00a21",
+        "0xef29f8136df225b3fde14e0baad3ca9eff63341cda7a973ac4da439effa67200",
+        "0x1ef77166cdd3cf84e7fe417f8e4461d709a64b9f25e7fc7a56916ea221fb30b9",
+        "0x53200da76c37b1de38f178266f75621b89d3203accc4cf6306c5cd7ff556d6e1",
+        "0xc746eff4d716b256681503547fd239b79dc3fa1acd91a8dcd42fba4f84bf6a65",
+        "0x24fc8e2964e3e887f29c0a0afc36303aa012b275ff8719275b438c27e6c534c8",
+        "0x3d3bfd3e4b4a92b150207466ca5c7ca99bbd665edf4f8d9b4361ae17c2b42a8a",
+        "0xf893b69205034dee668dec8c6a954e9c4f72edc0d838f553348a5493a3997223",
+        "0x573e6fcbd6931f128433365c6fb3fa8edfaa577dbec1d59339997bb32acf7953",
+        "0x0bcaa146b4945b51f597ab8a21849b94447b9766c99b5490520552f1a990baff",
+        "0xf78afaff99a25987551c176a9aeb58af9fc9891faf3e9b8c796fe318853b9bd8"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e25-3158",
+      "entry": {
+        "agent": "spot.hbar-price.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740497@1796477027.489861959"
+        },
+        "ts": 1796477032,
+        "txId": "0.0.11740497@1796477027.489861959"
+      },
+      "leaf": "0x88139b001442532ceae7f80a8d2aebb709b82c417e4ae4c66ab13bea41ddbe86",
+      "proof": [
+        "0xf1215ee818ddf545bde494e6394dbf57b6523ced04a1d0a10b3060a7b2dc2e73",
+        "0x28f6921fccf1c2f27af1c11f545b1e2c56764e613e6d61c0f95b13dce4a5148e",
+        "0x6eb12aa61c37c58c91e7ca3e33e6cd2f6e204cb3e2e52053de4288a1b5b2f3a1",
+        "0x0765053bf8b54e52dd0fe485556644c6a7b0d0af570b3ab755e8e65ca12b1e4c",
+        "0x30a01120a79a90b1a552d33bb936add09ffff905d6453e2bf3a79a837b3ad977",
+        "0x5c14c4e98cc7e7a3efc1f954df627937469248147ba5a837bed3cf973d689552",
+        "0xc98813aebe8e262476f72f645ebb4f065a474de13188d0769b96090eb0032f0c",
+        "0xc6d7edfbb46220640d7b3ac837c4954f51a9002de744c8bb3d4e3d1de45d1948",
+        "0xf78afaff99a25987551c176a9aeb58af9fc9891faf3e9b8c796fe318853b9bd8"
+      ],
+      "root": "0x42524233563d2d95a131bb91e5d6b80d7250974293ac7179f297749e02533d36",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e26-3",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796477035.931605896"
+        },
+        "ts": 1796477044,
+        "txId": "0.0.11734946@1796477035.931605896"
+      },
+      "leaf": "0x9d196ef1a81025c2f9b56e2a38afdd5c4e69882d3ec2f647a08ee3b7ca674cde",
+      "proof": [
+        "0x03636f9e80e38afd1e71f76ddfb440a026e6d8a4144802758f89fe0568126e7b",
+        "0xcc16a779dfe67d7f9a09e8cfedf61d531ec5deb0c9244be20984ac49f73de7eb",
+        "0xd388bbfcb4c899842601333e16f57c439d769aebb0af5c8462c7377e1452a510",
+        "0x17f279f82f41c3bf5524da58d84549f8865d1551a49ccf33ae14c193df23a88f",
+        "0xb7cc396cb2c395278b7248ba8d500d8bcf6897960bebcb41ea935557f430c769",
+        "0x1d29667b55804d04c81c9a17cd7262c440a58101278299c3a5c6d3cfd35cd42f",
+        "0xcbfae9936f7beaeed0b5ef43865dd0e0fae448f8aa72826d4aff627eae67aade",
+        "0xa82cd8dee0a9857c624b60fead225adb7c404a669bcb7341e0a42d0096651644",
+        "0xfaacdd2012f706a59213f62abac34dbdee2e8011187b555d359d8d90bc550fd3",
+        "0xea944432729b1e34218935b5b07b0c1db94547e8177e61ef0b0b57a04fcd441d"
+      ],
+      "root": "0x5313295f3f36a309dc06998d5a110b47bba756715519b4082abc8e5fc632e1fe",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e26-26",
+      "entry": {
+        "agent": "spot.eth-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 3.96,
+          "out": "0x24bc49fd6a1e8c6a9ffcc36490be7298a00a2f83a5bd288d08d9676bbeff10b0"
+        },
+        "ts": 1796477067,
+        "txId": "0x24bc49fd6a1e8c6a9ffcc36490be7298a00a2f83a5bd288d08d9676bbeff10b0"
+      },
+      "leaf": "0x57bdd99db8c829abd0407e26ab6e246db049000a4abe24cf8ba29169adeacffa",
+      "proof": [
+        "0x72a3e7d261c9854dddfedd106858dd7b7c995ce35f220f68fdb17505b2db6596",
+        "0x3c56534dda6df07fc21dff9c8a65fbbe886b35f448dc07d73111425e1d60899d",
+        "0x28b1fa61dc3ddd3e11357d522e33dcd4b856267043f1448e95bc193249a51c8e",
+        "0x1c80fba3d381ba917574e94e354b3678916fcb5a67def90539fbfe81fad15380",
+        "0xfc3f7bd53280c2bac65fffbb5dd64ad2b5733c6f2f1371586829b0c0d8c09765",
+        "0x1d29667b55804d04c81c9a17cd7262c440a58101278299c3a5c6d3cfd35cd42f",
+        "0xcbfae9936f7beaeed0b5ef43865dd0e0fae448f8aa72826d4aff627eae67aade",
+        "0xa82cd8dee0a9857c624b60fead225adb7c404a669bcb7341e0a42d0096651644",
+        "0xfaacdd2012f706a59213f62abac34dbdee2e8011187b555d359d8d90bc550fd3",
+        "0xea944432729b1e34218935b5b07b0c1db94547e8177e61ef0b0b57a04fcd441d"
+      ],
+      "root": "0x5313295f3f36a309dc06998d5a110b47bba756715519b4082abc8e5fc632e1fe",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e26-350",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796477344.614639293"
+        },
+        "ts": 1796477351,
+        "txId": "0.0.11734946@1796477344.614639293"
+      },
+      "leaf": "0x3b1308c82ecf53d3c0c1a6549103cd527d54e9323eb97c17418805fa268a3655",
+      "proof": [
+        "0x0ae1a598265ce8cd2368e6b050845b78c7f5afe81cd0a9b89bc0d9f22d96abab",
+        "0xac608105937c7b5143000958d2ddfefd3e80c889ca5b0988afc2d67139970bb7",
+        "0x05492c57586c4b1715571cf53f619f6b8f358d65d6734bef51c797fedf495525",
+        "0x22177386b0826deb16e098ae0326e7cbea52b17c32e8a1aa8db8d0cb14b37738",
+        "0x26a14b9e56ae9f49e5eff73889262305e23d68fa1a8e9d6ed305bf08ec754228",
+        "0x8c6ae8dd10f4a347b465f71997e3c5b4bfb227451d82c4acd458598b257f37f0",
+        "0xb051f97d499a2f1b98d2e876df25d3d9cf2ca2f4f4600f33d235b69a3a5b0437",
+        "0x58de7f7e3be3c30e954eb025b261ac687e99846786d0c4607fcf88fa6775a8a8",
+        "0x5d8704b6fc71831d1e828da261d65cb4f1c0f6778a97ca84b4719c95c791a37f",
+        "0xea944432729b1e34218935b5b07b0c1db94547e8177e61ef0b0b57a04fcd441d"
+      ],
+      "root": "0x5313295f3f36a309dc06998d5a110b47bba756715519b4082abc8e5fc632e1fe",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e27-18",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796477595.534311721"
+        },
+        "ts": 1796477600,
+        "txId": "0.0.11734946@1796477595.534311721"
+      },
+      "leaf": "0x5a415c60c82dc145b8d08f7a160245a031e5094c86c32d1baf7d7af2e05d1dcf",
+      "proof": [
+        "0x7db2dbf4aad34760fae94c798db77dfb51eda39f4be6049fc4bfe40ce91fc5f9",
+        "0xe9662d4c16120200f3dc41ce6f59d7fb759d8e281869fd33cef887512080e758",
+        "0x40c22a7c9dc08c1d76690e33a8eacc20734aa00391119010dd0486c3af797888",
+        "0xf5dfa1c1fafc1d9d91b7031a9d35a8311368b34e961c7bf6999193d29aeb8b67",
+        "0xbe01dbc53ce688c6f1366fb9cfb13365fc962e8bc849e2df35bce5b4d55f9784",
+        "0x2efb1bf92f30971436be36fa6553ea2c9f89d11273c8fb0b6d85efada9278041",
+        "0x8374b0dd28ec4253e3a1dcd251d076916ba4648fd4185b8962dd22bbd5cf8c58",
+        "0xe93fb49442a7f4fc164709078f9f331d847072eda2d5821124f371c55ceb0f0c",
+        "0xa9653912808a539b8846b16cbfd1d4fc9b5beb710716686f4d3e16b7f6d8e7a9"
+      ],
+      "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e27-65",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796477637.994014463"
+        },
+        "ts": 1796477647,
+        "txId": "0.0.11740598@1796477637.994014463"
+      },
+      "leaf": "0xe1d9ec8da0dabd6ecdc9f94b8864edf0a1690ce0971291a44c619abf2f6ec85b",
+      "proof": [
+        "0x63b277191af04bf6c67d287f8791d052a92a06ff0366e49681f8db80759a762e",
+        "0xc5c84ea549e58d487f5dbda23d565844fbc5271381186d6a362ab021a45c6368",
+        "0x1699c724722e547a43865b32b77476ec187fd72e3d7ee8808e9071222a9f410e",
+        "0x6f695fc25b84b86b3792c567e47436f505abcad4af63d7533abcabcdf78b444a",
+        "0x2581966b327866ebeeb1d3f6bf61e138b4433849452aec0e836d4c53003fa3b0",
+        "0xe9fe289d910e2959c7ad9599e0571ea17930f6520841ee200526b2f23a4de473",
+        "0x7aaccac486e5685032214e37ae1aa929520e32d1a83a994169d7ff06435ed222",
+        "0xe93fb49442a7f4fc164709078f9f331d847072eda2d5821124f371c55ceb0f0c",
+        "0xa9653912808a539b8846b16cbfd1d4fc9b5beb710716686f4d3e16b7f6d8e7a9"
+      ],
+      "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e27-257",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796477906.832400514"
+        },
+        "ts": 1796477912,
+        "txId": "0.0.11734946@1796477906.832400514"
+      },
+      "leaf": "0x7439cc5f572988812099f6d164eb131f97e37eff96910bd3186cc094d688a5d2",
+      "proof": [
+        "0x7be17bad3fb526f4003c8df29581fa2b81e941fef8d127d5c5e1cb402b61aa0d",
+        "0xbec6c019d70d45a9fb71bd9a39deecdefc9b87fd3cad2974f24f289864b1a345",
+        "0x957b809e3ca1ec2896299a584978d7cadbb48d4105a750bd680991d1693987e0",
+        "0x5842003dd1c81d6784295ec2852066485e9296cbceea7dbbc80d72db773dc397",
+        "0xb5478376d5b5b322209101a1ab5f439974ba1b7d58c4c59682b39a99f2090a29",
+        "0x4d4cbeab7929e8827c61571187beb355e59c5b288378844a32c2def0bb744b07",
+        "0xb140ce60d81fc6166875b721233ced46220b6804145ef9c339c3165881bb1931",
+        "0xb1f80349749b53c9a9ada990b24a1198461733ca5552ba4c55678545fa844bc2",
+        "0x616d80d2a17f3dd50f586776b9a57bfbe81612c9cbcd6b5148a85b59d763702c"
+      ],
+      "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e27-337",
+      "entry": {
+        "agent": "buyer.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "trigger": 0.043327454700000004,
+          "price": 0.04373003,
+          "via": "conditional-order",
+          "out": "0.0.11740600@1796478028.455947147"
+        },
+        "ts": 1796478037,
+        "txId": "0.0.11740600@1796478028.455947147"
+      },
+      "leaf": "0x6dd07f9e0d3d9d93f96b361026b726eeec65df4cf50818d34427a86c63e4d23e",
+      "proof": [
+        "0xbc16d5163039d81dd420b1c89690679a4b62bb0ac21af12d976868c8c9a72841",
+        "0xa90d993c10a2f867b63842bc8fc1cc83345420b97b7fbfa0496650f3961f9729",
+        "0xcb9654cfa95cd709699d7b962d177f668113edc58203e9b1e0734c8bfae70aa6",
+        "0x38917480232f8f44e44514fc714449b9a02efc1ff305f6b2d5259c4da1dc467e",
+        "0x218de79bbfeca73a5f130acc655bae48de27652569bc57a6e4357929f8cc89de",
+        "0xc2f9e2130e544dabe4dffa6d0f904d2323d2f3b707d9ad66bd058a062f6aee57",
+        "0xbe62b979c77cfda095c6dc90265494132e842fed594e9f68d3020594ac2b1ef3",
+        "0xb1f80349749b53c9a9ada990b24a1198461733ca5552ba4c55678545fa844bc2",
+        "0x616d80d2a17f3dd50f586776b9a57bfbe81612c9cbcd6b5148a85b59d763702c"
+      ],
+      "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e27-442",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796478208.841917403"
+        },
+        "ts": 1796478217,
+        "txId": "0.0.11734946@1796478208.841917403"
+      },
+      "leaf": "0x26c1f7e302a0f757e786add30477fe49411c609fd81f0d1a55474dbbb109f0c1",
+      "proof": [
+        "0x8991fbc5c94f882d42da9ffceefd37c60a06421565586d9e8b0bd61c57dbe1ec",
+        "0xa11c538d84fa94c41aee4869584198601ec3878f0cda6c8f10c9e98d51714485",
+        "0x3947e4744e144d2b50b992af379ee4df57982d29a152ccb46d500b07279a58bd",
+        "0x285af8cc61f4f3d645e0083e69d88c48624a9aa2ec158f9bc9edde7ad22b5960",
+        "0x32c42b45860f151ce08bd481981176d7978cadb765297fc3fa6a851ce4222d05",
+        "0xc240430769d5fee96dd251c65c4dd3302bf36bb1b6fbfda03417c1239a3b1a87",
+        "0x436245b4ffc4cac7de554b20cd7b76afabc2edaaee50bd78307dbeeb47eb04d8",
+        "0x011c078f581b23125ae00fa44226f35ef121142bc986333358e9dff04e6fb5c6",
+        "0x616d80d2a17f3dd50f586776b9a57bfbe81612c9cbcd6b5148a85b59d763702c"
+      ],
+      "root": "0x59f797c8d4229841d6785beb353ed89aade966416cecdcd2e9e88045e82a0c88",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e28-4",
+      "entry": {
+        "agent": "buyer.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "trigger": 0.043327454700000004,
+          "price": 0.04389313,
+          "via": "conditional-order",
+          "out": "0.0.11740600@1796478267.676877820"
+        },
+        "ts": 1796478276,
+        "txId": "0.0.11740600@1796478267.676877820"
+      },
+      "leaf": "0x927cea81533e3c82886db66dd9a91ad420fc90d7ebaceb450518f65d182e65ce",
+      "proof": [
+        "0x64cee1eeb5a24d67ac311d4693cb8de3c0d6e55b059043d93f3af79549c9271e",
+        "0x2441a847d0ec840e608872b1b024bb78b39f8e453072bd70bfdb81c49a87d16f",
+        "0x277ce8d0281e63c843d706750043b325b69adefef25ec19a9478a77c155abbe9",
+        "0x41ee7e6cd471e62b4c1b692f742d86e556256be8e1185b27ede6fa7c802396e0",
+        "0x7518eda66e2cb0fca07b5cded3e7c06e516e74cc8fa748e9f3ae669e4b68b6fc",
+        "0xffb66135c9ae6a1d3b39556ff3e5b6dd5584cf3027298c8494db4563b3a723cd",
+        "0xec47ec45ce3e062c7cd3c978d4eafe9c751c437204770f0c1248be7177ce89d6"
+      ],
+      "root": "0x51095e421e15b1a36dbba9631595eaf9c4dc88c1cb7a7c1a7441f4fbc604f447",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e28-5",
+      "entry": {
+        "agent": "buyer.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "trigger": 0.0436531999,
+          "price": 0.04389313,
+          "via": "conditional-order",
+          "out": "0.0.11734949@1796478268.812342755"
+        },
+        "ts": 1796478276,
+        "txId": "0.0.11734949@1796478268.812342755"
+      },
+      "leaf": "0x64cee1eeb5a24d67ac311d4693cb8de3c0d6e55b059043d93f3af79549c9271e",
+      "proof": [
+        "0x927cea81533e3c82886db66dd9a91ad420fc90d7ebaceb450518f65d182e65ce",
+        "0x2441a847d0ec840e608872b1b024bb78b39f8e453072bd70bfdb81c49a87d16f",
+        "0x277ce8d0281e63c843d706750043b325b69adefef25ec19a9478a77c155abbe9",
+        "0x41ee7e6cd471e62b4c1b692f742d86e556256be8e1185b27ede6fa7c802396e0",
+        "0x7518eda66e2cb0fca07b5cded3e7c06e516e74cc8fa748e9f3ae669e4b68b6fc",
+        "0xffb66135c9ae6a1d3b39556ff3e5b6dd5584cf3027298c8494db4563b3a723cd",
+        "0xec47ec45ce3e062c7cd3c978d4eafe9c751c437204770f0c1248be7177ce89d6"
+      ],
+      "root": "0x51095e421e15b1a36dbba9631595eaf9c4dc88c1cb7a7c1a7441f4fbc604f447",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e31-39",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796480948.163098443"
+        },
+        "ts": 1796480954,
+        "txId": "0.0.11740598@1796480948.163098443"
+      },
+      "leaf": "0x7445cf014a8d0776f3e506f761f7816d0f9b04fbf614767e908c1558ce5cf4ec",
+      "proof": [
+        "0x88807652ae57cca971f104aabc0f7fd7ad90606c6f34439a7f85540af8fb5a8c",
+        "0xb5f963955edde4adc9ca3635d3165506ced00c210e1a26439a86127a9cc9f64a",
+        "0x64c0b64782b1464e8a82d0a09ff481886b1987df3bdd4298b517c8e51ac83280",
+        "0x16a4e7c752fbb337ed91e4dda54f048664b1e178f9dbb05b7d1ff8bcbac530ad",
+        "0x3950a45ec123f1fc71e7225b4aea1ae3fa199e7549603be0b3b00af21d0a8486",
+        "0x9f7b165f5e5daab4b1eec24fa4f42f4646f8f004db817cb2713b4e12f63f192b",
+        "0x83d773556875a993ddb9718ea60f82d73190313d74a7f24a65e8f1f71ff05322"
+      ],
+      "root": "0x0aaa785b6946f5f3d2237cd0f6cfecb3ce047ad4827f8eee7435ef50396ba12d",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e31-50",
+      "entry": {
+        "agent": "buyer.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "trigger": 0.0451109241,
+          "price": 0.04506027,
+          "via": "conditional-order",
+          "out": "0.0.11740600@1796481422.973401275"
+        },
+        "ts": 1796481430,
+        "txId": "0.0.11740600@1796481422.973401275"
+      },
+      "leaf": "0x82987f48909cb2d55b5733fbe47b6ee5a7f57214b3d8f352415994a5339498d2",
+      "proof": [
+        "0x79e2e390a0e5539b791005813bc21aa9db4a2629029a3afd79707f6f7d9c5994",
+        "0xcaf23a6c250a4c8e3b291d64d86b6b9a9be3a95f0309caa7b8935f75c7fa8e17",
+        "0x0538b23f18004ee049916da7fc31f399662150351561047de616bce92935540d",
+        "0xf232270aeda008cb4ca72af4f7200d34ebbb5e2cd51c9ce497a5ae41b8854c43",
+        "0x8ea745c7190c085982496db64188b7b47fae18e85f56f12d49f12a0667ebf617",
+        "0x9f7b165f5e5daab4b1eec24fa4f42f4646f8f004db817cb2713b4e12f63f192b",
+        "0x83d773556875a993ddb9718ea60f82d73190313d74a7f24a65e8f1f71ff05322"
+      ],
+      "root": "0x0aaa785b6946f5f3d2237cd0f6cfecb3ce047ad4827f8eee7435ef50396ba12d",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e31-64",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796481843.082469568"
+        },
+        "ts": 1796481850,
+        "txId": "0.0.11734946@1796481843.082469568"
+      },
+      "leaf": "0x83d773556875a993ddb9718ea60f82d73190313d74a7f24a65e8f1f71ff05322",
+      "proof": [
+        "0x998603a84c6a1f45174947f961586f0db72166e5913bdb60f75571a515a76f7f"
+      ],
+      "root": "0x0aaa785b6946f5f3d2237cd0f6cfecb3ce047ad4827f8eee7435ef50396ba12d",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e32-32",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796482444.541109588"
+        },
+        "ts": 1796482452,
+        "txId": "0.0.11740598@1796482444.541109588"
+      },
+      "leaf": "0x2748936d1817504c9bfe3e0f1669027a65839da6b8be55e8cb567f4114e5f697",
+      "proof": [
+        "0x4b6f26fd56035032ae73002beae0e107612f43b723d261fd29ce33fbaa89a639",
+        "0xa0f68f34d4bad5067cc692372fd8b9e6ee7dd7fddd1c96d4575ec426d2a80b3d"
+      ],
+      "root": "0xcfa9489f24fca9e2ce07e7d2ff4293ee3455de9ed62121729b3b4e216845146f",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e32-33",
+      "entry": {
+        "agent": "perps.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "short",
+          "margin": 4.12,
+          "leverage": 3.4,
+          "out": "0.0.11740599@1796482446.249727590"
+        },
+        "ts": 1796482455,
+        "txId": "0.0.11740599@1796482446.249727590"
+      },
+      "leaf": "0x4b6f26fd56035032ae73002beae0e107612f43b723d261fd29ce33fbaa89a639",
+      "proof": [
+        "0x2748936d1817504c9bfe3e0f1669027a65839da6b8be55e8cb567f4114e5f697",
+        "0xa0f68f34d4bad5067cc692372fd8b9e6ee7dd7fddd1c96d4575ec426d2a80b3d"
+      ],
+      "root": "0xcfa9489f24fca9e2ce07e7d2ff4293ee3455de9ed62121729b3b4e216845146f",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e34-35",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796483040.142851876"
+        },
+        "ts": 1796483048,
+        "txId": "0.0.11740598@1796483040.142851876"
+      },
+      "leaf": "0xd95f798aa0109a8ced5913198e9adfc79a36ce8ffe12010c1e4c2b5fb1a5486f",
+      "proof": [
+        "0x1c28f8853b4964857ffbbeefce0ad820aabaabd3ed3ecf2e81ff3f4e5cc91d07",
+        "0x3a7e1a7f6b7795f660cfeb65e69b40983ab6144f83a4d525215b4c059a44003b",
+        "0x5004a496d12fd0fbbe38632e4b6b60a4a20a7821a2d36cd7345f0a7745975326",
+        "0x017ca786da673fecd7cdd4b0b1a47567b5d0b9ff416d3ac865516cd13a4e824d",
+        "0x6223f69849ab6a6c491eddc9a5acfe38570a2e5d5e0cbfa6cd77654d1a2521c6",
+        "0xa3beec1c629a36514d1c8c30ba6b1dff5d0a493b205f396b676f66278378deea",
+        "0x568ab480fb9d293678dcd4b9ef9feccb70b9716559127bd18dd06ba73903a70a"
+      ],
+      "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e34-36",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796483039.936353774"
+        },
+        "ts": 1796483048,
+        "txId": "0.0.11734946@1796483039.936353774"
+      },
+      "leaf": "0x60f7f4e850035e61dedb29b84c8cf69c718f2eb106aa5abb056a76f601152faa",
+      "proof": [
+        "0xd88d9356ed8a76344c3dce65986562fd1ca66c819d29eac68d0057356faf9617",
+        "0x982a28d247cfce7fedc4001d6acce4d7c0a4d2e6088656f707647f477db5b965",
+        "0xf7817dfe4a16b7de27f755d4f3a0b693701d48b0fa2de71c5b6871fb1e2cc937",
+        "0x017ca786da673fecd7cdd4b0b1a47567b5d0b9ff416d3ac865516cd13a4e824d",
+        "0x6223f69849ab6a6c491eddc9a5acfe38570a2e5d5e0cbfa6cd77654d1a2521c6",
+        "0xa3beec1c629a36514d1c8c30ba6b1dff5d0a493b205f396b676f66278378deea",
+        "0x568ab480fb9d293678dcd4b9ef9feccb70b9716559127bd18dd06ba73903a70a"
+      ],
+      "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e34-37",
+      "entry": {
+        "agent": "perps.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "long",
+          "margin": 17.42,
+          "leverage": 3.6,
+          "out": "0.0.11740599@1796483043.280280287"
+        },
+        "ts": 1796483052,
+        "txId": "0.0.11740599@1796483043.280280287"
+      },
+      "leaf": "0xd88d9356ed8a76344c3dce65986562fd1ca66c819d29eac68d0057356faf9617",
+      "proof": [
+        "0x60f7f4e850035e61dedb29b84c8cf69c718f2eb106aa5abb056a76f601152faa",
+        "0x982a28d247cfce7fedc4001d6acce4d7c0a4d2e6088656f707647f477db5b965",
+        "0xf7817dfe4a16b7de27f755d4f3a0b693701d48b0fa2de71c5b6871fb1e2cc937",
+        "0x017ca786da673fecd7cdd4b0b1a47567b5d0b9ff416d3ac865516cd13a4e824d",
+        "0x6223f69849ab6a6c491eddc9a5acfe38570a2e5d5e0cbfa6cd77654d1a2521c6",
+        "0xa3beec1c629a36514d1c8c30ba6b1dff5d0a493b205f396b676f66278378deea",
+        "0x568ab480fb9d293678dcd4b9ef9feccb70b9716559127bd18dd06ba73903a70a"
+      ],
+      "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e34-78",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796483517.679680218"
+        },
+        "ts": 1796483522,
+        "txId": "0.0.11740598@1796483517.679680218"
+      },
+      "leaf": "0x4b4e63deea9a1d84fd4ff5286e618f17a6cb4d270cbd00d1509011592e8e0d34",
+      "proof": [
+        "0xee66acef9016b9225b0d23e9297ef6a194d180dbd6079f09cf1186ac256a0983",
+        "0xeac7d256dc6cfa5ff731645dee5f3719c64eab98ffbfddd03c1d80ea437db4d7",
+        "0xb175e8ab3816dadfc904e463631fde8aaa3778c650e190ce5d377bcfbb2ca39b",
+        "0x050d90062f107fbb4572f500dbd4554b5c1851763f61010f8b1c4a4ccd786ded",
+        "0xf0ee113e0270338f55487350a3554df319b26aa6329fc1e2d551ec340d95c6a3",
+        "0x51874191a90f65150c8a5ed243c80c8308fa94c70771ba8fda17ffbf150168e2",
+        "0xea08d9d8d99b95fe68eb14adb604ce6fbac26644b85f8197f2c25da13f986236"
+      ],
+      "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e34-86",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796483943.786526685"
+        },
+        "ts": 1796483951,
+        "txId": "0.0.11734946@1796483943.786526685"
+      },
+      "leaf": "0x820732ed0ec9326fad0a7a08aa5ca073af966db373e65288342c5b0b9dcd9014",
+      "proof": [
+        "0x85a70209602067d1f95b87474601b9b8121e8ec42363646fb9957e8d2c0daf2e",
+        "0xe5152e04be5f68697ff4194664f2a7cce271ca58d52ec51039201945a4c830dd",
+        "0xe1ae1d8f169feb35b011f51454280bcd65b2c4b1797200fafa4f43564129b8dd",
+        "0xef69de28130348a89bd7bf0c427911f4e40ce720d0bef63dd4b36ad863bd3c5f",
+        "0x7bc4ce3cfda0bb07425f01bcb58a333e8575a6df699246f78b57a96ac156d61e",
+        "0x51874191a90f65150c8a5ed243c80c8308fa94c70771ba8fda17ffbf150168e2",
+        "0xea08d9d8d99b95fe68eb14adb604ce6fbac26644b85f8197f2c25da13f986236"
+      ],
+      "root": "0x91c1f7d80023232d77213421b64e9fb8d95a5669425133cf81e1561ef17e4345",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e35-16",
+      "entry": {
+        "agent": "buyer.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "trigger": 0.0450785725,
+          "price": 0.04519181,
+          "via": "conditional-order",
+          "out": "0.0.11734949@1796484719.415266395"
+        },
+        "ts": 1796484727,
+        "txId": "0.0.11734949@1796484719.415266395"
+      },
+      "leaf": "0xa3d9a27c42bcc3906f8a68b37db14bd930a3168c01dfe532471445c5641f7cb1",
+      "proof": [
+        "0x8aa8ebf78a6668f3b025a6bab6747c775b474347d20012924668f4d79486145f",
+        "0xa1972212f6be08ecda693b52fdf7e01192555ed22651bc76ed34e763d7618fd0",
+        "0x0f1df6b2cf3295b25cc67c3418b1fe23fd39e67526f285e48d7021d183bedd51",
+        "0x194f225d8404e0abe2d8ba21cbd1a7ff5ceccd2c81c41217ce057c999adc067b",
+        "0x32a3bb306e9178139a60cb5544bc8350c60b1c3fdd8b226b2e2528b08bf1e89c",
+        "0xeabdc5ed22b148c8d18048daaade13e1e17f1184bf70fbc29cbaa8aa7af9cfba"
+      ],
+      "root": "0x1f6aec24104539c890da59b8b95c98ac2d6d99b4a1cfa3ad854d58fe5c47168f",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e35-25",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796484845.324831587"
+        },
+        "ts": 1796484850,
+        "txId": "0.0.11740598@1796484845.324831587"
+      },
+      "leaf": "0xd85988799372711500d6435121d9c0751234b4fa134e0f661d059fd42c47fc1b",
+      "proof": [
+        "0x0070e27c35e0898d92671e85ee7b4439c43a8ceb66c8ad35559f1ed6ed5b859a",
+        "0x6b2ae2cca4e352791d8a8092e7dcdea0256c2056fbdfe249d492cba61751ee1a",
+        "0x2b46abaad09bd9a81c201d328a641eb1223f4cad4a3ee8263bf5cf44844635ed",
+        "0xf993f77162e684958efd074621842ea9719da947a0df12eb5161f74392f18c47",
+        "0x32a3bb306e9178139a60cb5544bc8350c60b1c3fdd8b226b2e2528b08bf1e89c",
+        "0xeabdc5ed22b148c8d18048daaade13e1e17f1184bf70fbc29cbaa8aa7af9cfba"
+      ],
+      "root": "0x1f6aec24104539c890da59b8b95c98ac2d6d99b4a1cfa3ad854d58fe5c47168f",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e35-31",
+      "entry": {
+        "agent": "perps.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "short",
+          "margin": 21.31,
+          "leverage": 3.6,
+          "out": "0.0.11740599@1796484907.915121800"
+        },
+        "ts": 1796484913,
+        "txId": "0.0.11740599@1796484907.915121800"
+      },
+      "leaf": "0xc3f38dc9838baa5dd14dd080758f9599a13f81bf5d0ebb5ae8b4ede023fd78da",
+      "proof": [
+        "0x20cd32e7167b93011ffa83635d81ad24b901176b3d81e48c0879fa582a74fb3f",
+        "0x52609b27d5e931c6b8bd61b515a01721a44ffdfa9435e1a465b78abe54cf4712",
+        "0xf4ad7d32f56886143dd83cea2b0f8cc87e45daba457d3fdc6d90369b3cbbfcac",
+        "0xf993f77162e684958efd074621842ea9719da947a0df12eb5161f74392f18c47",
+        "0x32a3bb306e9178139a60cb5544bc8350c60b1c3fdd8b226b2e2528b08bf1e89c",
+        "0xeabdc5ed22b148c8d18048daaade13e1e17f1184bf70fbc29cbaa8aa7af9cfba"
+      ],
+      "root": "0x1f6aec24104539c890da59b8b95c98ac2d6d99b4a1cfa3ad854d58fe5c47168f",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e36-2",
+      "entry": {
+        "agent": "buyer.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "trigger": 0.0447398919,
+          "price": 0.04468549,
+          "via": "conditional-order",
+          "out": "0.0.11740600@1796485442.040166530"
+        },
+        "ts": 1796485451,
+        "txId": "0.0.11740600@1796485442.040166530"
+      },
+      "leaf": "0x309b7f2ec1fbe8a1edebdaaa356b08b620f3dae6b08266988b334c47454e8f5e",
+      "proof": [
+        "0x889ad6eb4823e81094de652e38a44d986a05edc3193f272644748d49b806fee4",
+        "0xd66bcad3a21271cd5bde4b1d256033765b45ec13223c9a5e1c74c4b197dda02b",
+        "0x06df081aa221784acbc3504ebc15751861579bc55225bb4af19b9dc4664cd60f",
+        "0xffdd46e5d961a5f2cf94e6cad73f91c02597acddff656d1586910f4c5cc5734c",
+        "0x98ded304426bd364138f5df39303b4ab913ea8879f8ba562269bdd605a1a983f",
+        "0xc212bc1256a93d57383bb7e70540be7534ab49b8f1228b15a9aacff4bbdb5231"
+      ],
+      "root": "0xfc09dfe25bb016bc1e260044b4373b3a8ae4ec2ef6590dac03c825fe34dd679b",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e36-10",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796485744.945297685"
+        },
+        "ts": 1796485751,
+        "txId": "0.0.11740598@1796485744.945297685"
+      },
+      "leaf": "0x7004847e0e43c255615f98ccf4f4250955f7df0d45c09e539c63750adc07ebd0",
+      "proof": [
+        "0x65209cfbd63abf14b7b736bb6e7d276afd17990885faf394e4e0cd9cb65c60d1",
+        "0x9dae805e5f6d6738598463a970b99dfd368fd32c7d9ec01e8c4c47ef8d8da103",
+        "0xe6a07cbb4d620cb7cb50fd0fa301437a514e535945254e62984aa369f2527d5f",
+        "0xccd057cd34f1a8c0decbcbe05fcbae2f5c48fb974462350b68dbe704d049fdd3",
+        "0x98ded304426bd364138f5df39303b4ab913ea8879f8ba562269bdd605a1a983f",
+        "0xc212bc1256a93d57383bb7e70540be7534ab49b8f1228b15a9aacff4bbdb5231"
+      ],
+      "root": "0xfc09dfe25bb016bc1e260044b4373b3a8ae4ec2ef6590dac03c825fe34dd679b",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e36-11",
+      "entry": {
+        "agent": "perps.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "long",
+          "margin": 26.35,
+          "leverage": 3.6,
+          "out": "0.0.11740599@1796485743.823386813"
+        },
+        "ts": 1796485752,
+        "txId": "0.0.11740599@1796485743.823386813"
+      },
+      "leaf": "0x65209cfbd63abf14b7b736bb6e7d276afd17990885faf394e4e0cd9cb65c60d1",
+      "proof": [
+        "0x7004847e0e43c255615f98ccf4f4250955f7df0d45c09e539c63750adc07ebd0",
+        "0x9dae805e5f6d6738598463a970b99dfd368fd32c7d9ec01e8c4c47ef8d8da103",
+        "0xe6a07cbb4d620cb7cb50fd0fa301437a514e535945254e62984aa369f2527d5f",
+        "0xccd057cd34f1a8c0decbcbe05fcbae2f5c48fb974462350b68dbe704d049fdd3",
+        "0x98ded304426bd364138f5df39303b4ab913ea8879f8ba562269bdd605a1a983f",
+        "0xc212bc1256a93d57383bb7e70540be7534ab49b8f1228b15a9aacff4bbdb5231"
+      ],
+      "root": "0xfc09dfe25bb016bc1e260044b4373b3a8ae4ec2ef6590dac03c825fe34dd679b",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e37-15",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796486340.881381203"
+        },
+        "ts": 1796486349,
+        "txId": "0.0.11734946@1796486340.881381203"
+      },
+      "leaf": "0xf771ac9d097c28cfdc290155bcbb0a9fdeacc4729d6a2499dc97ef6077f92722",
+      "proof": [
+        "0xe368254eafc9c27949fdfacd284e2c53dff35a447cd60e618c76839ae8b1f7e8",
+        "0xf432d956ca9758e56be114a9d7668586ae5c762a3577da2bc40ba1100d050514",
+        "0xe915ffda4190619ab78275789c58841d461f72ec8545f0e2cff40275a466273a",
+        "0x9f11b431e18ecd02c16aa45d38e745e752814c1ddea0deec5bd5c1ea90cf00cb",
+        "0x5ee929e5e95cc3632aaf2aaddb6126badd959732f179bae0dfbdc58e09da015e",
+        "0xd6a50bc23a4577c513c985cd71e45b656529ffb9f072c1eaf9a6ca3c3d078696"
+      ],
+      "root": "0xf05d855b3e44565456b713ad5e6c0d5a03197e2ee1eb58ae04ecb94f8959fec3",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e37-44",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796486944.101709167"
+        },
+        "ts": 1796486950,
+        "txId": "0.0.11740598@1796486944.101709167"
+      },
+      "leaf": "0x84c2d1795a5b5d0f4307fbaf5c692b4c77fa3f9e722b00a36f341645cab8e0fd",
+      "proof": [
+        "0x80a00d651a8b17541e3dea98227f8812e2d423c1c092cded3abc046388615f0e",
+        "0x3e6d0c0fd611e4d85d5e8bf8c714c8ccf2d52553e799a3692b82890843cb540d",
+        "0x4e21816b1e05bff4c161a973b1f513a1c84d7d0eac296c7614186316fe057a18",
+        "0x327ff44da94e379b14033dbe5ecf498bcb23bdbf3bc0aaeb4c34b18a6fd1a935",
+        "0xc19d4d0f13e589ce72bed393764ad204d886910f2bac6e87f9719003e4c00df5",
+        "0x01b15636d568ab102e4924575cc2618fd4ea07fc9174f9f9fafe017f25e5131b"
+      ],
+      "root": "0xf05d855b3e44565456b713ad5e6c0d5a03197e2ee1eb58ae04ecb94f8959fec3",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e38-7",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796488144.265277659"
+        },
+        "ts": 1796488149,
+        "txId": "0.0.11734946@1796488144.265277659"
+      },
+      "leaf": "0x8c5e69af4c9545a7d8926eb0823b6652a8356b96fe8f7809e7e26445ef844590",
+      "proof": [
+        "0xd51f65ebdb8facd80af0880f035705160ec3adf1698b1188eb9ff214ca0759e0",
+        "0xd23a3e9d042f8444afe2957fe68465afc5f043d2ae92ec6292b2bf57cbafc4db",
+        "0x4d671882db5fd49121bcb8af418b4ce66ecfd708c7dc407a0731e544f33dbdba"
+      ],
+      "root": "0x39287693b7ee611342e409c2ba90a50fd409c8232f5ab334afb42b228c148a9f",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e39-42",
+      "entry": {
+        "agent": "spot.hbar-desk.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11734946@1796488744.115159565"
+        },
+        "ts": 1796488749,
+        "txId": "0.0.11734946@1796488744.115159565"
+      },
+      "leaf": "0x811d81a0ef8c32222134a7a63e0de741a49c6147877a69c19b08997f7696dec7",
+      "proof": [
+        "0x5ce914eed82ac423a156192600ebab18c9ea1f1b6de1585b0146866742ab1ce9",
+        "0xa75883efb579a60f8d2111fcecde163a57f0434b5f474e265dfc7bbd5df65506",
+        "0x5f9e30af9dad7fc1679913533622cac90e27f9268bd031382a8a7acd0fd28bdf",
+        "0xbe701c6ca120081a98c523ad13c100b273f9cbd929b35ac823eca22cffe14aa9",
+        "0x62c29de6d905a8b4fd8a68775363b3b8fac32b450134298fe8c60261155c2ecb",
+        "0x37e6907880a13d48e25425e553b9587b086324e4c560266c1d1cef36640e4019"
+      ],
+      "root": "0x5d13b881ac9763203cd4fb9ccdeb846cc0bc015f7c3bca267cba65cb7a4467f9",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e40-7",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796489043.234496896"
+        },
+        "ts": 1796489051,
+        "txId": "0.0.11740598@1796489043.234496896"
+      },
+      "leaf": "0x6f19f274ed799e7ba0e57848e3c1574ee99ea8579a807e16c8d9768912ab9402",
+      "proof": [
+        "0x7fd5364b9738f794cb54b3255b0343d6959a8e2bafa86ca49f5dbdd9304f45ee",
+        "0xde84eeb44ed68efa1f6b44f2aef730e71445482312058a2ac0e1304bb6d6c49f",
+        "0x5a0b33dc2c4fb487984a226c5e1cebc5a0ddd793286b6cf52442526df0f42a50",
+        "0xcb0eb658841037c6f443826555b381e9154247b59229930819cfd62da4c401fb",
+        "0xe73ad5257930e640fec7b15130e52c9f693e00fc070cbac7aad3b8efa55462f7",
+        "0x558384d7b9a0330126a283f165af91eb74828dffafa10d8b3f333616c8f2d4d3"
+      ],
+      "root": "0x34c9f5f8feebe67a6ca43b6e508a79f2800c538d34a30772e6663f1e286975dd",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e40-45",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "buy",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796489943.776386242"
+        },
+        "ts": 1796489950,
+        "txId": "0.0.11740598@1796489943.776386242"
+      },
+      "leaf": "0xf11d4a19cfed8643d768c8d984f5e215c7447d4a15e648e415be4d47c7861925",
+      "proof": [
+        "0x22f9705e8e59ced9412d1a59cb016f0d9b5b419fc56e0b0d73f3423cb8d88f4a",
+        "0x587b3b23b9eee3c6e56107242a724c4fb679e7f90487121ee0b955389ce7f63b",
+        "0xd51aabf672a85077c124e9ff58f36b09c8e4f3a69e3b3d61072cda0d267ca17a",
+        "0x77d8961a7be0fe8bad0296079e4192d03bc066605bf43088d88fe5295857ee2a",
+        "0x5b18f4be42c072ae5a0765ae0b309a788948e0c4978584e190384ccaec26f628"
+      ],
+      "root": "0x34c9f5f8feebe67a6ca43b6e508a79f2800c538d34a30772e6663f1e286975dd",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e41-7",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796490241.471564714"
+        },
+        "ts": 1796490248,
+        "txId": "0.0.11740598@1796490241.471564714"
+      },
+      "leaf": "0xf4bf155e17247d8c03a6569b85b02597e66f436fea7a8a58748c5b09043bcb92",
+      "proof": [
+        "0xc3e24523874b3e5fbb28b461a241b1953bbc9143462a1019ac33b3721d0cf3ad",
+        "0x748fe03e7d0b943b23ba04240238d2b5638d4596519dd553a6387b11e7529103",
+        "0x6567ebf61d1bc9af886cfde0de89d5ba4fe31dd3fb0ea97e2eeb2abf40a0b478",
+        "0x4f0fa66e2e5dbcc5af8f07d7290617fef4f88ff0427d0b7e04398a79f05d766d",
+        "0x1d4dae7e7dfe673c5df46d01ac6dd1c0602a595c0f021bf73e29759e7667ca24",
+        "0x528edc3cb8821de62d976804fcdae93fb24b66b733a78d8a649957b7fb8551cd"
+      ],
+      "root": "0x1f8a5d476c15b03e8126dd1c28de9cc4ab47f9cf7007b5ab9a9a942f19df8496",
+      "verifies": true,
+      "sealedOnHedera": true
+    },
+    {
+      "leafId": "e41-42",
+      "entry": {
+        "agent": "spot.hbar-bold.hatchery.eth",
+        "kind": "action",
+        "data": {
+          "action": "sell",
+          "usd": 0.13,
+          "out": "0.0.11740598@1796490779.173315525"
+        },
+        "ts": 1796490787,
+        "txId": "0.0.11740598@1796490779.173315525"
+      },
+      "leaf": "0x4791ea87e6fc9cad15003d70392865cefcbbfc68b3dc103f260936aa41c379ea",
+      "proof": [
+        "0x0ba112567c5e1cd629f85a42260cd5cd35eef92ef4e3b1b06776ccc9a779b233",
+        "0x25b69eea3334edd74fc993a275ee2c0fe29d72633b52b0708259f60136a99402",
+        "0xd96bb8430c79c3f852477fa7d9dda2b78a0c06a2f866760f0af3569068d77c15"
+      ],
+      "root": "0x1f8a5d476c15b03e8126dd1c28de9cc4ab47f9cf7007b5ab9a9a942f19df8496",
+      "verifies": true,
+      "sealedOnHedera": true
+    }
+  ]
+}

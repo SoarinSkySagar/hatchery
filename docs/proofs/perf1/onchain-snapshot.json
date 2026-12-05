@@ -1,0 +1,372 @@
+[
+  {
+    "time": "2026-12-05T12:27:00Z",
+    "hedera": {
+      "block": "43962234",
+      "blockTime": "1796473618.933766168"
+    },
+    "sepolia": {
+      "block": "12275932",
+      "blockTime": "1796473620"
+    },
+    "prices": {
+      "HBAR": 0.04360819,
+      "ETH": 1339.74
+    },
+    "desks": {
+      "hbar-desk": 261.76,
+      "eth-desk": 219.49,
+      "hbar-price": 284.39,
+      "hbar-bold": 204.01,
+      "eth-price": 349.69
+    },
+    "traders": {
+      "spot.hbar-desk.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b30fa2",
+        "account": "0.0.11734946",
+        "usd": 59.9,
+        "parts": {
+          "usd": 0.0072,
+          "allowance": 57.24,
+          "hbar": 2.65,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "perps.hbar-desk.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b30fa3",
+        "account": "0.0.11734947",
+        "usd": 86.87,
+        "parts": {
+          "usd": 0.0061,
+          "allowance": 82.66,
+          "hbar": 0.5669,
+          "perpETH": 0,
+          "perpHBAR": 3.6343
+        }
+      },
+      "buyer.hbar-desk.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b30fa5",
+        "account": "0.0.11734949",
+        "usd": 114.99,
+        "parts": {
+          "usd": 0,
+          "allowance": 114.42,
+          "hbar": 0.5669,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "spot.eth-desk.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0xf15411211ff145b911e12742a5854398d2b584da",
+        "account": "0.0.11739530",
+        "usd": 101.49,
+        "parts": {
+          "usd": 30.2136,
+          "allowance": 36.05,
+          "eth": 35.2225
+        }
+      },
+      "buyer.eth-desk.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0x813fda48101e5c837741f7f55f42b9b2a729f7cd",
+        "account": "0.0.11739531",
+        "usd": 118,
+        "parts": {
+          "usd": 0,
+          "allowance": 118,
+          "eth": 0
+        }
+      },
+      "spot.hbar-price.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b32551",
+        "account": "0.0.11740497",
+        "usd": 106.41,
+        "parts": {
+          "usd": 0.9428,
+          "allowance": 105.47,
+          "hbar": 0.0022,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "perps.hbar-price.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b32552",
+        "account": "0.0.11740498",
+        "usd": 84.99,
+        "parts": {
+          "usd": 0.0008,
+          "allowance": 84.59,
+          "hbar": 0.4036,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "buyer.hbar-price.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b32553",
+        "account": "0.0.11740499",
+        "usd": 92.99,
+        "parts": {
+          "usd": 0,
+          "allowance": 92.42,
+          "hbar": 0.5669,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "spot.hbar-bold.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b325b6",
+        "account": "0.0.11740598",
+        "usd": 62.05,
+        "parts": {
+          "usd": 0.1288,
+          "allowance": 58.09,
+          "hbar": 3.8317,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "perps.hbar-bold.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b325b7",
+        "account": "0.0.11740599",
+        "usd": 54.96,
+        "parts": {
+          "usd": 21.5994,
+          "allowance": 27.16,
+          "hbar": 0.3773,
+          "perpETH": 0,
+          "perpHBAR": 5.8223
+        }
+      },
+      "buyer.hbar-bold.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b325b8",
+        "account": "0.0.11740600",
+        "usd": 87,
+        "parts": {
+          "usd": 0,
+          "allowance": 86.43,
+          "hbar": 0.5669,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "spot.eth-price.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0xe87a5f309d518abb8448e60f013513188b9aa986",
+        "account": "0.0.11740709",
+        "usd": 171.69,
+        "parts": {
+          "usd": 119.291,
+          "allowance": 52.4,
+          "eth": 0.0034
+        }
+      },
+      "buyer.eth-price.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0x8e973841163616c4d00e1e1615183d41696ec01b",
+        "account": "0.0.11740711",
+        "usd": 178,
+        "parts": {
+          "usd": 0,
+          "allowance": 178,
+          "eth": 0
+        }
+      }
+    }
+  },
+  {
+    "time": "2026-12-05T17:17:29Z",
+    "hedera": {
+      "block": "43970769",
+      "blockTime": "1796491046.996368927"
+    },
+    "sepolia": {
+      "block": "12277178",
+      "blockTime": "1796491044"
+    },
+    "prices": {
+      "HBAR": 0.04527131,
+      "ETH": 1310.36
+    },
+    "desks": {
+      "hbar-desk": 218.97,
+      "eth-desk": 247,
+      "hbar-price": 264.97,
+      "hbar-bold": 239.55,
+      "eth-price": 328
+    },
+    "traders": {
+      "spot.hbar-desk.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b30fa2",
+        "account": "0.0.11734946",
+        "usd": 51.07,
+        "parts": {
+          "usd": 0.0084,
+          "allowance": 47.22,
+          "hbar": 3.8388,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "perps.hbar-desk.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b30fa3",
+        "account": "0.0.11734947",
+        "usd": 72.91,
+        "parts": {
+          "usd": 0.0061,
+          "allowance": 68.19,
+          "hbar": 0.5885,
+          "perpETH": 0,
+          "perpHBAR": 4.1268
+        }
+      },
+      "buyer.hbar-desk.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b30fa5",
+        "account": "0.0.11734949",
+        "usd": 94.99,
+        "parts": {
+          "usd": 0.0068,
+          "allowance": 94.68,
+          "hbar": 0.3017,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "spot.eth-desk.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0xf15411211ff145b911e12742a5854398d2b584da",
+        "account": "0.0.11739530",
+        "usd": 111,
+        "parts": {
+          "usd": 0.0043,
+          "allowance": 110.99,
+          "eth": 0.0022
+        }
+      },
+      "buyer.eth-desk.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0x813fda48101e5c837741f7f55f42b9b2a729f7cd",
+        "account": "0.0.11739531",
+        "usd": 136,
+        "parts": {
+          "usd": 0,
+          "allowance": 136,
+          "eth": 0
+        }
+      },
+      "spot.hbar-price.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b32551",
+        "account": "0.0.11740497",
+        "usd": 98.99,
+        "parts": {
+          "usd": 0.0049,
+          "allowance": 98.37,
+          "hbar": 0.6201,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "perps.hbar-price.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b32552",
+        "account": "0.0.11740498",
+        "usd": 78.99,
+        "parts": {
+          "usd": 0.0008,
+          "allowance": 78.57,
+          "hbar": 0.419,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "buyer.hbar-price.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b32553",
+        "account": "0.0.11740499",
+        "usd": 86.99,
+        "parts": {
+          "usd": 0,
+          "allowance": 86.4,
+          "hbar": 0.5885,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "spot.hbar-bold.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b325b6",
+        "account": "0.0.11740598",
+        "usd": 71.94,
+        "parts": {
+          "usd": 0.2649,
+          "allowance": 65.93,
+          "hbar": 5.7419,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "perps.hbar-bold.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b325b7",
+        "account": "0.0.11740599",
+        "usd": 66.62,
+        "parts": {
+          "usd": 0.0012,
+          "allowance": 38.32,
+          "hbar": 0.5855,
+          "perpETH": 0,
+          "perpHBAR": 27.7156
+        }
+      },
+      "buyer.hbar-bold.hatchery.eth": {
+        "venue": "hedera",
+        "address": "0x0000000000000000000000000000000000b325b8",
+        "account": "0.0.11740600",
+        "usd": 100.99,
+        "parts": {
+          "usd": 0.0044,
+          "allowance": 100.45,
+          "hbar": 0.5372,
+          "perpETH": 0,
+          "perpHBAR": 0
+        }
+      },
+      "spot.eth-price.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0xe87a5f309d518abb8448e60f013513188b9aa986",
+        "account": "0.0.11740709",
+        "usd": 160,
+        "parts": {
+          "usd": 7.2159,
+          "allowance": 152.78,
+          "eth": 0.008
+        }
+      },
+      "buyer.eth-price.hatchery.eth": {
+        "venue": "sepolia",
+        "address": "0x8e973841163616c4d00e1e1615183d41696ec01b",
+        "account": "0.0.11740711",
+        "usd": 168,
+        "parts": {
+          "usd": 0,
+          "allowance": 168,
+          "eth": 0
+        }
+      }
+    }
+  }
+]
