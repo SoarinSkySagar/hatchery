@@ -7,7 +7,7 @@ import { registerPlatform } from '../src/api/platform';
 import { Auth, makeToken } from '../src/platform/auth';
 import { longZeroAddress, type VenuePort } from '../src/evm/venues';
 import { getUser, loadRegistry, reserve, updateUser, userDir, type Owner } from '../src/platform/registry';
-import { recoverInterrupted, signup, type SignupDeps } from '../src/platform/signup';
+import { DEFAULT_SIGNUP_LIMITS, recoverInterrupted, signup, signupLimitsFromEnv, signupService, type SignupDeps } from '../src/platform/signup';
 import { loadDesk } from '../src/stack/desk';
 import { fileStore } from '../src/tree/store';
 import { makeEnv } from './fakes';
@@ -26,6 +26,7 @@ let rootAccounts: number;
 let venueCalls: string[];
 let closed: number;
 let fail: { at?: 'mint' | 'desk' | 'ens' };
+let balances: { eth: number; hbar: number; read: string[]; down?: boolean };
 let envs: ReturnType<typeof makeEnv>[];
 
 const venue = (): VenuePort =>
@@ -76,11 +77,16 @@ const deps = (): SignupDeps => ({
     return spawnDesk(spec, ctx, v);
   },
   now: () => 1_800_000_000,
+  balances: {
+    sepoliaEth: async (a) => { balances.read.push(`eth:${a}`); if (balances.down) throw new Error('rpc https://x.example/KEY down'); return balances.eth; },
+    hbar: async (id) => { balances.read.push(`hbar:${id}`); if (balances.down) throw new Error('mirror down'); return balances.hbar; },
+  },
 });
 
 beforeEach(() => {
   dir = mkdtempSync(`${tmpdir()}/hatchery-signup-`);
   ensCalls = []; ensRecords = {}; registered = new Set(); minted = []; rootAccounts = 0; venueCalls = []; closed = 0; fail = {}; envs = [];
+  balances = { eth: 1, hbar: 100, read: [] };
 });
 
 const run = async (owner: Owner, username: string) => {
@@ -156,7 +162,7 @@ test('a name taken in the registry is 409', async () => {
 test('a name already registered on ENS is 409 and is not reserved', async () => {
   registered.add('hbar-desk.hatchery.eth'); // a v2 agent name
   expect(await run(alice, 'hbar-desk')).toMatchObject({ code: 409, body: { error: 'username taken' } });
-  expect(loadRegistry(dir)).toEqual({ users: {}, byOwner: {} });
+  expect(loadRegistry(dir)).toEqual({ users: {}, byOwner: {} }); // nor counted against the daily cap
   expect(rootAccounts).toBe(0);
 });
 
@@ -271,4 +277,117 @@ test('signups interrupted by a restart are marked failed so their owners can ret
   expect(recoverInterrupted(dir)).toEqual(['alice']);
   expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: expect.stringMatching(/restart/) });
   expect(getUser(dir, 'bob')!.status).toBe('ready');
+});
+
+// ---- admission (C1): caps, one job at a time, a funded wallet ----
+
+const evmOwner = (n: number): Owner => ({ kind: 'evm', address: `0x${n.toString(16).padStart(40, '0')}` });
+
+test('the default limits, and the env overrides', () => {
+  expect(DEFAULT_SIGNUP_LIMITS).toEqual({ maxUsers: 25, dailyMax: 20, minSepoliaEth: 0.005, minHbar: 5 });
+  expect(signupLimitsFromEnv({})).toEqual(DEFAULT_SIGNUP_LIMITS);
+  expect(signupLimitsFromEnv({ PLATFORM_MAX_USERS: '3', SIGNUP_DAILY_MAX: '2', SIGNUP_MIN_SEPOLIA_ETH: '0.01', SIGNUP_MIN_HBAR: '10' })).toEqual({ maxUsers: 3, dailyMax: 2, minSepoliaEth: 0.01, minHbar: 10 });
+  expect(signupLimitsFromEnv({ PLATFORM_MAX_USERS: 'lots', SIGNUP_MIN_HBAR: '-1' })).toEqual(DEFAULT_SIGNUP_LIMITS);
+});
+
+test('the platform holds at most PLATFORM_MAX_USERS users: a new one past it is 429 and nothing is spent', async () => {
+  const d = { ...deps(), limits: { maxUsers: 2 } };
+  expect((await run(alice, 'alice')).code).toBe(202);
+  fail.at = 'desk';
+  const b = await signup(d, { owner: bob, username: 'bob' });
+  if ('job' in b) await b.job;
+  fail = {};
+  const r = await signup(d, { owner: evmOwner(3), username: 'carol' });
+  expect(r).toMatchObject({ code: 429, body: { error: expect.stringMatching(/full/) } });
+  expect(getUser(dir, 'carol')).toBeNull();
+  expect(rootAccounts).toBe(2);
+  // an existing user's retry is not a new user: still allowed when full
+  const retry = await signup(d, { owner: bob, username: 'bob' });
+  expect(retry.code).toBe(202);
+  if ('job' in retry) await retry.job;
+  expect(getUser(dir, 'bob')!.status).toBe('ready');
+});
+
+test('at most SIGNUP_DAILY_MAX new signups per rolling 24 h, kept in platform.json across restarts', async () => {
+  let now = 1_800_000_000;
+  const d = () => ({ ...deps(), limits: { dailyMax: 2 }, now: () => now });
+  for (const [i, name] of ['ann', 'ben'].entries()) {
+    const r = await signup(d(), { owner: evmOwner(10 + i), username: name });
+    if ('job' in r) await r.job;
+    now += 3600;
+  }
+  expect(loadRegistry(dir).signups).toHaveLength(2);
+  const r = await signup(d(), { owner: evmOwner(12), username: 'cat' }); // a fresh deps: as after a restart
+  expect(r).toMatchObject({ code: 429, body: { error: expect.stringMatching(/24 hours/) } });
+  expect(getUser(dir, 'cat')).toBeNull();
+  now = 1_800_000_000 + 86400 + 1; // the first one left the window
+  const later = await signup(d(), { owner: evmOwner(12), username: 'cat' });
+  expect(later.code).toBe(202);
+  if ('job' in later) await later.job;
+  expect(loadRegistry(dir).signups).toHaveLength(2); // pruned to the last 24 h
+});
+
+test('one signup job at a time: a second request while one runs is 429, not queued', async () => {
+  let open!: () => void;
+  const gate = new Promise<void>((r) => { open = r; });
+  const d = deps();
+  const inner = d.ens.createSubname;
+  d.ens = { ...d.ens, createSubname: async (...a) => { await gate; return inner(...a); } };
+  const svc = signupService(d);
+  const first = await svc.signup({ owner: alice, username: 'alice' });
+  expect(first.code).toBe(202);
+  expect(svc.busy).toBe(true);
+  const second = await svc.signup({ owner: bob, username: 'bob' });
+  expect(second).toEqual({ code: 429, body: { error: 'another signup is being set up, try again in a few minutes' } });
+  expect(getUser(dir, 'bob')).toBeNull();
+  let idle = false;
+  const waiting = svc.idle().then(() => { idle = true; });
+  await Promise.resolve();
+  expect(idle).toBe(false);
+  open();
+  await waiting;
+  expect(svc.busy).toBe(false);
+  expect(getUser(dir, 'alice')!.status).toBe('ready');
+  const third = await svc.signup({ owner: bob, username: 'bob' });
+  expect(third.code).toBe(202);
+  if ('job' in third) await third.job;
+});
+
+test('two requests at the same moment: only one goes through', async () => {
+  const svc = signupService(deps());
+  const [a, b] = await Promise.all([svc.signup({ owner: alice, username: 'alice' }), svc.signup({ owner: bob, username: 'bob' })]);
+  expect([a.code, b.code].sort()).toEqual([202, 429]);
+  await svc.idle();
+  // a refused request (400) frees the slot at once
+  expect((await svc.signup({ owner: bob, username: 'No!' })).code).toBe(400);
+  expect(svc.busy).toBe(false);
+});
+
+test('an evm wallet needs Sepolia ETH to sign up: 403 with the faucet, nothing reserved or spent', async () => {
+  balances.eth = 0.001;
+  const r = await run(alice, 'alice');
+  expect(r).toMatchObject({ code: 403, body: { error: expect.stringMatching(/0\.005 Sepolia ETH.*faucet/s) } });
+  expect(balances.read).toEqual([`eth:${alice.address}`]);
+  expect(getUser(dir, 'alice')).toBeNull();
+  expect(ensCalls).toEqual([]);
+  expect(rootAccounts).toBe(0);
+  balances.eth = 0.005;
+  expect((await run(alice, 'alice')).code).toBe(202);
+});
+
+test('a hedera account needs testnet HBAR (mirror node) to sign up: 403 with the faucet', async () => {
+  balances.hbar = 4.9;
+  const r = await run(bob, 'bob');
+  expect(r).toMatchObject({ code: 403, body: { error: expect.stringMatching(/5 HBAR.*faucet/s) } });
+  expect(balances.read).toEqual(['hbar:0.0.7007']);
+  expect(getUser(dir, 'bob')).toBeNull();
+  expect((await run({ kind: 'hedera', address: bob.address }, 'bob')).code).toBe(403); // no account id: no balance
+});
+
+test('a balance that cannot be read is 502 with a generic message', async () => {
+  balances.down = true;
+  const r = await run(alice, 'alice');
+  expect(r).toMatchObject({ code: 502, body: { error: 'could not check your balance; try again in a minute' } });
+  expect(JSON.stringify(r.body)).not.toMatch(/x\.example/);
+  expect(getUser(dir, 'alice')).toBeNull();
 });

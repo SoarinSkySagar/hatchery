@@ -16,7 +16,7 @@ import { liveKeeperChains } from '../src/market/live';
 import { Auth, originsFromEnv } from '../src/platform/auth';
 import { liveSignupDeps, ROOT_HBAR } from '../src/platform/live';
 import { loadRegistry, userDir, type User } from '../src/platform/registry';
-import { recoverInterrupted, signup } from '../src/platform/signup';
+import { recoverInterrupted, signupService } from '../src/platform/signup';
 import { MAX_LEVERAGE } from '../src/traders/common';
 import { buildLiveCtx, type UserRoot } from '../src/tree/ctx';
 import { EnsQueue } from '../src/tree/ensQueue';
@@ -150,9 +150,9 @@ const rescan = async () => {
 };
 
 // ---- API: legacy read-only routes + platform routes; signup jobs run in this process ----
-const signupJobs = new Set<Promise<void>>();
-const signups = { idle: async () => { while (signupJobs.size) await Promise.all([...signupJobs]); } };
 const signupDeps = await liveSignupDeps(env, dataDir, { onReady: (u) => void startEngine(u), log: (l) => console.log(l) });
+console.log(`[platform] signup limits: ${JSON.stringify(signupDeps.limits)}`);
+const signups = signupService(signupDeps); // one signup job at a time; others get 429
 // TRUST_PROXY=1 only behind a reverse proxy: the per-IP limits then use X-Forwarded-For
 const app = createApi({ dataDir, rootAccountId: env.HEDERA_OPERATOR_ID!, apiUrl, sepoliaRpc: env.SEPOLIA_RPC_URL, trustProxy: /^(1|true|yes)$/i.test(env.TRUST_PROXY ?? '') });
 const origins = originsFromEnv(env.PLATFORM_ORIGINS);
@@ -161,11 +161,8 @@ registerPlatform(app, {
   dir: dataDir,
   auth: new Auth({ secret: env.PLATFORM_SECRET, origins }),
   signup: async (owner, username) => {
-    const r = await signup(signupDeps, { owner, username });
-    if ('job' in r) {
-      signupJobs.add(r.job);
-      void r.job.finally(() => signupJobs.delete(r.job));
-    }
+    if (stopping) return { code: 503, body: { error: 'the platform is restarting; try again in a few minutes' } };
+    const r = await signups.signup({ owner, username });
     return { code: r.code, body: r.body };
   },
   venuesFor: (u) => venuesOf(rootOf(u)),

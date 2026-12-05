@@ -7,7 +7,8 @@ import { createChildAccount } from '../hedera/accounts';
 import { createOperator, withRetry } from '../hedera/client';
 import { loadDesk } from '../stack/desk';
 import { buildLiveCtx, platformEns } from '../tree/ctx';
-import type { SignupDeps } from './signup';
+import { liveBalances } from './balances';
+import { signupLimitsFromEnv, type SignupDeps } from './signup';
 
 /** HBAR the operator gives a new user root for its own fees (spec decision 3). */
 export const ROOT_HBAR = 30;
@@ -41,6 +42,9 @@ export async function liveSignupDeps(env: Record<string, string>, dir: string, e
     ctxFor: (dataDir, root) => buildLiveCtx(env, dataDir, root, { handleSignals: false }), // the platform owns shutdown
     venueFor: (root) => makeVenue('hedera', hederaIO(env, root)),
     desk: loadDesk(readFileSync(new URL('../../../templates/hbar-desk.yaml', import.meta.url), 'utf8')),
+    // admission: PLATFORM_MAX_USERS, SIGNUP_DAILY_MAX, SIGNUP_MIN_SEPOLIA_ETH, SIGNUP_MIN_HBAR
+    limits: signupLimitsFromEnv(env),
+    balances: liveBalances(env),
     ...extra,
   };
 }

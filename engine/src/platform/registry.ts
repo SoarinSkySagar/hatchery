@@ -28,6 +28,8 @@ export interface User {
 export interface Registry {
   users: Record<string, User>;
   byOwner: Record<string, string>;
+  /** When new signups started spending (unix seconds), kept for the rolling daily cap (survives restarts). */
+  signups?: number[];
 }
 
 export const RESERVED = ['hatchery', 'www', 'api', 'app', 'admin', 'root', 'platform', 'elder', 'warden', 'notary', 'embassy', 'gate', 'scout', 'purse'];
@@ -98,6 +100,18 @@ export function reserve(dir: string, owner: Owner, username: string, platformNam
   reg.byOwner[key] = username;
   saveRegistry(dir, reg);
   return { ok: true, user, retry: false };
+}
+
+/** New signups started at or after `sinceSec`. */
+export function signupsSince(reg: Registry, sinceSec: number): number {
+  return (reg.signups ?? []).filter((t) => t >= sinceSec).length;
+}
+
+/** Count a new signup at `nowSec` (entries older than `keepSec` are dropped). */
+export function recordSignup(dir: string, nowSec: number, keepSec: number): void {
+  const reg = loadRegistry(dir);
+  reg.signups = [...(reg.signups ?? []).filter((t) => t > nowSec - keepSec), nowSec];
+  saveRegistry(dir, reg);
 }
 
 /** Drop a fresh reservation (the name turned out to be taken on ENS). */

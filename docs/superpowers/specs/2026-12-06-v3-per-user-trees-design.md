@@ -43,6 +43,7 @@ to be"); decisions below marked *(builder call)* were made to keep moving and ar
   { users: { [username]: User }, byOwner: { [ownerKey]: username } }
   User = { username, rootName, owner: { kind: 'evm' | 'hedera', address, accountId? }, status: 'claiming' | 'spawning'
            | 'ready' | 'failed', error?, rootAccountId?, desks: string[], createdAt }
+  signups?: number[]   // unix seconds of new signups in the last 24 h (daily cap)
   ownerKey = `${kind}:${address lowercase}`
   ```
 - `data/users/<username>/`: `tree.json`, `keys.json`, `journal/`, `ens-queue.json`, `engine.lock` (same files as today).
@@ -56,7 +57,7 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 | GET | `/api/auth/nonce?address=0x…&kind=evm\|hedera` | `Origin` header in `PLATFORM_ORIGINS` | `{ nonce, message }` (message is what the wallet signs; single use, 10 min); 403 when the Origin is missing or not allowed; 400 bad address or kind |
 | POST | `/api/auth/verify` | `{ message, signature }` (the message exactly as issued) | `{ token, address, kind, accountId?, username: string \| null }`; 400 not a sign-in message; 401 bad signature, unknown/used/expired nonce, a message that is not the one issued, or an `Origin` other than the message's URI; for `hedera` 400 when the address has no Hedera account |
 | GET | `/api/me` (auth) | | `{ address, kind, accountId?, username: string \| null, status?: User['status'], error? }` |
-| POST | `/api/signup` (auth) | `{ username }` | 202 `{ username, status: 'claiming' }`; 400 `{ error }` invalid name; 409 `{ error }` taken or this wallet already has a username |
+| POST | `/api/signup` (auth) | `{ username }` | 202 `{ username, status: 'claiming' }`; 400 `{ error }` invalid name; 403 `{ error }` the wallet holds too little testnet funds (says how much and which faucet); 409 `{ error }` taken or this wallet already has a username; 429 `{ error }` platform full, daily cap reached, another signup is being set up, or the per-IP limit; 502 `{ error }` a balance or ENS check could not be made |
 | GET | `/api/users/:username` | | `{ username, rootName, status, owner, createdAt, error? }` or 404 |
 | GET | `/api/u/:username/snapshot` | | same shape as today's `/api/snapshot`, for that user's tree (404 until ready) |
 | GET | `/api/u/:username/epochs/:n/leaves` | | same as today's `/api/epochs/:n/leaves` |
@@ -91,13 +92,24 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 
 ## Signup flow (server, as a background job)
 
+0. Admission, before anything is reserved or spent (every signup costs the operator ~30 HBAR, Sepolia gas, minted
+   tUSD and an engine for good; all limits from the env):
+   - at most `PLATFORM_MAX_USERS` users (default 25) and `SIGNUP_DAILY_MAX` new signups per rolling 24 h (default 20,
+     counted in `platform.json` `signups: number[]` so a restart does not reset it); 429 past either. The owner's retry
+     of a failed signup is not a new user.
+   - one signup in flight at a time: another request while one is admitted or its job runs gets 429 "another signup is
+     being set up, try again in a few minutes" (never queued).
+   - the wallet's own testnet funds: `evm` at least `SIGNUP_MIN_SEPOLIA_ETH` (default 0.005) on Sepolia, `hedera` at
+     least `SIGNUP_MIN_HBAR` (default 5) per the mirror node; 403 with the faucet otherwise.
 1. Validate name; check registry and ENS (`isRegistered`). Record `claiming` (reserves the name).
 2. ENS: `createSubname('hatchery.eth', username, platformOwner)`, then the records in decision 2.
 3. Hedera: root account (30 HBAR), mint tUSD = desk capital to it. Record `spawning`.
 4. `initUserRoot`: root topics, elder, root ENS records on `<username>.hatchery.eth` (no new subname: step 2 made it).
 5. `spawnDesk(hbar-desk)` under the user's root with the user's Hedera venue (root = the user's root account).
-6. Record `ready`. The platform loop starts the user's engine. Any failure → `failed` with the error; the name stays
-   reserved for that owner, who can retry by calling signup again with the same name.
+6. Record `ready`. The platform loop starts the user's engine. Any failure → `failed` with a generic error naming the
+   step; the name stays reserved for that owner, who can retry by calling signup again with the same name.
+7. Stop: the platform halts the runners, waits (up to 2 min) for running epochs, seals and the signup job, then
+   releases every user's lock and exits. Its engine locks install no signal handlers (`handleSignals: false`).
 
 ## Engine changes
 

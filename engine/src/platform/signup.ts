@@ -7,7 +7,7 @@ import type { ChildAccount, EngineCtx } from '../tree/ports';
 import { initUserRoot } from '../tree/spawn';
 import { ensurePermanent, spawnDesk as realSpawnDesk } from '../tree/spawnV2';
 import { fileStore } from '../tree/store';
-import { getUser, loadRegistry, reserve, saveRegistry, unreserve, updateUser, userDir, type Owner, type User } from './registry';
+import { getUser, loadRegistry, ownerKey, recordSignup, reserve, saveRegistry, signupsSince, unreserve, updateUser, userDir, validUsername, type Owner, type User } from './registry';
 
 /** Everything signup touches outside this module; the platform process passes the live ones, tests pass fakes. */
 export interface SignupDeps {
@@ -39,11 +39,77 @@ export interface SignupDeps {
   onReady?: (user: User) => void;
   /** Progress lines for the operator's console. */
   log?: (line: string) => void;
+  /** Admission limits (default DEFAULT_SIGNUP_LIMITS; the platform reads them from the env). */
+  limits?: Partial<SignupLimits>;
+  /** Balance readers for the admission check (the live ones read Sepolia and the Hedera mirror node). */
+  balances: {
+    /** Sepolia ETH held by an address. */
+    sepoliaEth(address: Hex): Promise<number>;
+    /** HBAR held by a Hedera testnet account. */
+    hbar(accountId: string): Promise<number>;
+  };
 }
+
+/**
+ * Every signup costs the operator (30 HBAR, Sepolia gas for the ENS name, minted tUSD and an engine for good), so:
+ * at most `maxUsers` users, at most `dailyMax` new signups per rolling 24 h, and the wallet must hold some testnet
+ * funds of its own (`minSepoliaEth` for `evm`, `minHbar` for `hedera`) so wallets are not free to mint.
+ */
+export interface SignupLimits {
+  maxUsers: number;
+  dailyMax: number;
+  minSepoliaEth: number;
+  minHbar: number;
+}
+export const DEFAULT_SIGNUP_LIMITS: SignupLimits = { maxUsers: 25, dailyMax: 20, minSepoliaEth: 0.005, minHbar: 5 };
+
+/** PLATFORM_MAX_USERS, SIGNUP_DAILY_MAX, SIGNUP_MIN_SEPOLIA_ETH, SIGNUP_MIN_HBAR; a missing or bad value keeps the default. */
+export function signupLimitsFromEnv(env: Record<string, string | undefined>): SignupLimits {
+  const num = (v: string | undefined, def: number, int: boolean) => {
+    const n = v === undefined || v.trim() === '' ? NaN : Number(v);
+    return Number.isFinite(n) && n >= 0 && (!int || Number.isInteger(n)) ? n : def;
+  };
+  const d = DEFAULT_SIGNUP_LIMITS;
+  return {
+    maxUsers: num(env.PLATFORM_MAX_USERS, d.maxUsers, true),
+    dailyMax: num(env.SIGNUP_DAILY_MAX, d.dailyMax, true),
+    minSepoliaEth: num(env.SIGNUP_MIN_SEPOLIA_ETH, d.minSepoliaEth, false),
+    minHbar: num(env.SIGNUP_MIN_HBAR, d.minHbar, false),
+  };
+}
+
+const SEPOLIA_FAUCET = 'https://cloud.google.com/application/web3/faucet/ethereum/sepolia';
+const HEDERA_FAUCET = 'https://portal.hedera.com/faucet';
+const DAY = 86400;
 
 export type SignupResult =
   | { code: 202; body: { username: string; status: 'claiming' }; job: Promise<void> }
-  | { code: 400 | 409 | 502; body: { error: string } };
+  | { code: 400 | 403 | 409 | 429 | 502; body: { error: string } };
+
+const fmt = (n: number) => String(Number(n.toPrecision(4)));
+
+/** The wallet's own testnet funds, before anything is spent on it: null when enough, else the refusal. */
+async function admission(deps: SignupDeps, owner: Owner, limits: SignupLimits): Promise<SignupResult | null> {
+  let held: number;
+  try {
+    if (owner.kind === 'hedera') {
+      if (!owner.accountId) return { code: 403, body: { error: `your Hedera testnet account needs at least ${fmt(limits.minHbar)} HBAR to sign up, and this address has no account yet. Get testnet HBAR from the Hedera faucet (${HEDERA_FAUCET}), then sign in and try again.` } };
+      held = await deps.balances.hbar(owner.accountId);
+    } else {
+      held = await deps.balances.sepoliaEth(owner.address as Hex);
+    }
+  } catch (e) {
+    deps.log?.(`[signup] balance check for ${owner.kind}:${owner.address} failed: ${String((e as Error)?.message ?? e)}`);
+    return { code: 502, body: { error: 'could not check your balance; try again in a minute' } };
+  }
+  if (owner.kind === 'hedera' && held < limits.minHbar) {
+    return { code: 403, body: { error: `your Hedera testnet account needs at least ${fmt(limits.minHbar)} HBAR to sign up (it holds ${fmt(held)}). Get free testnet HBAR from the Hedera faucet (${HEDERA_FAUCET}), then try again.` } };
+  }
+  if (owner.kind === 'evm' && held < limits.minSepoliaEth) {
+    return { code: 403, body: { error: `your wallet needs at least ${fmt(limits.minSepoliaEth)} Sepolia ETH to sign up (it holds ${fmt(held)}). Get free test ETH from a Sepolia faucet (for example ${SEPOLIA_FAUCET}), then try again.` } };
+  }
+  return null;
+}
 
 const SEPOLIA = 11155111;
 const ownerRecord = (o: Owner) => (o.kind === 'hedera' ? `hedera:testnet:${o.accountId ?? o.address}` : `eip155:${SEPOLIA}:${o.address}`);
@@ -55,6 +121,23 @@ const ownerRecord = (o: Owner) => (o.kind === 'hedera' ? `hedera:testnet:${o.acc
  */
 export async function signup(deps: SignupDeps, req: { owner: Owner; username: string }): Promise<SignupResult> {
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
+  const limits = { ...DEFAULT_SIGNUP_LIMITS, ...deps.limits };
+  // Admission, before anything is reserved or spent. A new user must fit under the caps; the owner's retry of a
+  // failed signup is not a new user. Name conflicts are left to reserve() (409), which costs nothing.
+  if (validUsername(req.username)) {
+    const reg = loadRegistry(deps.dir);
+    const existing = reg.users[req.username];
+    const isNew = !existing && !reg.byOwner[ownerKey(req.owner)];
+    const isRetry = !!existing && existing.status === 'failed' && ownerKey(existing.owner) === ownerKey(req.owner);
+    if (isNew) {
+      if (Object.keys(reg.users).length >= limits.maxUsers) return { code: 429, body: { error: `Hatchery is full for now (${limits.maxUsers} users); try again later` } };
+      if (signupsSince(reg, now() - DAY) >= limits.dailyMax) return { code: 429, body: { error: `the signups for the last 24 hours are all taken (${limits.dailyMax} a day); try again later` } };
+    }
+    if (isNew || isRetry) {
+      const refused = await admission(deps, req.owner, limits);
+      if (refused) return refused;
+    }
+  }
   const r = reserve(deps.dir, req.owner, req.username, deps.platformName, now());
   if (!r.ok) return { code: r.code, body: { error: r.error } };
   const user = r.user;
@@ -72,6 +155,7 @@ export async function signup(deps: SignupDeps, req: { owner: Owner; username: st
       unreserve(deps.dir, user.username);
       return { code: 409, body: { error: 'username taken' } };
     }
+    recordSignup(deps.dir, now(), DAY); // spending starts now: it counts against the daily cap
   }
   const job = runSignup(deps, user, r.retry);
   return { code: 202, body: { username: user.username, status: 'claiming' }, job };
@@ -159,4 +243,45 @@ export function recoverInterrupted(dir: string): string[] {
   }
   if (out.length) saveRegistry(dir, reg);
   return out;
+}
+
+export interface SignupService {
+  /** signup() for one request at a time: while one is being admitted or its job runs, others get 429. */
+  signup(req: { owner: Owner; username: string }): Promise<SignupResult>;
+  /** True while a request is being admitted or a signup job runs. */
+  readonly busy: boolean;
+  /** Resolves when no signup job runs (the platform's graceful stop waits for it). */
+  idle(): Promise<void>;
+}
+
+/**
+ * One signup in flight at a time (the platform wallet sends one Sepolia transaction at a time, and each job spends
+ * operator funds). A second request is refused, never queued.
+ */
+export function signupService(deps: SignupDeps): SignupService {
+  let running: Promise<void> | null = null;
+  let admitting = false;
+  return {
+    get busy() {
+      return admitting || running !== null;
+    },
+    async signup(req) {
+      if (admitting || running) return { code: 429, body: { error: 'another signup is being set up, try again in a few minutes' } };
+      admitting = true;
+      try {
+        const r = await signup(deps, req);
+        if ('job' in r) {
+          const job = r.job.finally(() => { if (running === job) running = null; });
+          running = job;
+          return { ...r, job };
+        }
+        return r;
+      } finally {
+        admitting = false;
+      }
+    },
+    async idle() {
+      while (running) await running;
+    },
+  };
 }
