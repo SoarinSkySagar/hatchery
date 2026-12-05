@@ -38,7 +38,7 @@ export async function liveSignupDeps(env: Record<string, string>, dir: string, e
     // control [root key, operator key]; the operator pays and funds it
     createRootAccount: () => withRetry(() => createChildAccount(op.client, op.key, ROOT_HBAR)),
     mint: tusdMinter(env),
-    ctxFor: (dataDir, root) => buildLiveCtx(env, dataDir, root),
+    ctxFor: (dataDir, root) => buildLiveCtx(env, dataDir, root, { handleSignals: false }), // the platform owns shutdown
     venueFor: (root) => makeVenue('hedera', hederaIO(env, root)),
     desk: loadDesk(readFileSync(new URL('../../../templates/hbar-desk.yaml', import.meta.url), 'utf8')),
     ...extra,

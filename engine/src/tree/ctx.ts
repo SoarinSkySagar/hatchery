@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { createFleet } from '../evm/fleet';
 import { noopFleet, type EngineCtx } from './ports';
 import { Journal } from '../proofs/journal';
-import { acquireLock } from './lock';
+import { acquireLock, type LockOptions } from './lock';
 import { fileStore } from './store';
 
 /** A user's own root agent (v3): its ENS name, Hedera account and key. */
@@ -40,13 +40,21 @@ export async function platformEns(env: Record<string, string>) {
  * Wire the engine to the real chains from the env. Needs HEDERA_*, SEPOLIA_*, ENS_PARENT_NAME, API_URL.
  * With `root` the tree belongs to a user's root agent (v3); the operator still pays Hedera fees and the platform wallet
  * still owns and writes every ENS name (all under ENS_PARENT_NAME, served by its resolver).
+ * `lock.handleSignals: false` (the platform): the data-dir lock installs no process handlers; close() releases it.
  */
-export async function buildLiveCtx(env: Record<string, string>, dataDir: string, root?: UserRoot): Promise<EngineCtx & { close(): void; journal: Journal }> {
-  const release = acquireLock(dataDir); // one writer at a time
+export async function buildLiveCtx(env: Record<string, string>, dataDir: string, root?: UserRoot, lock?: LockOptions): Promise<EngineCtx & { close(): void; journal: Journal }> {
+  const release = acquireLock(dataDir, lock); // one writer at a time
   const op = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!);
   const { rootName, rootAccountId, rootKey } = rootIdentity(env, op, root);
   const key = env.SEPOLIA_ROOT_KEY as Hex;
-  const ens = await platformEns(env);
+  let ens: Awaited<ReturnType<typeof platformEns>>;
+  try {
+    ens = await platformEns(env);
+  } catch (e) {
+    op.client.close(); // nothing half-built is kept: the lock and the client go with the failure
+    release();
+    throw e;
+  }
   const identity = createIdentity({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: key, ens });
   const store = fileStore(dataDir);
   const hedera = liveHedera(op.client);

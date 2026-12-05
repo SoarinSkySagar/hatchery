@@ -41,7 +41,7 @@ const port = Number(env.PORT ?? (new URL(env.API_URL ?? 'http://localhost:8787')
 const host = env.HOST ?? '127.0.0.1';
 const dataDir = env.DATA_DIR ?? new URL('../../data', import.meta.url).pathname;
 const apiUrl = env.API_URL ?? `http://localhost:${port}`;
-process.setMaxListeners(0); // every user context adds its lock's exit handlers
+const STOP_WAIT_MS = 120_000; // how long a stop waits for running epochs, seals and the signup job
 
 const interrupted = recoverInterrupted(dataDir);
 if (interrupted.length) console.log(`[platform] signups interrupted by the last stop, marked failed (owners can retry): ${interrupted.join(', ')}`);
@@ -64,22 +64,34 @@ const rootOf = (u: User): UserRoot => ({ name: u.rootName, accountId: u.rootAcco
 const venuesOf = (root: UserRoot): Record<'hedera' | 'sepolia', VenuePort> => ({ hedera: makeVenue('hedera', hederaIO(env, root)), sepolia: sepoliaVenue });
 
 // ---- one engine per ready user ----
-interface Engine { stop(): void }
+interface Engine {
+  /** Stop the timers and the runner (no new work). */
+  halt(): void;
+  /** Resolves when no epoch or seal is running. */
+  idle(): Promise<void>;
+  /** Release the context (Hedera client and the data-dir lock). */
+  close(): void;
+}
 const engines = new Map<string, Engine>();
 const starting = new Set<string>();
+let stopping = false;
 
 async function startEngine(u: User): Promise<void> {
-  if (u.status !== 'ready' || !u.rootAccountId || engines.has(u.username) || starting.has(u.username)) return;
+  if (stopping || u.status !== 'ready' || !u.rootAccountId || engines.has(u.username) || starting.has(u.username)) return;
   starting.add(u.username);
+  let ctx: Awaited<ReturnType<typeof buildLiveCtx>> | null = null;
+  let runner: Runner | null = null;
   try {
     const udir = userDir(dataDir, u.username);
     const root = rootOf(u);
-    const ctx = await buildLiveCtx(env, udir, root);
+    // the platform owns shutdown: the lock installs no signal handlers, stop() below releases it
+    ctx = await buildLiveCtx(env, udir, root, { handleSignals: false });
+    const c = ctx;
     const venues = venuesOf(root);
     const ensQueue = new EnsQueue(`${udir}/ens-queue.json`);
-    const runner = new Runner(ctx, llm, defaultRegistry(), venues, ensQueue);
-    const notary = new Notary(ctx, ctx.journal);
-    const tree = () => ctx.store.load()!;
+    runner = new Runner(c, llm, defaultRegistry(), venues, ensQueue);
+    const notary = new Notary(c, c.journal);
+    const tree = () => c.store.load()!;
     const desks = Object.values(tree().nodes).filter((n) => n.role === 'desk' && n.status === 'active').map((n) => n.team!);
     // the perp registry cap is otherwise only refreshed by an epoch (as run-live does)
     for (const t of Object.values(tree().nodes)) {
@@ -91,16 +103,15 @@ async function startEngine(u: User): Promise<void> {
     runner.start(desks);
     runner.startTaskSweep(60);
 
-    let busy = false;
+    let busy: Promise<void> | null = null;
     const unsealed = new Set<number>();
     const epochTimer = setInterval(() => {
       if (busy) return void console.log(`[${u.username}] EPOCH-SKIP previous epoch still running`);
-      busy = true;
-      void (async () => {
+      busy = (async () => {
         const ended = tree().epoch;
         // the user's root pays its own approval fees from its HBAR; keep it able to
         await topUpHbar(feeClient, u.rootAccountId!, 10, ROOT_HBAR).catch((e) => console.error(`[${u.username}] root top-up`, String(e).slice(0, 120)));
-        const s = await runEpochV2(ctx, { venues, ensQueue, feedback, computePool: 150, writeEns: true, evolve, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15) });
+        const s = await runEpochV2(c, { venues, ensQueue, feedback, computePool: 150, writeEns: true, evolve, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15) });
         // a seal that fails (network) is retried after every later epoch until it lands; it is idempotent
         unsealed.add(ended);
         const seals: string[] = [];
@@ -114,13 +125,21 @@ async function startEngine(u: User): Promise<void> {
           }
         }
         console.log(`[${u.username}] EPOCH ${JSON.stringify({ epoch: s.epoch, rho: s.rho, flows: s.flows, cut: s.cut, reborn: s.reborn, sealed: seals, unsealed: [...unsealed] })}`);
-      })().catch((e) => console.error(`[${u.username}] epoch failed:`, String(e).slice(0, 160))).finally(() => { busy = false; });
+      })().catch((e) => console.error(`[${u.username}] epoch failed:`, String(e).slice(0, 160))).finally(() => { busy = null; });
     }, epochMin * 60_000);
 
-    engines.set(u.username, { stop: () => { clearInterval(epochTimer); runner.stop(); ctx.close(); } });
+    const r = runner;
+    engines.set(u.username, {
+      halt: () => { clearInterval(epochTimer); r.stop(); },
+      idle: async () => { while (busy) await busy; },
+      close: () => c.close(),
+    });
     console.log(`[platform] engine started for ${u.username} (${u.rootName}, root ${u.rootAccountId}, desks ${desks.join(', ')})`);
   } catch (e) {
     console.error(`[platform] could not start ${u.username}'s engine, will retry:`, String(e).slice(0, 160));
+    // nothing half-started is kept: the next rescan builds a fresh context
+    try { runner?.stop(); } catch { /* not started */ }
+    try { ctx?.close(); } catch { /* already closed */ }
   } finally {
     starting.delete(u.username);
   }
@@ -131,6 +150,8 @@ const rescan = async () => {
 };
 
 // ---- API: legacy read-only routes + platform routes; signup jobs run in this process ----
+const signupJobs = new Set<Promise<void>>();
+const signups = { idle: async () => { while (signupJobs.size) await Promise.all([...signupJobs]); } };
 const signupDeps = await liveSignupDeps(env, dataDir, { onReady: (u) => void startEngine(u), log: (l) => console.log(l) });
 const app = createApi({ dataDir, rootAccountId: env.HEDERA_OPERATOR_ID!, apiUrl, sepoliaRpc: env.SEPOLIA_RPC_URL });
 registerPlatform(app, {
@@ -138,6 +159,10 @@ registerPlatform(app, {
   auth: new Auth({ secret: env.PLATFORM_SECRET }),
   signup: async (owner, username) => {
     const r = await signup(signupDeps, { owner, username });
+    if ('job' in r) {
+      signupJobs.add(r.job);
+      void r.job.finally(() => signupJobs.delete(r.job));
+    }
     return { code: r.code, body: r.body };
   },
   venuesFor: (u) => venuesOf(rootOf(u)),
@@ -154,11 +179,28 @@ const timers = [
 ];
 await rescan();
 
-const stop = async () => {
+/**
+ * Graceful stop: no new work (timers, runners, API), then wait for running epochs, seals and the signup job (up to
+ * STOP_WAIT_MS), then release every user's context and lock, then exit. A second signal exits at once.
+ */
+const stop = async (code: number) => {
+  if (stopping) {
+    console.log('[platform] second signal: exiting now');
+    process.exit(code);
+  }
+  stopping = true;
+  console.log('[platform] stopping: waiting for running epochs, seals and signups…');
   timers.forEach(clearInterval);
-  for (const e of engines.values()) e.stop();
-  await app.close();
-  process.exit(0);
+  for (const e of engines.values()) e.halt();
+  const closing = app.close().catch(() => undefined);
+  const work = Promise.all([...[...engines.values()].map((e) => e.idle()), signups.idle()]).then(() => true);
+  const finished = await Promise.race([work, new Promise<false>((r) => setTimeout(() => r(false), STOP_WAIT_MS).unref())]);
+  if (!finished) console.log(`[platform] still busy after ${STOP_WAIT_MS / 1000}s; stopping anyway`);
+  for (const e of engines.values()) {
+    try { e.close(); } catch { /* already closed */ }
+  }
+  await closing;
+  process.exit(code);
 };
-process.once('SIGINT', () => void stop());
-process.once('SIGTERM', () => void stop());
+process.on('SIGINT', () => void stop(130));
+process.on('SIGTERM', () => void stop(143));
