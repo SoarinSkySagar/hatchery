@@ -388,6 +388,218 @@
   }
 }
 
+/* ───────── Sign in ───────── */
+button.wallet {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wallet:disabled {
+  transform: none;
+  background: var(--tile);
+}
+.wallet[aria-busy='true'] {
+  background: #fff;
+  border-color: var(--tag-deep);
+}
+@media (max-width: 900px) {
+  /* On a phone the action comes first, the explanation after */
+  .signin .connect__options {
+    order: -1;
+  }
+}
+.signin__status {
+  min-height: 1.5em;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+}
+.signin__status:empty {
+  display: none;
+}
+.signin__msg {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border: var(--line);
+  border-radius: var(--r-sm);
+  background: var(--tile-2);
+  font-size: var(--t-sm);
+}
+.signin__msg--bad {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.signin__msg a {
+  text-decoration-color: var(--tag-deep);
+}
+.signin__who {
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--tag-deep);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.handle {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  background: var(--water-pale);
+  border: var(--line);
+  border-radius: var(--r-sm);
+}
+.handle .mini {
+  margin: 0;
+}
+.handle__name {
+  font-size: var(--t-lg);
+  overflow-wrap: anywhere;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: var(--hair);
+}
+.steps__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+  padding-block: var(--s-3);
+  border-bottom: var(--hair);
+}
+.steps__text {
+  display: grid;
+  gap: 2px;
+}
+.steps__text span {
+  color: var(--ink-3);
+  font-size: var(--t-sm);
+}
+.steps__mark {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border: var(--line);
+  border-radius: 50%;
+  background: var(--tile);
+}
+.steps__item[data-state='done'] .steps__mark {
+  background: var(--water-deep);
+  box-shadow: inset 0 0 0 3px var(--tile);
+}
+.steps__item[data-state='active'] .steps__mark {
+  background: var(--tag);
+  animation: step-pulse 1.4s var(--ease) infinite;
+}
+.steps__item[data-state='failed'] .steps__mark {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.steps__item[data-state='pending'] {
+  opacity: 0.6;
+}
+@keyframes step-pulse {
+  50% {
+    transform: scale(0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .steps__item[data-state='active'] .steps__mark {
+    animation: none;
+  }
+}
+
+/* ───────── Account menu ───────── */
+.acct {
+  position: relative;
+}
+.acct__toggle {
+  max-width: 18rem;
+}
+.acct__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+}
+.acct__caret {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  flex: none;
+}
+.acct__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  min-width: 15rem;
+  padding: var(--s-2);
+  background: var(--tile);
+  border: var(--line);
+  border-radius: var(--r-sm);
+}
+.acct__menu[hidden] {
+  display: none;
+}
+.acct__who {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  margin-bottom: var(--s-1);
+  border-bottom: var(--hair);
+  font-size: var(--t-xs);
+}
+.acct__net {
+  color: var(--ink-3);
+}
+.acct__item {
+  display: block;
+  width: 100%;
+  padding: 10px var(--s-3);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.acct__item:hover {
+  background: var(--tile-2);
+}
+.acct--inline {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-3);
+  border: var(--line);
+  border-radius: var(--r-sm);
+}
+.acct__name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 /* ───────── 404 ───────── */
 .notfound {
   display: grid;

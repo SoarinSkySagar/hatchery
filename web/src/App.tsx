@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import PublicLayout from './components/PublicLayout';
 import AppLayout from './components/AppLayout';
 import Landing from './pages/Landing';
 import HowItWorks from './pages/HowItWorks';
 import Templates from './pages/Templates';
 import ApiDocs from './pages/ApiDocs';
-import Connect from './pages/Connect';
+import SignIn from './pages/SignIn';
 import NotFound from './pages/NotFound';
 import Overview from './pages/app/Overview';
 import Teams from './pages/app/Teams';
@@ -25,7 +25,7 @@ const TITLES: Record<string, string> = {
   '/how-it-works': 'How Hatchery works',
   '/templates': 'Templates',
   '/api': 'API and MCP',
-  '/connect': 'Connect your wallets',
+  '/signin': 'Sign in',
   '/app': 'Overview',
   '/app/teams': 'Teams',
   '/app/tree': 'Agent tree',
@@ -57,7 +57,8 @@ export default function App() {
           <Route path="how-it-works" element={<HowItWorks />} />
           <Route path="templates" element={<Templates />} />
           <Route path="api" element={<ApiDocs />} />
-          <Route path="connect" element={<Connect />} />
+          <Route path="signin" element={<SignIn />} />
+          <Route path="connect" element={<Navigate to="/signin" replace />} />
         </Route>
         <Route path="app" element={<AppLayout />}>
           <Route index element={<Overview />} />
