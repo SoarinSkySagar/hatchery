@@ -1,7 +1,7 @@
 import { nonceManager, type Address } from 'viem';
 import { sepolia } from 'viem/chains';
 
-const TRANSIENT = /in-flight transaction limit|nonce too low|nonce has already been used|replacement transaction underpriced|already known/i;
+const TRANSIENT = /in-flight transaction limit|gapped-nonce|nonce too low|nonce has already been used|replacement transaction underpriced|already known/i;
 
 /**
  * Run a transaction send, retrying transient mempool errors. Some accounts (for example ones MetaMask upgraded with an
