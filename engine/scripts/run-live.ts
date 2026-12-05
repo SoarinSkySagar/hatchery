@@ -30,6 +30,8 @@ const ctx = await buildLiveCtx(env, dataDir);
 const llm = createLlm(
   { baseUrl: env.LLM_BASE_URL!, apiKey: env.LLM_API_KEY!, model: env.LLM_MODEL! },
   env.LLM_FALLBACK_API_KEY ? { baseUrl: env.LLM_FALLBACK_BASE_URL!, apiKey: env.LLM_FALLBACK_API_KEY, model: env.LLM_FALLBACK_MODEL! } : undefined,
+  fetch,
+  { minGapMs: 1500, maxConcurrent: 3 }, // many desks share the free-tier model quota
 );
 const venues = { hedera: makeVenue('hedera', hederaIO(env)), sepolia: makeVenue('sepolia', sepoliaIO(env)) };
 const ensQueue = new EnsQueue(`${dataDir}/ens-queue.json`);

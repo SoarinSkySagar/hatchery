@@ -113,11 +113,12 @@ export async function act(deps: V2Deps, s: Situation, decision: Record<string, u
   }
 }
 
-export const confident = (f: Forecast) => f.confidence >= MIN_CONFIDENCE;
+export const confident = (f: Forecast, min = MIN_CONFIDENCE) => f.confidence >= min;
 
 /** Common gate: confident enough and not cooling down. Logs why when not. */
 export async function ready(deps: V2Deps, s: Situation, f: Forecast): Promise<boolean> {
-  if (!confident(f)) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'low-confidence' }); return false; }
+  const spec = deps.ctx.store.load()?.desks?.[s.node.team ?? ''] as { trading?: { minConfidence?: number } } | undefined;
+  if (!confident(f, spec?.trading?.minConfidence ?? MIN_CONFIDENCE)) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'low-confidence' }); return false; }
   if (s.cooling) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'cooldown' }); return false; }
   return true;
 }

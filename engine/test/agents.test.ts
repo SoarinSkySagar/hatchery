@@ -199,3 +199,19 @@ test('LLM down on every provider yields no action', async () => {
   const llm = createLlm(provider, provider, (async () => { throw new Error('net'); }) as unknown as typeof fetch);
   expect(await llm.decide(input)).toEqual(NO_ACTION);
 });
+
+test('the LLM limiter spaces calls apart and never has more than its concurrency in flight', async () => {
+  let inFlight = 0, peak = 0;
+  const starts: number[] = [];
+  const f = (async () => {
+    starts.push(Date.now()); inFlight++; peak = Math.max(peak, inFlight);
+    await new Promise((r) => setTimeout(r, 40));
+    inFlight--;
+    return reply('{"action":"none","amount":0,"reason":"x"}');
+  }) as unknown as typeof fetch;
+  const llm = createLlm(provider, undefined, f, { minGapMs: 60, maxConcurrent: 2 });
+  await Promise.all(Array.from({ length: 5 }, () => llm.decide(input)));
+  expect(peak).toBeLessThanOrEqual(2);
+  const gaps = starts.slice(1).map((t, i) => t - starts[i]!);
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(50); // 60 ms apart (small timer slack)
+});

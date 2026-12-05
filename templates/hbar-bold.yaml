@@ -1,0 +1,14 @@
+# hbar-bold: experiment variant of hbar-desk (traders act on confidence >= 0.45).
+desk: hbar-bold
+venue: hedera
+asset: HBAR
+capital: 300
+risk: { s: 0.2, mBase: 1, mLoss: 0.5, mRisk: 3, k: 0.5 }
+intel:
+  sources: [news, social]
+  maxDepth: 4
+  fanout: 3
+  debate: true
+  queries: ["hedera hbar", "hashgraph council"]
+instruments: [spot, perps, buyer]
+trading: { minConfidence: 0.45 }

@@ -28,9 +28,12 @@ export const DeskSpec = z
         maxDepth: z.number().int().min(1).max(6),
         fanout: z.number().int().min(1).max(3),
         debate: z.boolean(),
+        /** Experiment switch: show researchers the price and 24 h move (market data, not a forecast). */
+        priceContext: z.boolean().default(false),
         queries: z.array(query).min(1).max(5),
       })
       .strict(),
+    trading: z.object({ minConfidence: z.number().min(0.4).max(0.9).default(0.55) }).strict().default({}),
     instruments: z.array(z.enum(['spot', 'perps', 'buyer'])).min(1),
   })
   .strict()

@@ -113,3 +113,26 @@ test('the same desk cannot be spawned twice', async () => {
   await spawnDesk(spec, env.ctx, venue('hedera'));
   await expect(spawnDesk(spec, env.ctx, venue('hedera'))).rejects.toThrow(/exists/);
 });
+
+// ---- experiment variants ----
+test('a desk can opt into price context and a different confidence threshold; defaults keep today behaviour', () => {
+  const base = loadDesk(tpl('hbar-desk'));
+  expect(base.intel.priceContext).toBe(false);
+  expect(base.trading.minConfidence).toBe(0.55);
+  const v = loadDesk(tpl('hbar-desk').replace('debate: true', 'debate: true\n  priceContext: true') + 'trading: { minConfidence: 0.45 }\n');
+  expect(v.intel.priceContext).toBe(true);
+  expect(v.trading.minConfidence).toBe(0.45);
+});
+
+test('the confidence threshold is bounded so a variant cannot trade on noise or never trade', () => {
+  for (const bad of ['0.2', '0.95']) expect(() => loadDesk(tpl('hbar-desk') + `trading: { minConfidence: ${bad} }\n`)).toThrow(/minConfidence|Number must/);
+});
+
+test('the four experiment templates load and differ from the baselines only in the variant fields', () => {
+  for (const [name, price, conf] of [['hbar-price', true, 0.55], ['hbar-bold', false, 0.45], ['eth-price', true, 0.55], ['eth-bold', false, 0.45]] as const) {
+    const d = loadDesk(tpl(name));
+    expect([d.intel.priceContext, d.trading.minConfidence]).toEqual([price, conf]);
+    const baseline = loadDesk(tpl(name.startsWith('hbar') ? 'hbar-desk' : 'eth-desk'));
+    expect({ ...d, desk: '', intel: { ...d.intel, priceContext: false, queries: [] }, trading: { minConfidence: 0 } }).toEqual({ ...baseline, desk: '', intel: { ...baseline.intel, priceContext: false, queries: [] }, trading: { minConfidence: 0 } });
+  }
+});

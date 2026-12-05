@@ -259,3 +259,14 @@ test('perps also respects the cooldown', async () => {
   await traderV2Tick(deps, T('perps'));
   expect(v.calls).toEqual([]);
 });
+
+test('a bold desk acts on a 0.5 confidence call that a default desk ignores', async () => {
+  v.holdings = 0;
+  brief(forecast(1, 0.5));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual([]); // default threshold 0.55
+  const t = tree(); (t.desks!['hbar-desk'] as { trading: { minConfidence: number } }).trading.minConfidence = 0.45; env.ctx.store.save(t);
+  brief(forecast(1, 0.5));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls.length).toBeGreaterThan(0);
+});

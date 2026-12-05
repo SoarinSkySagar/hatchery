@@ -1,3 +1,4 @@
+import { marketContext } from '../market/prices';
 import type { Llm } from '../llm/client';
 import { Forecast } from '../messages/schema';
 import type { EngineCtx } from '../tree/ports';
@@ -14,6 +15,8 @@ export interface ResearchDeps {
   epoch: number;
   /** When set, new task nodes also get ENS names, registered in the background. */
   ensQueue?: EnsQueue;
+  /** Price and 24 h move of the desk's asset, used only by desks with intel.priceContext. */
+  priceContext?: (asset: 'ETH' | 'HBAR') => Promise<{ price: number; change24h: number }>;
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
@@ -53,7 +56,7 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   const tree0 = ctx.store.load()!;
   const node0 = tree0.nodes[name];
   if (!node0 || node0.status !== 'active' || (node0.compute ?? 0) < 1) return null;
-  const spec = tree0.desks?.[node0.team ?? ''] as { asset: 'ETH' | 'HBAR'; intel: { maxDepth: number; fanout: number; debate: boolean; queries: string[] } } | undefined;
+  const spec = tree0.desks?.[node0.team ?? ''] as { asset: 'ETH' | 'HBAR'; intel: { priceContext?: boolean; maxDepth: number; fanout: number; debate: boolean; queries: string[] } } | undefined;
   const source = node0.source ?? (node0.topic === 'news' || node0.topic === 'social' ? node0.topic : undefined);
   if (!spec || !source) return null;
 
@@ -62,11 +65,18 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   if (items.length === 0) return null;
   if (!spend(ctx, name, 1)) return null;
 
+  let market: { price: number; change24hPct: number; note: string } | undefined;
+  if (spec.intel.priceContext) {
+    try {
+      const c = await (deps.priceContext ?? marketContext)(spec.asset);
+      market = { price: c.price, change24hPct: c.change24h, note: 'recent market data, not a forecast' };
+    } catch { /* research goes ahead without it */ }
+  }
   let parsed: { direction?: number; confidence?: number; topic?: string; split?: unknown; debate?: unknown };
   try {
     const text = await llm.chat([
       { role: 'system', content: SYSTEM },
-      { role: 'user', content: JSON.stringify({ asset: spec.asset, topic: node0.topic, headlines: items.map((i) => i.title) }) },
+      { role: 'user', content: JSON.stringify({ asset: spec.asset, topic: node0.topic, headlines: items.map((i) => i.title), ...(market ? { market } : {}) }) },
     ]);
     parsed = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
   } catch {

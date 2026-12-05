@@ -25,14 +25,33 @@ Rules: amount must not exceed maxTrade or remaining. If unsure, answer {"action"
 
 type FetchLike = typeof fetch;
 
-export function createLlm(primary: Provider, fallback?: Provider, fetchImpl: FetchLike = fetch) {
+export interface LlmLimits { minGapMs: number; maxConcurrent: number }
+
+export function createLlm(primary: Provider, fallback?: Provider, fetchImpl: FetchLike = fetch, limits: LlmLimits = { minGapMs: 0, maxConcurrent: 64 }) {
+  // Shared by every agent in the process: spaces call starts apart and caps calls in flight, so many desks do not trip free-tier limits.
+  let nextStart = 0;
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  async function slot<T>(f: () => Promise<T>): Promise<T> {
+    while (active >= limits.maxConcurrent) await new Promise<void>((r) => waiting.push(r));
+    active++;
+    try {
+      const wait = Math.max(0, nextStart - Date.now());
+      nextStart = Math.max(Date.now(), nextStart) + limits.minGapMs;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      return await f();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  }
   async function call(p: Provider, messages: { role: string; content: string }[]): Promise<string> {
-    const res = await fetchImpl(`${p.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    const res = await slot(() => fetchImpl(`${p.baseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${p.apiKey}` },
       body: JSON.stringify({ model: p.model, messages, response_format: { type: 'json_object' }, temperature: 0.2 }),
       signal: AbortSignal.timeout(30000),
-    });
+    }));
     if (!res.ok) throw new Error(`llm ${res.status}`);
     const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const text = j.choices?.[0]?.message?.content;

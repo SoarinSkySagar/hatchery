@@ -178,3 +178,24 @@ test('splits and debates queue ENS names for the new task nodes, with kind, topi
   expect(bull.parent).toBe(NEWS);
   expect(bull.records).toMatchObject({ role: 'debater', 'hatchery.task': 'true', 'hatchery.kind': 'debater', 'hatchery.desk': 'hbar-desk', depth: '4' });
 });
+
+test('with price context on, the model sees the price and the recent moves; with it off it does not', async () => {
+  const sent = () => JSON.parse((chat.mock.calls.at(-1)![0] as { content: string }[])[1]!.content);
+  deps.priceContext = async () => ({ price: 0.0447, change24h: -3.2 });
+  reply({ direction: -1, confidence: 0.6, topic: 'x' });
+  await researchTick(deps, NEWS);
+  expect(sent().market).toBeUndefined(); // the desk spec has priceContext off
+
+  const t = tree(); (t.desks!['hbar-desk'] as { intel: { priceContext: boolean } }).intel.priceContext = true; env.ctx.store.save(t);
+  setNode(NEWS, { compute: 5 });
+  reply({ direction: -1, confidence: 0.6, topic: 'x' });
+  await researchTick(deps, NEWS);
+  expect(sent().market).toEqual({ price: 0.0447, change24hPct: -3.2, note: 'recent market data, not a forecast' });
+});
+
+test('a failing market data source does not stop research: the call goes ahead without context', async () => {
+  const t = tree(); (t.desks!['hbar-desk'] as { intel: { priceContext: boolean } }).intel.priceContext = true; env.ctx.store.save(t);
+  deps.priceContext = async () => { throw new Error('coingecko 429'); };
+  reply({ direction: 1, confidence: 0.7, topic: 'x' });
+  expect(await researchTick(deps, NEWS)).toMatchObject({ direction: 1 });
+});

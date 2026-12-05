@@ -1,0 +1,14 @@
+# eth-price: experiment variant of eth-desk (researchers also see price and 24h move).
+desk: eth-price
+venue: sepolia
+asset: ETH
+capital: 300
+risk: { s: 0.2, mBase: 1, mLoss: 0.5, mRisk: 3, k: 0.5 }
+intel:
+  sources: [news, social]
+  maxDepth: 4
+  fanout: 3
+  debate: true
+  priceContext: true
+  queries: ["ethereum", "ETH ETF", "ethereum upgrade"]
+instruments: [spot, buyer]
