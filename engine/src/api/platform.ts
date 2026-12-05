@@ -1,0 +1,121 @@
+import type { FastifyInstance } from 'fastify';
+import type { Venues } from '../agents/warden';
+import type { Auth } from '../platform/auth';
+import { findByOwner, getUser, publicUser, userDir, validUsername, type Owner, type User } from '../platform/registry';
+import type { SnapshotDeps } from './snapshot';
+import { createTreeReader, type TreeReader } from './treeReader';
+
+export interface PlatformApiOptions {
+  /** Platform data dir: platform.json and users/<username>/. */
+  dir: string;
+  auth: Auth;
+  /** Start a signup (see platform/signup.ts); answers 202, 400 or 409 with a body. */
+  signup(owner: Owner, username: string): Promise<{ code: number; body: unknown }>;
+  /** Venues for a user's live desk values in the snapshot (the user's Hedera venue reads its own root's allowances). */
+  venuesFor?: (user: User) => Venues | undefined;
+  sepoliaRpc?: string;
+  cacheSeconds?: number;
+  /** Snapshot dependency overrides (tests). */
+  readerDeps?: Partial<SnapshotDeps>;
+}
+
+/** Paths of the v3 platform API; reads are public and the POSTs are protected by a signature or a token, not by origin. */
+const PLATFORM_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$)|users\/|u\/)/;
+
+/**
+ * The v3 platform routes (spec "API contract"): sign-in, me, signup, and each user's tree by username. Registers on an
+ * existing app (next to createApi's legacy routes) or a bare Fastify instance.
+ */
+export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions) {
+  const { auth, dir } = opts;
+
+  // CORS: any origin may call these. Registered after createApi's hook, so it decides for the platform paths.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!PLATFORM_PATH.test(req.url)) return;
+    const origin = req.headers.origin;
+    // reads: any origin; POSTs and their preflight: the caller's origin (the bearer token and the signature protect them)
+    reply.header('access-control-allow-origin', req.method === 'GET' || !origin ? '*' : origin);
+    if (req.headers['access-control-request-private-network'] === 'true') reply.header('access-control-allow-private-network', 'true');
+    reply.header('access-control-allow-methods', 'GET,POST,OPTIONS');
+    reply.header('access-control-allow-headers', 'content-type,authorization');
+    reply.header('vary', 'origin');
+  });
+  if (!app.hasRoute({ method: 'OPTIONS', url: '/*' })) {
+    for (const path of ['/api/auth/*', '/api/me', '/api/signup', '/api/users/*', '/api/u/*']) app.options(path, async (_req, reply) => reply.code(204).send());
+  }
+
+  const session = (req: { headers: Record<string, string | string[] | undefined> }) => auth.fromHeader(req.headers.authorization);
+
+  app.get<{ Querystring: { address?: string; kind?: string } }>('/api/auth/nonce', async (req, reply) => {
+    const r = auth.nonce(req.query.address ?? '', req.query.kind as never);
+    return 'error' in r ? reply.code(400).send(r) : r;
+  });
+
+  app.post<{ Body: { address?: string; kind?: string; signature?: string } }>('/api/auth/verify', async (req, reply) => {
+    const r = await auth.verify(req.body ?? {});
+    if (!r.ok) return reply.code(r.code).send({ error: r.error });
+    const user = findByOwner(dir, { kind: r.kind, address: r.address });
+    return { token: r.token, address: r.address, kind: r.kind, ...(r.accountId ? { accountId: r.accountId } : {}), username: user?.username ?? null };
+  });
+
+  app.get('/api/me', async (req, reply) => {
+    const s = session(req);
+    if (!s) return reply.code(401).send({ error: 'sign in first' });
+    const user = findByOwner(dir, { kind: s.k, address: s.a });
+    return {
+      address: s.a, kind: s.k, ...(s.h ? { accountId: s.h } : {}),
+      username: user?.username ?? null,
+      ...(user ? { status: user.status } : {}),
+      ...(user?.error ? { error: user.error } : {}),
+    };
+  });
+
+  app.post<{ Body: { username?: unknown } }>('/api/signup', async (req, reply) => {
+    const s = session(req);
+    if (!s) return reply.code(401).send({ error: 'sign in first' });
+    const username = req.body?.username;
+    if (typeof username !== 'string') return reply.code(400).send({ error: 'needs a username' });
+    const owner: Owner = { kind: s.k, address: s.a, ...(s.h ? { accountId: s.h } : {}) };
+    const r = await opts.signup(owner, username);
+    return reply.code(r.code).send(r.body);
+  });
+
+  const userOf = (username: string): User | null => (validUsername(username) ? getUser(dir, username) : null);
+
+  app.get<{ Params: { username: string } }>('/api/users/:username', async (req, reply) => {
+    const u = userOf(req.params.username);
+    return u ? publicUser(u) : reply.code(404).send({ error: 'unknown user' });
+  });
+
+  // One reader (and snapshot cache) per user tree, made when the tree is first read after it is ready
+  const readers = new Map<string, TreeReader>();
+  const readerOf = (username: string): TreeReader | null => {
+    const u = userOf(username);
+    if (!u || u.status !== 'ready' || !u.rootAccountId) return null;
+    let r = readers.get(username);
+    if (!r) {
+      r = createTreeReader({
+        dataDir: userDir(dir, username), rootAccountId: u.rootAccountId, sepoliaRpc: opts.sepoliaRpc,
+        cacheSeconds: opts.cacheSeconds, venues: opts.venuesFor?.(u), deps: opts.readerDeps,
+      });
+      readers.set(username, r);
+    }
+    return r;
+  };
+  const notReady = { error: 'no such user tree, or it is not ready yet' };
+
+  app.get<{ Params: { username: string } }>('/api/u/:username/snapshot', async (req, reply) => {
+    const snap = await readerOf(req.params.username)?.snapshot();
+    return snap ?? reply.code(404).send(notReady);
+  });
+  app.get<{ Params: { username: string; n: string } }>('/api/u/:username/epochs/:n/leaves', async (req, reply) => {
+    const r = readerOf(req.params.username)?.leaves(req.params.n);
+    return r ? reply.code(r.code).send(r.body) : reply.code(404).send(notReady);
+  });
+  app.get<{ Params: { username: string; leafId: string } }>('/api/u/:username/proofs/:leafId', async (req, reply) => {
+    const r = readerOf(req.params.username)?.proof(req.params.leafId);
+    return r ? reply.code(r.code).send(r.body) : reply.code(404).send(notReady);
+  });
+
+  return app;
+}
