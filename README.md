@@ -1,6 +1,6 @@
 # Hatchery
 
-A money-earning tree of AI agents that divides its own labour. You give the engine capital; a root agent splits the job "grow this capital" into smaller and smaller jobs: desks that trade, research agents that read news and social media, debaters that argue a call, and an embassy that talks to other agents. Every layer has written rules, every spending limit is enforced by a chain, every agent is named in ENS, and every decision can be proven afterwards with a Merkle root.
+A money-earning tree of AI agents that divides its own labour and improves itself. You give the engine capital; a root agent splits the job "grow this capital" into smaller and smaller jobs: desks that trade, research agents that read news, follow the traders who are winning right now and watch the oldest whales, debaters that argue a call, and an embassy that talks to other agents. Every epoch the tree cuts the decision makers that keep doing badly, rebirths each one as a mutated experiment, and lets research branches that called the market right live on and grow deeper. Every layer has written rules, every spending limit is enforced by a chain, every agent is named in ENS, and every decision can be proven afterwards with a Merkle root.
 
 Built for ETHGlobal Agentic Markets with **Hedera**, **ENS** and **Uniswap**. Testnets only (Hedera testnet, Ethereum Sepolia), no real funds.
 
@@ -13,12 +13,14 @@ hatchery.eth                      ROOT: owns the capital, splits it by reputatio
 ├── notary                        hashes each epoch into a Merkle tree and anchors the root
 ├── embassy                       the outside world: gate (inbound), scout, purse
 └── <desk>                        a job the user switches on (hbar-desk, eth-desk)
-    ├── intel                     research manager
-    │   ├── news                  reads news        ┐ share findings on a peers topic
-    │   │   └── <topic> ...       sub-researchers   │ (split as deep as the limits allow)
+    ├── intel                     plans the desk's call from smart money and news
+    │   ├── smart                 follows the winning traders in the desk's coin (Hyperliquid)
+    │   ├── news                  reads news and whale moves  ┐ share findings on a peers topic
+    │   │   └── <topic> ...       sub-researchers             │ (branches that call it right survive
+    │   │       └── <topic> ...   ... no depth limit          │  and split again; compute is the only bound)
     │   │       ├── bull          debaters argue one question; the researcher judges
     │   │       └── bear
-    │   └── social                reads social      ┘
+    │   └── social                reads social (runs, scored, not in the decision) ┘
     ├── spot                      buy and sell after the news
     ├── perps                     long and short positions (Hedera EVM)
     └── buyer                     acquire tokens at set prices: conditional orders and the order board
@@ -31,7 +33,14 @@ Rules that always hold: parents control children and children never control pare
 - **Capital goes down the tree by reputation.** Every agent has a reputation. Traders gain it from profit, researchers and debaters from forecasts that called the real price move (Brier score). Each epoch a parent splits money, and the model-call budget, among its children in proportion to reputation. See [`engine/src/policy/split.ts`](engine/src/policy/split.ts), [`reputation.ts`](engine/src/policy/reputation.ts) and [`engine/src/agents/epochV2.ts`](engine/src/agents/epochV2.ts).
 - **Risk tiers per trader (CPPI).** Safe on the original capital; only part of a profit is risked, with more leverage; even safer in a loss; a required stop-loss; an optional take-profit. See [`engine/src/policy/cppi.ts`](engine/src/policy/cppi.ts). A stop-loss closes the trader (positions first) and cuts the whole tree's risk factor by 20 %; clean epochs restore 5 % ([`engine/src/agents/warden.ts`](engine/src/agents/warden.ts)).
 - **Limits live on-chain.** Hedera allowances, the Uniswap v4 `FleetGuard` hook, and registry checks inside our Hedera contracts. A prompt can say anything; the chain refuses.
+- **Weak decision makers are cut, and every cut is an experiment.** After a fair trial (1 hour and 3 epochs), a trader is cut when its cut score (`score x exp(30 x return)`, separate from the money rep) stays below 0.2 for two epochs, when it sits idle for 2 hours holding nothing, or when it hits its stop-loss; a researcher is cut after two epochs below the reputation floor. A cut agent is reborn in place (same account, keys and ENS name; generation + 1): a trader closes its positions, keeps its cash and gets a genome (`minConf`, `size`, `cool`) mutated from the best trader of its kind; a researcher gets a new research focus. See [`engine/src/tree/evolve.ts`](engine/src/tree/evolve.ts) and [`engine/src/agents/rebirth.ts`](engine/src/agents/rebirth.ts).
 - **P&L is meaningful.** A keeper posts real ETH and HBAR prices to oracles on both chains and trades our pools back to the real price ([`engine/src/market/keeper.ts`](engine/src/market/keeper.ts)), so a desk only makes money if its reading of the news beats the real market.
+
+## How a desk decides
+
+1. **Smart money** ([`engine/src/research/smartMoney.ts`](engine/src/research/smartMoney.ts), [`smart.ts`](engine/src/research/smart.ts)). From Hyperliquid's public leaderboard (no key): accounts of $100k or more, profitable over the month, with a real weekly return, that are not market makers (volume under 200x their value); the top 200 by weekly return. For the desk's coin it reads what up to 20 of them hold and what they traded in the last 24 h, and turns that into a long/short call weighted by how well each is doing. No model call; scored and evolved like every researcher.
+2. **News with whales** ([`engine/src/research/whales.ts`](engine/src/research/whales.ts)). The news researcher reads headlines for the desk's queries plus up to six whale items: whale news, a watchlist of long-dormant BTC wallets (an item only when one spends) and, for HBAR desks, the largest HBAR holders moving 5M HBAR or more in a day.
+3. **The plan** ([`engine/src/research/plan.ts`](engine/src/research/plan.ts)). Intel makes one model call that relates what the winners are doing to the news topics (which news could explain their moves, do they agree?) and gives the desk's direction and confidence. The engine sets agreement itself: on conflict confidence is capped at 0.5 (below the trading threshold), never above the most confident group, and the model cannot reverse a direction every group agrees on. Any bad reply falls back to the reputation-weighted merge. The reasoning goes into the journal, so it is sealed with the epoch. Only topics and numbers reach this step, never headline text.
 
 ## Where each sponsor's technology is used
 
@@ -46,6 +55,8 @@ Agent identity also uses ERC-8004 on Sepolia: every trader is registered and lin
 ## Proofs
 
 Every entry that reaches an HCS log also goes into an append-only journal. When an epoch ends the notary hashes the journal into a Merkle tree (keccak256, sorted pairs), posts the root to the root's Hedera log and sets the ENS record `hatchery.merkle`. `GET /api/proofs/:leafId` returns a path; the dashboard's **Proofs** page re-hashes the decision and checks the path **in your browser** ([`web/src/lib/merkle.ts`](web/src/lib/merkle.ts), tested for byte-for-byte parity with the engine). Script: `pnpm -C engine tsx scripts/verify-proof.ts e3-12`.
+
+**A run's result, proven:** [`proof.md`](proof.md) shows the 4.86-hour perf1 run (+$2.38 on $1,296.11, +0.18 %) with every trader's balance read from Hedera and Sepolia at the start and end blocks, the money the tree moved at each epoch, all 20 epoch roots checked against their seal messages on Hedera, and a Merkle proof plus an explorer link for each of the 79 trades. [`scripts/proof-snapshot.ts`](engine/scripts/proof-snapshot.ts) and [`scripts/proof-epochs.ts`](engine/scripts/proof-epochs.ts) reproduce it.
 
 ## Talking to other agents
 
@@ -75,7 +86,7 @@ pnpm -C engine tsx scripts/serve.ts            # API on :8787 (ACTIONS=off for r
 npm --prefix web install && npm --prefix web run dev   # dashboard on :5173
 ```
 
-Live scripts: `scripts/spawn-desks.ts hbar-desk eth-desk`, `scripts/keeper.ts`, `scripts/demo-v2.ts <desk> [--names]`, `scripts/hcs10-gate.ts` with `scripts/hcs10-client.ts`, `scripts/peer-server.ts` with `scripts/embassy-setup.ts`. One engine process at a time may write the data directory (a lock enforces it).
+Live run: `scripts/run-live.ts --hours 5 --epoch-min 10 [--probation-min 60] [--idle-min 120] --label perf2` (prints REPORT and EPOCH lines with cut, reborn, survived and deepest; results in `data/experiments/<label>.jsonl`). Add a researcher to a live desk: `scripts/add-researcher.ts smart <desk>...`. Other live scripts: `scripts/spawn-desks.ts hbar-desk eth-desk`, `scripts/keeper.ts`, `scripts/demo-v2.ts <desk> [--names]`, `scripts/hcs10-gate.ts` with `scripts/hcs10-client.ts`, `scripts/peer-server.ts` with `scripts/embassy-setup.ts`. One engine process at a time may write the data directory (a lock enforces it).
 
 `contracts/lib` (Uniswap v4 template dependencies) is not committed. Recreate it from <https://github.com/uniswapfoundation/v4-template>: clone with `--recurse-submodules`, run `git submodule update --init --recursive` inside `lib/uniswap-hooks/lib/v4-periphery` and `lib/uniswap-hooks/lib/v4-core`, then copy `lib/` into `contracts/lib`.
 
@@ -85,14 +96,14 @@ Live scripts: `scripts/spawn-desks.ts hbar-desk eth-desk`, `scripts/keeper.ts`, 
 engine/      TypeScript engine, tests (vitest), live scripts
 contracts/   Foundry: FleetGuard hook, registry, router, MirrorOracle, HatchAMM, HatchPerp, HatchBoard
 web/         Vite + React + Three.js site and live dashboard (tree, risk, proofs, activity)
-templates/   Desk templates (hbar-desk, eth-desk)
+templates/   Desk templates (hbar-desk, eth-desk, and price-context / bold variants)
 config/      Deployed addresses (Hedera testnet, Sepolia)
-docs/        Design specs (v1, v2), build plans, verified notes
+docs/        Design specs (v1, v2, tree evolution, smart money), build plans, verified notes, the perf1 proof data
 ```
 
 ## Timeline, stated plainly
 
-The first design spec, build plan and the website were drafted on Dec 3 before the hackathon opened (about 5 to 6 pm IST). The engine, contracts, agents and everything in the v2 design (recursive tree, reputation, risk rules, perps, research, proofs, embassy) were written after it opened. The git history shows real commit times and was not rewritten.
+The first design spec, build plan and the website were drafted on Dec 3 before the hackathon opened (about 5 to 6 pm IST). The engine, contracts, agents and everything in the v2 design (recursive tree, reputation, risk rules, perps, research, proofs, embassy, tree evolution, smart money) were written after it opened. Every commit carries the real time it was made; no date was set by hand. On Dec 5 the first v2 commits (Dec 5, 01:44 to 10:17 IST) were regrouped into one commit per area, so several of those land minutes apart; the original 23 commits are kept on a local `v2-backup` branch. Everything after that was committed as it was built.
 
 ## Honest limits
 
@@ -101,3 +112,6 @@ The first design spec, build plan and the website were drafted on Dec 3 before t
 - Short-lived research and debate agents live inside their durable host's chain identity (they hold no money and sign through their host); their ENS names are registered in the background, so a name can lag its agent by a few minutes.
 - Payments for signals are verified on the mirror node, not through an x402 facilitator.
 - Free LLM tiers (Gemini, Groq fallback) rate-limit; any model error or invalid output becomes "do nothing".
+- Smart money for HBAR is thin: only 3 to 5 of the top 200 Hyperliquid accounts hold HBAR, so those desks get low-confidence smart-money calls. The data is read from Hyperliquid mainnet; nothing is traded there.
+- Results so far are small and within noise: perf1 made +0.18 % in 4.86 hours while HBAR rose 3.8 % and ETH fell 2.2 %. Tree evolution and smart money were added after it and have only had short live checks.
+- Epochs with slow Sepolia writes (ENS records, ERC-8004 ratings) can take longer than a 5-minute slot; the next one then starts late. Stopping a run with a signal can end it before its final report (a run that ends on its own timer is clean).
