@@ -13,7 +13,7 @@ const D = 'hbar-desk.hatchery.eth';
 const T = (i: string) => `${i}.${D}`;
 let env: ReturnType<typeof makeEnv>;
 let deps: V2Deps;
-let v: { price: number; stale: boolean; V: number; holdings: number; remaining: number; pos: { isLong: boolean; margin: number; size: number } | null; calls: string[] };
+let v: { price: number; stale: boolean; V: number; holdings: number; remaining: number; pos: { isLong: boolean; margin: number; size: number } | null; calls: string[]; dailyLeft?: number };
 
 const venue = (): VenuePort =>
   ({
@@ -26,6 +26,7 @@ const venue = (): VenuePort =>
     perpOpen: async (_t: unknown, _a: string, isLong: boolean, margin: number, lev: number) => { v.calls.push(`open:${isLong ? 'long' : 'short'}:${margin}:${lev}`); v.pos = { isLong, margin, size: margin * lev }; return 'tx'; },
     perpClose: async () => { v.calls.push('close'); v.pos = null; return 'tx'; },
     position: async () => v.pos,
+    perpDailyLeft: async () => v.dailyLeft ?? null,
     value: async () => ({ usd: v.V, parts: { hbar: v.holdings } }),
     registerAgent: async () => undefined,
     allow: async () => 'tx',
@@ -104,6 +105,21 @@ test('perps opens a short on a down forecast with leverage from confidence, and 
   brief(forecast(1, 0.8));
   await traderV2Tick(deps, T('perps'));
   expect(v.calls).toEqual(['close', 'draw:6.15', 'open:long:6.15:2.6']);
+});
+
+test('perps does not send an order the daily margin cap would refuse, and keeps an open position', async () => {
+  v.pos = { isLong: false, margin: 5, size: 10 };
+  v.dailyLeft = 0.2;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('perps'));
+  expect(v.calls).toEqual([]);
+});
+
+test('perps sizes margin down to what the daily cap still allows', async () => {
+  v.dailyLeft = 3;
+  brief(forecast(-1, 0.8));
+  await traderV2Tick(deps, T('perps'));
+  expect(v.calls).toEqual(['draw:3', 'open:short:3:2.6']);
 });
 
 test('perps holds an open position that already points the right way', async () => {

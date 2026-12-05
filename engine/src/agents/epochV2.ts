@@ -7,6 +7,7 @@ import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
+import { MAX_LEVERAGE } from '../traders/common';
 import { Warden, type Venues } from './warden';
 
 export interface EpochV2Deps {
@@ -22,6 +23,14 @@ export interface EpochV2Deps {
   advanceEpoch?: boolean;
   /** Task nodes retired this epoch have their ENS names removed through this queue. */
   ensQueue?: EnsQueue;
+  /** Called with a trader's Hedera account before the epoch touches it (tops up fee HBAR). Failures are logged, never fatal. */
+  fuel?: (hederaAccountId: string) => Promise<unknown>;
+  /** Timing hook: called as each step ends with its name and duration in ms. */
+  onPhase?: (name: string, ms: number) => void;
+  /** Timing hook for the money step: each trader's duration and which chain writes it needed. */
+  onTrader?: (name: string, ms: number, writes: string[]) => void;
+  /** Skip the slow Sepolia writes (ENS records, ERC-8004 ratings) this epoch. */
+  skipSlowWrites?: boolean;
   /** Posts each registered trader's epoch return to the ERC-8004 Reputation Registry. */
   feedback?: FeedbackPort;
 }
@@ -33,6 +42,8 @@ export interface EpochV2Summary {
   returns: Record<string, number>;
   reputations: Record<string, number>;
   money: Record<string, number>;
+  /** USD the reallocation moved into (+) or out of (-) each trader; not trading P&L. */
+  flows: Record<string, number>;
   compute: Record<string, number>;
   stopped: string[];
   tookProfit: string[];
@@ -49,6 +60,9 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
  */
 export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<EpochV2Summary> {
   const pool = deps.computePool ?? 120;
+  let t = Date.now();
+  let last = 'start';
+  const phase = (name: string) => { deps.onPhase?.(last, Date.now() - t); last = name; t = Date.now(); };
   const floor = deps.floorUsd ?? 20;
   const repFloor = deps.repFloor ?? 0.2;
   const { venues } = deps;
@@ -58,15 +72,18 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   const desks = Object.values(tree.nodes).filter((n) => n.role === 'desk' && n.status === 'active');
   const traders = (d: AgentNode) => Object.values(tree.nodes).filter((n) => n.parent === d.name && n.role === 'trader' && n.status === 'active');
 
+  phase('1 values');
   // 1. Value every active trader
   const values: Record<string, number> = {};
   for (const d of desks) for (const t of traders(d)) values[t.name] = (await venues[t.venue ?? 'hedera'].value(t.evmAddress)).usd;
 
+  phase('2 warden');
   // 2. Stop-loss and take-profit
   const warden = new Warden(ctx, venues);
   const { stopped, tookProfit } = await warden.check(values);
   tree = ctx.store.load()!;
 
+  phase('3 trader rep');
   // 3. Trader reputation from this epoch's return
   const returns: Record<string, number> = {};
   for (const d of desks) for (const t of traders(d)) {
@@ -77,6 +94,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     tree.nodes[t.name]!.lastValue = values[t.name];
   }
 
+  phase('4 forecasts');
   // 4. Forecasts scored against the real price move since the last epoch
   const prices: Partial<Record<'ETH' | 'HBAR', number>> = {};
   for (const d of desks) {
@@ -100,6 +118,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     }
   }
 
+  phase('outside peers');
   // Outside peers whose paid signals were for this epoch are graded the same way
   const embTopic = tree.nodes[`embassy.${tree.root}`]?.topics.reports;
   if (embTopic && tree.peers) {
@@ -114,6 +133,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     }
   }
 
+  phase('5 close nodes');
   // 5. Close research nodes that stay below the reputation floor; retire this epoch's task nodes
   const closed: string[] = [];
   for (const n of Object.values(tree.nodes)) {
@@ -126,6 +146,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   }
   for (const d of desks) for (const gone of retireTaskNodes(tree, d.name)) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
 
+  phase('6 manager rep');
   // 6. Manager reputation: the mean of what they manage
   for (const d of desks) {
     const intel = Object.values(tree.nodes).find((n) => n.parent === d.name && n.role === 'intel')!;
@@ -133,8 +154,10 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     d.rep = mean([intel.rep, ...traders(d).map((t) => t.rep ?? 1)]);
   }
 
+  phase('7 split money');
   // 7. Split money (root -> desks -> traders) and compute (root -> desks -> researchers) by reputation
   const money: Record<string, number> = {};
+  const flows: Record<string, number> = {};
   const compute: Record<string, number> = {};
   // The pool is what the active traders really hold now (losses stay lost); a stopped trader's frozen funds are out of it.
   const live = (d: AgentNode) => traders(d).filter((t) => tree.nodes[t.name]!.status === 'active');
@@ -146,6 +169,10 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     const share = splitByReputation(ts.map((t) => ({ id: t.name, rep: t.rep ?? 1 })), deskMoney[d.name]!, floor);
     for (const t of ts) {
       const C = share[t.name]!;
+      const tStart = Date.now();
+      const writes: string[] = [];
+      try {
+      if (deps.fuel && (t.venue ?? 'hedera') === 'hedera') await deps.fuel(t.hederaAccountId);
       money[t.name] = C;
       const venue = venues[t.venue ?? 'hedera'];
       const val = await venue.value(t.evmAddress);
@@ -154,21 +181,45 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       const over = Math.floor((val.usd - C) * 100) / 100;
       const give = Math.min(over, Math.floor((val.parts.usd ?? 0) * 100) / 100);
       if (give > 0.01) {
+        writes.push('refund');
         await venue.refund({ key: ctx.store.keys.get(t.name).toStringRaw(), address: t.evmAddress, account: t.hederaAccountId }, give);
         nonAllowance -= give;
       }
       const node = tree.nodes[t.name]!;
-      if (node.risk && C > val.usd) node.risk.V0 += C - val.usd; // new money joins the baseline
-      else if (node.risk && give > 0.01) node.risk.V0 = Math.max(0, node.risk.V0 - give); // pulled-back money leaves it, so the floor does not trip
+      // Each write is a chain transaction (12-24 s on Sepolia, one at a time): skip the ones that would change almost nothing
+      const prevLimit = node.limit ?? 0;
+      if (Math.abs(C - prevLimit) > Math.max(1, prevLimit * 0.02) || node.capLeverage !== MAX_LEVERAGE) {
+        writes.push('caps');
+        await venue.registerAgent(t.evmAddress, { maxPerSwapUsd: C, maxPerDayUsd: C * 2, maxLeverage: t.instrument === 'perps' ? MAX_LEVERAGE : 1 });
+        node.capLeverage = MAX_LEVERAGE;
+      }
       node.limit = C;
-      await venue.registerAgent(t.evmAddress, { maxPerSwapUsd: C, maxPerDayUsd: C * 2, maxLeverage: t.instrument === 'perps' ? 3 : 1 });
-      await venue.allow(t.evmAddress, Math.max(0, Math.floor((C - nonAllowance) * 100) / 100));
+      const newAllowance = Math.max(0, Math.floor((C - nonAllowance) * 100) / 100);
+      let allowanceNow = val.parts.allowance ?? 0;
+      if (Math.abs(newAllowance - allowanceNow) > 0.5) {
+        writes.push('allow');
+        await venue.allow(t.evmAddress, newAllowance);
+        allowanceNow = newAllowance;
+      }
+      // money the root moved in (+) or took back (-): not trading P&L, so reports subtract it
+      flows[t.name] = Math.round((nonAllowance + allowanceNow - val.usd) * 100) / 100;
+      // The stop-loss baseline moves by exactly the money moved: new money joins it, money taken back (by refund OR by a
+      // smaller allowance) leaves it. Before, a cut allowance left V0 high and the floor tripped a false stop-loss.
+      if (node.risk) node.risk.V0 = Math.max(0, Math.round((node.risk.V0 + flows[t.name]!) * 100) / 100);
+      // next epoch's return starts from the value AFTER reallocation, so new money is not mistaken for skill
+      node.lastValue = Math.round((nonAllowance + allowanceNow) * 100) / 100;
+      deps.onTrader?.(t.name, Date.now() - tStart, writes);
+      } catch (e) {
+        // one trader's failed transfer must not abort the whole epoch (the old limit stays until the next one)
+        await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'epoch-trader-step', trader: t.name, error: String(e).slice(0, 160) } });
+      }
     }
     const rs = Object.values(tree.nodes).filter((n) => n.role === 'researcher' && n.durable !== false && n.status === 'active' && n.team === d.team);
     const rsShare = splitByReputation(rs.map((r) => ({ id: r.name, rep: r.rep ?? 1 })), deskCompute[d.name]!, 4);
     for (const r of rs) { r.compute = rsShare[r.name]!; compute[r.name] = rsShare[r.name]!; }
   }
 
+  phase('8 risk');
   // 8. Risk recovers by 5 % per clean epoch
   const risk = tree.risk ?? { rho: 1, cleanEpochs: 0 };
   if (stopped.length === 0) {
@@ -180,17 +231,24 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   tree.epoch = epoch;
   ctx.store.save(tree);
 
-  if (deps.writeEns !== false) {
+  phase('ens writes');
+  if (deps.writeEns !== false && !deps.skipSlowWrites) {
     for (const d of desks) {
       for (const n of [d, ...traders(d)]) {
-        await ctx.ens.setRecords(n.name, { text: { 'hatchery.rep': (n.rep ?? 1).toFixed(3), limit: String(n.limit), status: n.status } });
+        // a flaky Sepolia RPC must not abort the epoch: the records catch up next epoch
+        try {
+          await ctx.ens.setRecords(n.name, { text: { 'hatchery.rep': (n.rep ?? 1).toFixed(3), limit: String(n.limit), status: n.status } });
+        } catch (e) {
+          await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'ens-write', name: n.name, error: String(e).slice(0, 120) } });
+        }
       }
     }
   }
 
+  phase('erc8004 feedback');
   // Public reputation: each registered trader's return goes to the ERC-8004 registry (never blocks the epoch)
   const feedback: Record<string, string> = {};
-  if (deps.feedback) {
+  if (deps.feedback && !deps.skipSlowWrites) {
     for (const [name, r] of Object.entries(returns)) {
       const id = tree.nodes[name]?.erc8004Id;
       if (id === undefined) continue;
@@ -203,8 +261,9 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     }
   }
 
+  phase('done');
   const reputations = Object.fromEntries(Object.values(tree.nodes).filter((n) => n.rep !== undefined).map((n) => [n.name, n.rep!]));
-  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, compute, stopped, tookProfit, closed, feedback };
+  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, flows, compute, stopped, tookProfit, closed, feedback };
   await ctx.log({ agent: tree.root, kind: 'realloc', ts: now(), data: { epoch, rho: risk.rho, money, compute, stopped, closed } });
   return summary;
 }

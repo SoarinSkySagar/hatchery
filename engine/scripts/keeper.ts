@@ -1,3 +1,4 @@
+import '../src/net/ipv4'; // must load first: fast IPv4-only DNS (see the file)
 import { readEnv } from '../src/env';
 import { Keeper } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';

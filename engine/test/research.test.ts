@@ -199,3 +199,14 @@ test('a failing market data source does not stop research: the call goes ahead w
   reply({ direction: 1, confidence: 0.7, topic: 'x' });
   expect(await researchTick(deps, NEWS)).toMatchObject({ direction: 1 });
 });
+
+test('a node retired while its model call was running drops its result instead of crashing', async () => {
+  // the "model call" removes the node, as an epoch retiring a task node would
+  chat.mockImplementationOnce(async () => {
+    const t = tree();
+    delete t.nodes[NEWS];
+    env.ctx.store.save(t);
+    return JSON.stringify({ direction: 1, confidence: 0.7, topic: 'late' });
+  });
+  await expect(researchTick(deps, NEWS)).resolves.toBeNull();
+});

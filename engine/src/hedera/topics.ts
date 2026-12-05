@@ -1,4 +1,4 @@
-import { Client, Key, PrivateKey, TopicCreateTransaction, TopicMessageSubmitTransaction, TopicUpdateTransaction } from '@hashgraph/sdk';
+import { Client, Key, PrivateKey, TopicCreateTransaction, TopicMessageSubmitTransaction, TopicUpdateTransaction, TransactionReceiptQuery } from '@hashgraph/sdk';
 
 /** Create a topic. `submitKey = null` makes it open to everyone. `adminKey` lets that key change the submit key later. */
 export async function createTopic(client: Client, submitKey: Key | null, memo: string, adminKey?: PrivateKey): Promise<string> {
@@ -22,7 +22,16 @@ export async function updateSubmitKey(client: Client, topicId: string, adminKey:
 export async function postMessage(client: Client, topicId: string, signer: PrivateKey | null, msg: unknown): Promise<string> {
   const tx = new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(JSON.stringify(msg)).freezeWith(client);
   const signed = signer ? await tx.sign(signer) : tx;
-  const res = await signed.execute(client);
-  await res.getReceipt(client);
-  return res.transactionId.toString();
+  try {
+    const res = await signed.execute(client);
+    await res.getReceipt(client);
+    return res.transactionId.toString();
+  } catch (e) {
+    // The SDK resends to another node after a timeout; DUPLICATE_TRANSACTION then means the first copy already arrived.
+    if (!/DUPLICATE_TRANSACTION/.test(String(e))) throw e;
+    const id = signed.transactionId!;
+    const receipt = await new TransactionReceiptQuery().setTransactionId(id).execute(client);
+    if (receipt.status.toString() !== 'SUCCESS') throw e;
+    return id.toString();
+  }
 }

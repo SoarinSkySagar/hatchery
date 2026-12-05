@@ -65,8 +65,9 @@ export function createFleet(opts: { rpcUrl: string; privateKey: Hex; config?: Fl
       const w = createWalletClient({ account: a, chain: sepolia, transport });
       const tokenIn = zeroForOne ? cfg.currency0 : cfg.currency1;
       const allowance = (await pub.readContract({ address: tokenIn, abi: abi('MockERC20'), functionName: 'allowance', args: [a.address, cfg.router] })) as bigint;
-      if (allowance < amountIn) await wait(await w.writeContract({ address: tokenIn, abi: abi('MockERC20'), functionName: 'approve', args: [cfg.router, 2n ** 255n], account: a, chain: sepolia }));
-      return wait(await w.writeContract({ address: cfg.router, abi: abi('FleetRouter'), functionName: 'swapExactIn', args: [poolKey, zeroForOne, amountIn, minOut], account: a, chain: sepolia }));
+      // the root wallet (keeper) may have only one transaction in flight: retry the transient send errors like every other write
+      if (allowance < amountIn) await wait(await withTxRetry(a.address, () => w.writeContract({ address: tokenIn, abi: abi('MockERC20'), functionName: 'approve', args: [cfg.router, 2n ** 255n], account: a, chain: sepolia })));
+      return wait(await withTxRetry(a.address, () => w.writeContract({ address: cfg.router, abi: abi('FleetRouter'), functionName: 'swapExactIn', args: [poolKey, zeroForOne, amountIn, minOut], account: a, chain: sepolia })));
     },
   };
 }

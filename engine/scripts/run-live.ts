@@ -1,3 +1,4 @@
+import '../src/net/ipv4'; // must load first: fast IPv4-only DNS (see the file)
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { Notary } from '../src/agents/notary';
 import { runEpochV2 } from '../src/agents/epochV2';
@@ -6,6 +7,9 @@ import { defaultRegistry } from '../src/blocks/registry';
 import { readEnv } from '../src/env';
 import { hederaIO, makeVenue, sepoliaIO } from '../src/evm/venues';
 import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputation';
+import { topUpHbar } from '../src/hedera/accounts';
+import { createOperator } from '../src/hedera/client';
+import { MAX_LEVERAGE } from '../src/traders/common';
 import { createLlm } from '../src/llm/client';
 import { Keeper } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';
@@ -14,13 +18,17 @@ import { EnsQueue } from '../src/tree/ensQueue';
 
 /**
  * The earning test: run every agent for a while on the testnets and measure honestly whether the desks make money.
- * usage: tsx scripts/run-live.ts [--hours 3] [--epoch-min 30] [--report-min 10] [--label name]
+ * usage: tsx scripts/run-live.ts [--hours 3] [--epoch-min 30] [--report-min 10] [--cooldown-sec 600] [--slow-writes-every 1] [--label name]
  * Prints REPORT lines and appends them to data/experiments/<label>.jsonl.
  */
 const arg = (name: string, def: number) => (process.argv.includes(name) ? Number(process.argv[process.argv.indexOf(name) + 1]) : def);
 const label = process.argv.includes('--label') ? process.argv[process.argv.indexOf('--label') + 1]! : `run-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
 const hours = arg('--hours', 3);
 const epochMin = arg('--epoch-min', 30);
+const cooldownSec = arg('--cooldown-sec', 600);
+// ENS records and ERC-8004 ratings are slow Sepolia writes (one in flight at a time); write them every Nth epoch only
+const slowEvery = arg('--slow-writes-every', 1);
+let epochCount = 0;
 const reportMin = arg('--report-min', 10);
 const keeperMin = arg('--keeper-min', 3);
 
@@ -38,6 +46,7 @@ const ensQueue = new EnsQueue(`${dataDir}/ens-queue.json`);
 const rater = ensureRaterKey(`${dataDir}/rater.key`);
 await fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address });
 const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl: env.API_URL ?? 'http://localhost:8787' });
+const feeClient = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!).client; // pays top-ups for trader fee HBAR
 const keeper = new Keeper(liveKeeperChains(env));
 const runner = new Runner(ctx, llm, defaultRegistry(), venues, ensQueue);
 const notary = new Notary(ctx, ctx.journal);
@@ -55,6 +64,8 @@ const valueOf = async (name: string) => {
   return (await venues[n.venue ?? 'hedera'].value(n.evmAddress)).usd;
 };
 const base: Record<string, number> = {};
+/** Money epochs moved into (+) or out of (-) each trader, kept out of P&L. */
+const funded: Record<string, number> = {};
 for (const d of desks) for (const t of tradersOf(d)) base[t.name] = await valueOf(t.name);
 console.log(`[${label}] start: desks ${desks.join(', ')}; prices ETH ${startPrices.ETH} HBAR ${startPrices.HBAR}; capital ${JSON.stringify(Object.fromEntries(desks.map((d) => [d, Math.round(tradersOf(d).reduce((s, t) => s + base[t.name]!, 0) * 100) / 100])))}`);
 
@@ -71,7 +82,7 @@ async function report(kind: 'REPORT' | 'FINAL') {
     const per: Record<string, unknown> = {};
     for (const t of tradersOf(d)) {
       const v = await valueOf(t.name).catch(() => NaN);
-      start += base[t.name]!;
+      start += base[t.name]! + (funded[t.name] ?? 0);
       cur += Number.isFinite(v) ? v : base[t.name]!;
       const j = ctx.journal.epochs().flatMap((e) => ctx.journal.epoch(e)).filter((e) => e.agent === t.name && e.ts >= t0);
       per[t.instrument!] = {
@@ -81,6 +92,7 @@ async function report(kind: 'REPORT' | 'FINAL') {
     }
     const move = now[spec.asset] / startPrices[spec.asset] - 1;
     rows[d] = {
+      fundedUsd: Math.round(tradersOf(d).reduce((x, t) => x + (funded[t.name] ?? 0), 0) * 100) / 100,
       startUsd: Math.round(start * 100) / 100, nowUsd: Math.round(cur * 100) / 100,
       pnlUsd: Math.round((cur - start) * 100) / 100, pnlPct: Math.round(((cur - start) / start) * 10000) / 100,
       holdAssetPct: Math.round(move * 10000) / 100, holdCashPct: 0, traders: per,
@@ -94,19 +106,46 @@ async function report(kind: 'REPORT' | 'FINAL') {
 
 // ---- run ----
 const only = desks;
+runner.cooldownSec = cooldownSec;
+// The perp registry cap is otherwise only refreshed by an epoch; set it now so traders do not ask for more than it allows.
+for (const d of desks) for (const t of tradersOf(d)) {
+  if (t.instrument !== 'perps' || t.status !== 'active') continue;
+  await venues[t.venue ?? 'hedera'].registerAgent(t.evmAddress, { maxPerSwapUsd: t.limit ?? 100, maxPerDayUsd: (t.limit ?? 100) * 2, maxLeverage: MAX_LEVERAGE })
+    .catch((e) => console.error('[caps]', t.name, String(e).slice(0, 120)));
+}
 runner.start(only);
 runner.startTaskSweep(60);
 let stopping = false;
+let epochBusy = false;
+const unsealed = new Set<number>();
 const every = (min: number, f: () => Promise<unknown>) => setInterval(() => { if (!stopping) void f().catch((e) => console.error('[loop]', String(e).slice(0, 160))); }, min * 60_000);
 
 const timers = [
   every(keeperMin, () => keeper.round()),
   every(reportMin, () => report('REPORT')),
   every(epochMin, async () => {
+    if (epochBusy) { console.log('EPOCH-SKIP previous epoch still running'); return; }
+    epochBusy = true;
+    try {
     const ended = tree().epoch; // the epoch that just ended
-    const s = await runEpochV2(ctx, { venues, ensQueue, feedback, computePool: 150, writeEns: true });
-    const seal = await notary.seal(ended);
-    console.log(`EPOCH ${JSON.stringify({ epoch: s.epoch, rho: s.rho, money: s.money, stopped: s.stopped, closed: s.closed, feedback: Object.keys(s.feedback).length, root: seal.root.slice(0, 14), leaves: seal.leaves })}`);
+    const s = await runEpochV2(ctx, { venues, ensQueue, feedback, computePool: 150, writeEns: true, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15), skipSlowWrites: ++epochCount % slowEvery !== 0, onPhase: (n, ms) => { if (n !== 'start') console.log(`EPOCH-PHASE ${n} ${(ms / 1000).toFixed(1)}s`); }, onTrader: (n, ms, w) => console.log(`EPOCH-TRADER ${n.split('.').slice(0, 2).join('.')} ${(ms / 1000).toFixed(1)}s [${w.join(',')}]`) });
+    for (const [n, f] of Object.entries(s.flows)) funded[n] = (funded[n] ?? 0) + f;
+    // A seal that fails (network) is retried at every later epoch until it lands; it is idempotent.
+    unsealed.add(ended);
+    const seals: string[] = [];
+    for (const e of [...unsealed].sort((a, b) => a - b)) {
+      try {
+        const seal = await notary.seal(e);
+        unsealed.delete(e);
+        seals.push(`${e}:${seal.root.slice(0, 14)}(${seal.leaves})`);
+      } catch (err) {
+        console.error(`[notary] seal of epoch ${e} failed, will retry:`, String(err).slice(0, 120));
+      }
+    }
+    console.log(`EPOCH ${JSON.stringify({ epoch: s.epoch, rho: s.rho, money: s.money, flows: s.flows, stopped: s.stopped, closed: s.closed, feedback: Object.keys(s.feedback).length, sealed: seals, unsealed: [...unsealed] })}`);
+    } finally {
+      epochBusy = false;
+    }
   }),
 ];
 

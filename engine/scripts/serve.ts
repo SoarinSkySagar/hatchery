@@ -1,3 +1,4 @@
+import '../src/net/ipv4'; // must load first: fast IPv4-only DNS (see the file)
 import { createApi } from '../src/api/server';
 import { readEnv } from '../src/env';
 import { buildLiveCtx } from '../src/tree/ctx';

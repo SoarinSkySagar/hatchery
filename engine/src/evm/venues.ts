@@ -44,6 +44,8 @@ export interface ChainIO {
   /** Quote-side (tUSD) liquidity of the spot pool, in tUSD wei. */
   poolDepth?(): Promise<bigint>;
   perpPosition?(addr: Hex, asset: Asset): Promise<{ isLong: boolean; margin: bigint; size: bigint } | null>;
+  /** Margin this agent may still open today under the registry's daily cap (wei of tUSD). */
+  perpDailyLeft?(addr: Hex): Promise<bigint>;
   write: {
     approveTrader(addr: Hex, usdWei: bigint): Promise<string>;
     draw(t: TraderRef, usdWei: bigint): Promise<string>;
@@ -79,6 +81,8 @@ export interface VenuePort {
   boardFill?(t: TraderRef, id: bigint, usd: number): Promise<string>;
   /** The trader's open perp position on an asset, in USD, or null. */
   position(addr: Hex, asset: Asset): Promise<{ isLong: boolean; margin: number; size: number } | null>;
+  /** USD of perp margin the chain still allows this agent to open today (null when the venue has no perps). */
+  perpDailyLeft?(addr: Hex): Promise<number | null>;
   /** Capital in USD: holdings + undrawn allowance + perp equity (a losing position counts as 0, never below). */
   value(addr: Hex): Promise<{ usd: number; parts: Record<string, number> }>;
   registerAgent(addr: Hex, caps: Caps): Promise<void>;
@@ -131,6 +135,10 @@ export function makeVenue(kind: VenueKind, io: ChainIO): VenuePort {
           boardFill: (t: TraderRef, id: bigint, usdAmt: number) => io.write.boardFill!(t, id, toWei(usdAmt)),
         }
       : {}),
+    async perpDailyLeft(addr) {
+      if (kind === 'sepolia' || !io.perpDailyLeft) return null;
+      return fromWei(await io.perpDailyLeft(addr));
+    },
     async position(addr, a) {
       if (kind === 'sepolia' || !io.perpPosition) return null;
       const p = await io.perpPosition(addr, a);
@@ -172,7 +180,7 @@ export function hederaIO(env: Record<string, string>): ChainIO {
   const pub = hederaPublic();
   const { account: root, wallet } = hederaWallet(env.HEDERA_OPERATOR_KEY as Hex);
   const rootWrite = async (address: Hex, abi: unknown, functionName: string, args: unknown[]) => {
-    const h = await withTxRetry(root.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account: root, chain: wallet.chain } as never));
+    const h = await withTxRetry(root.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account: root, chain: wallet.chain } as never), 8, false);
     const r = await pub.waitForTransactionReceipt({ hash: h });
     if (r.status !== 'success') throw new Error(`reverted ${h}`);
     return h;
@@ -194,8 +202,17 @@ export function hederaIO(env: Record<string, string>): ChainIO {
       client.close();
     }
   };
-  const read = <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []) =>
-    pub.readContract({ address, abi: abi as never, functionName, args } as never) as Promise<T>;
+  // the Hedera JSON-RPC relay fails reads transiently ("reverted" with a request id), so retry a few times
+  const read = async <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []): Promise<T> => {
+    for (let i = 0; ; i++) {
+      try {
+        return (await pub.readContract({ address, abi: abi as never, functionName, args } as never)) as T;
+      } catch (e) {
+        if (i >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+      }
+    }
+  };
   const ensureApproved = async (t: TraderRef, spender: Hex, amt: bigint) => {
     const a = await read<bigint>(cfg.tUSD, ERC20, 'allowance', [t.address, spender]);
     if (a < amt) await call(t, cfg.tUSD, ERC20, 'approve', [spender, 2n ** 255n]);
@@ -212,6 +229,13 @@ export function hederaIO(env: Record<string, string>): ChainIO {
     allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [root.address, addr]),
     perpEquity: (addr, a) => read<bigint>(cfg.perp, PERP, 'equityOf', [addr, assetId(a)]),
     poolDepth: () => read<bigint>(cfg.amm, AMM, 'reserveUsd'),
+    perpDailyLeft: async (addr) => {
+      // same day number the contract uses (block.timestamp / 1 days); the chain clock is within seconds of ours
+      const day = BigInt(Math.floor(Date.now() / 1000 / 86400));
+      const [, , maxPerDay] = await read<[boolean, bigint, bigint]>(cfg.registry, REGISTRY, 'agents', [addr]);
+      const spent = await read<bigint>(cfg.perp, PERP, 'spent', [addr, day]);
+      return maxPerDay > spent ? maxPerDay - spent : 0n;
+    },
     perpPosition: async (addr, a) => {
       const [isLong, margin, size] = await read<[boolean, bigint, bigint, bigint]>(cfg.perp, PERP, 'positionOf', [addr, assetId(a)]);
       return { isLong, margin, size };

@@ -59,15 +59,19 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
     },
     async trade(side, amountIn) {
       if (side === 'sell-base') {
-        return withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.amm, abi: AMM_ABI, functionName: 'swapHbarForUsd', args: [0n], value: parseEther(amountIn.toFixed(8)), account: hAcct, chain: hederaTestnet }));
+        // never spend the root below a fee reserve: a partial correction beats a failed one (the relay reports 18-decimal weibars)
+        const have = Number(await hPub.getBalance({ address: hAcct.address })) / 1e18;
+        amountIn = Math.min(amountIn, Math.max(0, have - 25));
+        if (amountIn < 0.5) throw new Error(`keeper: root HBAR too low to correct the pool (${have.toFixed(1)} HBAR)`);
+        return withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.amm, abi: AMM_ABI, functionName: 'swapHbarForUsd', args: [0n], value: parseEther(amountIn.toFixed(8)), account: hAcct, chain: hederaTestnet }), 8, false);
       }
       const amt = parseUnits(amountIn.toFixed(12), 18);
       const allowance = (await hPub.readContract({ address: hcfg.tUSD, abi: ERC20_ABI, functionName: 'allowance', args: [hAcct.address, hcfg.amm] })) as bigint;
       if (allowance < amt) {
-        const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.tUSD, abi: ERC20_ABI, functionName: 'approve', args: [hcfg.amm, 2n ** 255n], account: hAcct, chain: hederaTestnet }));
+        const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.tUSD, abi: ERC20_ABI, functionName: 'approve', args: [hcfg.amm, 2n ** 255n], account: hAcct, chain: hederaTestnet }), 8, false);
         await hPub.waitForTransactionReceipt({ hash: h });
       }
-      return withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.amm, abi: AMM_ABI, functionName: 'swapUsdForHbar', args: [amt, 0n], account: hAcct, chain: hederaTestnet }));
+      return withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.amm, abi: AMM_ABI, functionName: 'swapUsdForHbar', args: [amt, 0n], account: hAcct, chain: hederaTestnet }), 8, false);
     },
   };
 
@@ -78,7 +82,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
         const h = await withTxRetry(sAcct.address, () => sWallet.writeContract({ address: scfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: sAcct, chain: sepolia }));
         return sPub.waitForTransactionReceipt({ hash: h });
       }
-      const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: hAcct, chain: hederaTestnet }));
+      const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: hAcct, chain: hederaTestnet }), 8, false);
       return hPub.waitForTransactionReceipt({ hash: h });
     },
     pools: [uniswap, hatchAmm],

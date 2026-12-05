@@ -66,3 +66,16 @@ export async function sweepHbar(client: Client, child: string, parentKey: Privat
     return res.transactionId.toString();
   });
 }
+
+/** Keep a trader account able to pay contract-call fees: if it holds under `min` HBAR, the root sends it up to `target`. */
+export async function topUpHbar(client: Client, account: string, min: number, target: number): Promise<number> {
+  const r = await fetch(`${MIRROR}/balances?account.id=${account}`);
+  const have = r.ok ? Number(((await r.json()) as { balances: { balance: number }[] }).balances[0]?.balance ?? 0) / 1e8 : min;
+  if (have >= min) return 0;
+  const add = Math.ceil((target - have) * 1e8) / 1e8;
+  await withRetry(async () => {
+    const res = await new TransferTransaction().addHbarTransfer(client.operatorAccountId!, new Hbar(-add)).addHbarTransfer(account, new Hbar(add)).execute(client);
+    await res.getReceipt(client);
+  });
+  return add;
+}

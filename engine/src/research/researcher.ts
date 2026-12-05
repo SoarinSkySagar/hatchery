@@ -89,7 +89,9 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
 
   // Limits live here, not in the model: depth, fanout, compute
   const tree = ctx.store.load()!;
-  const node = tree.nodes[name]!;
+  // The model call takes seconds; an epoch may have retired this task node meanwhile. Its result is then dropped.
+  const node = tree.nodes[name];
+  if (!node || node.status !== 'active') return null;
   const depth = node.depth ?? 0;
   const canGrow = depth < spec.intel.maxDepth;
 

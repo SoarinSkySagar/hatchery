@@ -90,6 +90,29 @@ test('money follows reputation down the tree and adds up to the desk capital', a
   expect(calls.some((c) => c.startsWith(`allow:${addr('spot')}`))).toBe(true);
 });
 
+test('money moved by reallocation is reported as a flow and is not counted as the next epoch\'s return', async () => {
+  edit((t) => { t.nodes[N('spot')]!.rep = 3; });
+  const s = await runEpochV2(env.ctx, deps());
+  // spot gets more than it held; the difference is a flow, and its baseline for the next return moves with it
+  expect(s.flows[N('spot')]!).toBeGreaterThan(0);
+  const after = env.ctx.store.load()!.nodes[N('spot')]!;
+  expect(after.lastValue).toBeCloseTo(s.values[N('spot')]! + s.flows[N('spot')]!, 2);
+});
+
+test('a share cut through a smaller allowance lowers the stop-loss baseline with it (no false stop next epoch)', async () => {
+  // live bug: all capital sat in undrawn allowance, the epoch cut it, V0 stayed high and the floor tripped a stop-loss
+  for (const i of ['spot', 'perps', 'buyer']) allowed[addr(i)] = 100;
+  edit((t) => { t.nodes[N('spot')]!.rep = 5; t.nodes[N('perps')]!.rep = 0.2; });
+  const s = await runEpochV2(env.ctx, deps());
+  const cut = s.money[N('perps')]!;
+  expect(cut).toBeLessThan(80); // below the old floor (80 % of 100)
+  expect(s.flows[N('perps')]!).toBeCloseTo(cut - 100, 2);
+  expect(tree().nodes[N('perps')]!.risk!.V0).toBeCloseTo(cut, 2);
+  value[addr('perps')] = cut; // what it now holds
+  const w = new Warden(env.ctx, { hedera: venue(), sepolia: venue() });
+  expect((await w.check({ [N('perps')]: cut })).stopped).toEqual([]);
+});
+
 test('a trader that gained earns reputation, one that lost loses it', async () => {
   value[addr('spot')] = 110; value[addr('perps')] = 90;
   edit((t) => { for (const i of ['spot', 'perps', 'buyer']) t.nodes[N(i)]!.lastValue = 100; });

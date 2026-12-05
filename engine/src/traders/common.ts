@@ -14,9 +14,16 @@ export interface V2Deps extends AgentDeps {
 /** Minimum confidence to act (spec 8). */
 export const MIN_CONFIDENCE = 0.55;
 export const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
+/**
+ * What must be drawn from the allowance to spend `usd` holding `cash`, rounded UP to the cent. Rounding down left the
+ * trader a fraction of a cent short (cash 1.5011, spend 1.51 -> drew 0.00) and the on-chain transfer reverted.
+ */
+export const shortfall = (usd: number, cash: number) => Math.max(0, Math.ceil((usd - cash) * 100 - 1e-9) / 100);
 /** Smallest trade worth making, and the share of venue depth one trade may use (about 1 % price impact). */
 export const MIN_TRADE_USD = 0.05;
-export const MAX_DEPTH_SHARE = 0.01;
+export const MAX_DEPTH_SHARE = Number(process.env.HATCHERY_DEPTH_SHARE ?? 0.01);
+/** Highest perp leverage a trader may ask for (the registry cap in the epoch uses the same number). */
+export const MAX_LEVERAGE = Number(process.env.HATCHERY_MAX_LEV ?? 3);
 
 export interface Situation {
   node: AgentNode;
@@ -77,7 +84,7 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
  * and a board failure never fails the trade. Only the shortfall is drawn from the allowance, once, up front.
  */
 export async function buy(deps: V2Deps, s: Situation, usd: number) {
-  const need = floor2(Math.max(0, usd - s.cash));
+  const need = shortfall(usd, s.cash);
   const draw = need > 0 ? await s.venue.draw(s.ref, need) : null;
   let left = usd;
   const txs: string[] = [];

@@ -57,6 +57,8 @@ export interface AgentNode {
   risk?: RiskState;
   /** Capital value at the last epoch, for the epoch's return. */
   lastValue?: number;
+  /** Perp leverage cap last written to the chain registry (the epoch rewrites it when the config changes). */
+  capLeverage?: number;
   /** Unix seconds of the trader's last executed action (for its cooldown). */
   lastActionAt?: number;
   /** HCS-10 gate: connections other agents opened with us. */

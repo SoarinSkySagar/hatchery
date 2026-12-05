@@ -33,7 +33,7 @@ export async function withRetry<T>(f: () => Promise<T>, tries = 6): Promise<T> {
       return await f();
     } catch (e) {
       last = e;
-      if (!/BUSY|PLATFORM|UNAVAILABLE|timeout|ECONN/i.test(String(e))) throw e;
+      if (!/BUSY|PLATFORM|UNAVAILABLE|timeout|ECONN|unhealthy|fetch failed/i.test(String(e))) throw e;
       await sleep(3000 * (i + 1));
     }
   }
