@@ -5,7 +5,8 @@ import type { EngineCtx } from '../tree/ports';
 import type { EnsQueue } from '../tree/ensQueue';
 import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
-import { deepestDepth, ensureBirth, EVOLVE_DEFAULTS, flowCompute, nextFocus, pastProbation, rebirthResearcher, type EvolveOpts } from '../tree/evolve';
+import { deepestDepth, ensureBirth, EVOLVE_DEFAULTS, flowCompute, isIdle, nextFocus, pastProbation, rebirthResearcher, type EvolveOpts } from '../tree/evolve';
+import { rebirthTrader } from './rebirth';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
 import { MAX_LEVERAGE } from '../traders/common';
@@ -108,7 +109,12 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   phase('1 values');
   // 1. Value every active trader
   const values: Record<string, number> = {};
-  for (const d of desks) for (const t of traders(d)) values[t.name] = (await venues[t.venue ?? 'hedera'].value(t.evmAddress)).usd;
+  const parts: Record<string, Record<string, number>> = {};
+  for (const d of desks) for (const t of traders(d)) {
+    const v = await venues[t.venue ?? 'hedera'].value(t.evmAddress);
+    values[t.name] = v.usd;
+    parts[t.name] = v.parts;
+  }
 
   phase('2 warden');
   // 2. Stop-loss and take-profit
@@ -123,8 +129,12 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     const prev = t.lastValue ?? t.risk?.V0 ?? values[t.name]!;
     const r = prev > 0 ? (values[t.name]! - prev) / prev : 0;
     returns[t.name] = r;
-    tree.nodes[t.name]!.rep = traderRep(t.rep ?? 1, r);
-    tree.nodes[t.name]!.lastValue = values[t.name];
+    const node = tree.nodes[t.name]!;
+    node.rep = traderRep(t.rep ?? 1, r);
+    // the cut score reacts 15x harder than the money split: a steady 5 % loss reaches the floor, a flat trader stays near 1
+    node.score = traderRep(node.score ?? 1, r, 30);
+    node.lowRepEpochs = node.score < repFloor ? (node.lowRepEpochs ?? 0) + 1 : 0;
+    node.lastValue = values[t.name];
   }
 
   phase('4 forecasts');
@@ -195,6 +205,34 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   for (const d of desks) for (const gone of retireTaskNodes(tree, d.name, keep)) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
   const kept = survived.filter((n) => tree.nodes[n]!.status === 'active');
   for (const n of kept) await ctx.log({ agent: n, kind: 'survived', ts: now(), data: { rep: tree.nodes[n]!.rep, depth: tree.nodes[n]!.depth } });
+
+  phase('5b evolve traders');
+  // 5b. Cut traders that are stopped, scoring below the floor for 2 epochs, or idle, and rebirth each in place as a
+  // mutated variant. One at a time: a stopped trader's re-registration is a root write that must stay in nonce order.
+  for (const d of desks) {
+    const minConf = deskSpec(d.team!).trading?.minConfidence ?? 0.55;
+    const slot = Object.values(tree.nodes).filter((n) => n.parent === d.name && n.role === 'trader' && n.instrument && (n.status === 'active' || n.status === 'stopped'));
+    for (const n of slot) {
+      const reason: CutReason | null = n.status === 'stopped' ? 'stopped'
+        : !pastProbation(n, epoch, now(), evo) ? null
+          : (n.lowRepEpochs ?? 0) >= 2 ? 'low-score'
+            : isIdle(n, parts[n.name] ?? {}, now(), evo.idleSec) ? 'idle' : null;
+      if (!reason) continue;
+      const was = { rep: n.rep, score: n.score, epochsAlive: epoch - (n.bornEpoch ?? epoch), generation: n.generation };
+      try {
+        const r = await rebirthTrader(ctx, venues, tree, n.name, { epoch, nowSec: now(), stopped: reason === 'stopped', deskMinConf: minConf });
+        values[n.name] = r.capital;
+        cut.push({ name: n.name, reason });
+        reborn.push(n.name);
+        await ctx.log({ agent: n.name, kind: 'cut', ts: now(), data: { reason, ...was } });
+        await ctx.log({ agent: n.name, kind: 'reborn', ts: now(), data: { generation: r.generation, genome: r.genome, parent: r.parent, capital: r.capital, rep: n.rep } });
+      } catch (e) {
+        // the trader stays as it is and is tried again next epoch
+        await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'rebirth-failed', trader: n.name, reason, error: String(e).slice(0, 160) } });
+      }
+    }
+  }
+  ctx.store.save(tree);
 
   phase('6 manager rep');
   // 6. Manager reputation: the mean of what they manage
@@ -299,7 +337,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       for (const n of [d, ...traders(d)]) {
         // a flaky Sepolia RPC must not abort the epoch: the records catch up next epoch
         try {
-          await ctx.ens.setRecords(n.name, { text: { 'hatchery.rep': (n.rep ?? 1).toFixed(3), limit: String(n.limit), status: n.status } });
+          await ctx.ens.setRecords(n.name, { text: { 'hatchery.rep': (n.rep ?? 1).toFixed(3), limit: String(n.limit), status: n.status, 'hatchery.generation': String(n.generation ?? 0) } });
         } catch (e) {
           await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'ens-write', name: n.name, error: String(e).slice(0, 120) } });
         }

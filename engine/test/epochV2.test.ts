@@ -197,12 +197,17 @@ test('losses persist: the capital pool is what the traders actually hold, so an 
   expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(285);
 });
 
-test('a stopped trader leaves the pool: its frozen funds are not handed out again', async () => {
+test('a stopped trader is reborn the same epoch with rep 0.5 and re-registered', async () => {
   value[addr('spot')] = 75; // below the floor: stopped
   const s = await runEpochV2(env.ctx, deps());
   expect(s.stopped).toEqual([N('spot')]);
-  expect(Object.keys(s.money)).not.toContain(N('spot'));
-  expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(200);
+  const i = calls.indexOf(`deactivate:${addr('spot')}`);
+  expect(i).toBeGreaterThanOrEqual(0);
+  expect(calls.slice(i).some((c) => c === `register:${addr('spot')}`)).toBe(true);
+  expect(tree().nodes[N('spot')]).toMatchObject({ status: 'active', generation: 1, rep: 0.5, score: 1 });
+  expect(s.money[N('spot')]).toBeGreaterThan(0);
+  expect(s.cut).toContainEqual({ name: N('spot'), reason: 'stopped' });
+  expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(275); // its 75 joins the pool, the loss stays lost
 });
 
 test('a trader that holds more than its new share returns the surplus cash to the root, never more than its cash', async () => {
@@ -321,4 +326,68 @@ test('the summary reports the deepest active depth', async () => {
   report(forecast(a, 1, 0.8), forecast(b, 1, 0.8));
   const s = await runEpochV2(env.ctx, deps());
   expect(s.deepest).toBe(tree().nodes[b]!.depth);
+});
+
+const nowS = () => Math.floor(Date.now() / 1000);
+
+test('trader score falls 15x faster than allocation rep', async () => {
+  value[addr('spot')] = 95;
+  edit((t) => { t.nodes[N('spot')]!.lastValue = 100; });
+  await runEpochV2(env.ctx, deps());
+  expect(tree().nodes[N('spot')]!.score).toBeCloseTo(Math.exp(-1.5), 3);
+  expect(tree().nodes[N('spot')]!.rep).toBeCloseTo(Math.exp(-0.1), 3);
+});
+
+test('a trader with score below 0.2 for two epochs is reborn: position closed, holdings sold, new genome, generation +1', async () => {
+  pos[addr('perps')] = true; hold[addr('perps')] = 12;
+  edit((t) => { t.nodes[N('perps')]!.score = 0.1; });
+  await runEpochV2(env.ctx, noProbation());
+  expect(tree().nodes[N('perps')]!.generation).toBe(0);
+  calls.length = 0;
+  const s = await runEpochV2(env.ctx, noProbation());
+  const n = tree().nodes[N('perps')]!;
+  expect(n).toMatchObject({ status: 'active', generation: 1, rep: 1, score: 1, lowRepEpochs: 0 });
+  expect(Object.keys(n.genome).sort()).toEqual(['cool', 'minConf', 'size']);
+  expect(calls.indexOf('close')).toBeLessThan(calls.indexOf('spot:sell:12'));
+  expect(calls.indexOf('close')).toBeGreaterThanOrEqual(0);
+  expect(calls).not.toContain(`deactivate:${addr('perps')}`);
+  expect(s.cut).toContainEqual({ name: N('perps'), reason: 'low-score' });
+  expect(env.logs.find((l) => l.kind === 'reborn' && l.agent === N('perps'))!.data).toMatchObject({ generation: 1, parent: N('perps') });
+});
+
+test('an idle trader past probation is reborn; one holding the asset is not', async () => {
+  hold[addr('buyer')] = 5;
+  edit((t) => {
+    t.nodes[N('spot')]!.lastActiveAt = nowS() - 100;
+    t.nodes[N('buyer')]!.lastActiveAt = nowS() - 100;
+    t.nodes[N('perps')]!.lastActiveAt = nowS();
+  });
+  const s = await runEpochV2(env.ctx, { ...deps(), evolve: { probationSec: 0, probationEpochs: 0, idleSec: 60 } });
+  expect(s.cut).toEqual([{ name: N('spot'), reason: 'idle' }]);
+  expect(tree().nodes[N('spot')]!.generation).toBe(1);
+  expect(tree().nodes[N('spot')]!.lastActiveAt).toBeGreaterThanOrEqual(nowS() - 5);
+});
+
+test('a trader inside probation is never cut for score or idleness', async () => {
+  edit((t) => { t.nodes[N('spot')]!.score = 0.1; t.nodes[N('spot')]!.lastActiveAt = 0; });
+  await runEpochV2(env.ctx, deps());
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.cut).toEqual([]);
+  expect(tree().nodes[N('spot')]!.generation).toBe(0);
+});
+
+test('a rebirth that fails on chain is logged and the trader is left unchanged', async () => {
+  hold[addr('perps')] = 12;
+  edit((t) => { t.nodes[N('perps')]!.score = 0.1; t.nodes[N('perps')]!.lowRepEpochs = 1; });
+  const bad = { ...venue(), spot: async () => { throw new Error('reverted'); } } as unknown as VenuePort;
+  const s = await runEpochV2(env.ctx, { ...noProbation(), venues: { hedera: bad, sepolia: bad } });
+  expect(s.epoch).toBe(1);
+  expect(tree().nodes[N('perps')]!.generation).toBe(0);
+  expect(env.logs.find((l) => l.kind === 'finding' && (l.data as { check: string }).check === 'rebirth-failed')).toBeTruthy();
+  expect(s.reborn).not.toContain(N('perps'));
+});
+
+test('slow-write epochs put each trader generation in ENS', async () => {
+  await runEpochV2(env.ctx, deps());
+  expect(env.records[N('spot')]!.text!['hatchery.generation']).toBe('0');
 });
