@@ -420,3 +420,11 @@ test('a trade made while the epoch runs keeps its lastActiveAt', async () => {
   expect(tree().nodes[N('spot')]!.lastActiveAt).toBe(later);
   expect(tree().nodes[N('spot')]!.lastActionAt).toBe(later);
 });
+
+test('the smart-money researcher gets no model compute: it makes no model calls', async () => {
+  const { addResearcher } = await import('../src/tree/spawnV2');
+  await addResearcher(env.ctx, 'hbar-desk', 'smart');
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.compute[`smart.intel.${D}`]).toBeUndefined();
+  expect(s.compute[`news.intel.${D}`]! + s.compute[`social.intel.${D}`]!).toBe(120);
+});

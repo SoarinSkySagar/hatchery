@@ -5,7 +5,7 @@ asset: ETH
 capital: 300
 risk: { s: 0.2, mBase: 1, mLoss: 0.5, mRisk: 3, k: 0.5 }
 intel:
-  sources: [news, social]
+  sources: [news, social, smart]
   maxDepth: 4
   fanout: 3
   debate: true

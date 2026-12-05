@@ -339,7 +339,8 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   for (const s of steps) byChain.set(s.t.venue ?? 'hedera', [...(byChain.get(s.t.venue ?? 'hedera') ?? []), s]);
   await Promise.all([...byChain.values()].map(async (chain) => { for (const s of chain) await step(s); }));
   for (const d of desks) {
-    const rs = Object.values(tree.nodes).filter((n) => n.role === 'researcher' && n.durable !== false && n.status === 'active' && n.team === d.team);
+    // the smart-money researcher makes no model calls, so model compute goes to the researchers that do
+    const rs = Object.values(tree.nodes).filter((n) => n.role === 'researcher' && n.durable !== false && n.status === 'active' && n.team === d.team && (n.source ?? n.topic) !== 'smart');
     const rsShare = splitByReputation(rs.map((r) => ({ id: r.name, rep: r.rep ?? 1 })), deskCompute[d.name]!, 4);
     // each researcher shares its compute with the branches that survived below it, by reputation, all the way down
     for (const r of rs) flowCompute(tree, r.name, rsShare[r.name]!, compute);

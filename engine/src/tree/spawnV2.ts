@@ -155,4 +155,29 @@ export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort
   return tree.nodes[deskName]!;
 }
 
+/**
+ * Give a live desk one more durable researcher (for example `smart`): a Hedera account under intel, its own log topic,
+ * a place in the KeyList that may post on intel's reports and peers topics, and an ENS name. Idempotent.
+ */
+export async function addResearcher(ctx: EngineCtx, desk: string, source: 'news' | 'social' | 'smart'): Promise<AgentNode> {
+  const tree = ctx.store.load()!;
+  const intelName = `intel.${desk}.${tree.root}`;
+  const intel = tree.nodes[intelName];
+  if (!intel) throw new Error(`no desk "${desk}"`);
+  const name = `${source}.${intelName}`;
+  if (tree.nodes[name]) return tree.nodes[name]!;
+  const intelKey = ctx.store.keys.get(intelName);
+  const a = await makeAccount(ctx, name, intelKey, 0);
+  const plan: Plan = { node: baseNode(name, source, 'researcher', intelName, a, { team: intel.team, venue: intel.venue, depth: 3, topic: source, compute: 20 }), key: a.key, parentKey: intelKey };
+  plan.node.topics.log = await ctx.hedera.createTopic(a.key.publicKey, `${name}/log`);
+  const posters = Object.values(tree.nodes).filter((n) => n.parent === intelName && n.role === 'researcher' && n.durable !== false).map((n) => ctx.store.keys.get(n.name).publicKey);
+  const kidKeys = new KeyList([...posters, a.key.publicKey], 1);
+  if (intel.topics.reports) await ctx.hedera.updateSubmitKey(intel.topics.reports, intelKey, kidKeys);
+  if (intel.topics.peers) await ctx.hedera.updateSubmitKey(intel.topics.peers, intelKey, kidKeys);
+  tree.nodes[name] = plan.node;
+  ctx.store.save(tree);
+  await names(ctx, [plan], () => ({ 'hatchery.desk': intel.team ?? '' }));
+  return plan.node;
+}
+
 export type { Tree };

@@ -24,7 +24,7 @@ export const DeskSpec = z
       .strict(),
     intel: z
       .object({
-        sources: z.array(z.enum(['news', 'social'])).min(1),
+        sources: z.array(z.enum(['news', 'social', 'smart'])).min(1),
         /** Ignored since tree evolution (no depth limit; compute bounds growth). Kept so old desk files load. */
         maxDepth: z.number().int().min(1).optional(),
         fanout: z.number().int().min(1).max(3),
