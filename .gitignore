@@ -15,7 +15,7 @@ contracts/broadcast/*/*/dry-run/
 .env
 .env.*
 !.env.example
-data/
+/data/
 
 # tooling and editor files
 .impeccable/

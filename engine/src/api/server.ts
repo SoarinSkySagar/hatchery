@@ -123,7 +123,11 @@ export function createApi(opts: ApiOptions) {
   app.addHook('onRequest', async (req, reply) => {
     const origin = req.headers.origin;
     // Reads are public. Actions are only allowed from the dashboard origin, never from any site the user happens to visit.
-    reply.header('access-control-allow-origin', req.method === 'GET' || !origin ? '*' : allowed.has(origin) ? origin : 'null');
+    // A read preflight (a hosted dashboard on another origin, or Chrome's private-network check before a public page
+    // reads a local API) is answered for any origin; it allows reading only.
+    const readPreflight = req.method === 'OPTIONS' && req.headers['access-control-request-method'] === 'GET';
+    reply.header('access-control-allow-origin', req.method === 'GET' || !origin ? '*' : readPreflight || allowed.has(origin) ? origin : 'null');
+    if (req.headers['access-control-request-private-network'] === 'true') reply.header('access-control-allow-private-network', 'true');
     reply.header('access-control-allow-methods', 'GET,POST,OPTIONS');
     reply.header('access-control-allow-headers', 'content-type,x-hatchery-action,x-hatchery-token');
     reply.header('vary', 'origin');

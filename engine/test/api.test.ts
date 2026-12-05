@@ -160,3 +160,13 @@ test('snapshot carries v2 desks with risk state, positions and the sealed epochs
   expect(snap.epochs[0]).toMatchObject({ epoch: 1, leaves: 1, sealed: false });
   expect(snap.agents.find((a: { name: string }) => a.name === 'perps.hbar-desk.hatchery.eth').records['hatchery.rep']).toBe('1.000');
 });
+
+test('a hosted dashboard on any origin may read: its preflight (also the private-network one) is allowed for GET', async () => {
+  const api = createApi({ dataDir: mkdtempSync(`${tmpdir()}/api-pf-`), rootAccountId: '0.0.1', apiUrl: 'http://api', cacheSeconds: 0 });
+  const r = await api.inject({ method: 'OPTIONS', url: '/api/snapshot', headers: { origin: 'https://hatchery.vercel.app', 'access-control-request-method': 'GET', 'access-control-request-private-network': 'true' } });
+  expect(r.statusCode).toBe(204);
+  expect(r.headers['access-control-allow-origin']).toBe('https://hatchery.vercel.app');
+  expect(r.headers['access-control-allow-private-network']).toBe('true');
+  const post = await api.inject({ method: 'OPTIONS', url: '/api/actions/epoch', headers: { origin: 'https://hatchery.vercel.app', 'access-control-request-method': 'POST' } });
+  expect(post.headers['access-control-allow-origin']).toBe('null'); // actions stay limited to the dashboard origin
+});

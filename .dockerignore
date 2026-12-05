@@ -1,0 +1,11 @@
+# Allowlist: only what the API needs. Never .env, data/ or keys.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!engine/package.json
+!engine/tsconfig.json
+!engine/abi
+!engine/src
+!engine/scripts
+!config
