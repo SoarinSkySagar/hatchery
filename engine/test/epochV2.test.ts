@@ -1,0 +1,167 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, expect, test } from 'vitest';
+import { Warden } from '../src/agents/warden';
+import { runEpochV2 } from '../src/agents/epochV2';
+import type { VenuePort } from '../src/evm/venues';
+import type { Forecast } from '../src/messages/schema';
+import { loadDesk } from '../src/stack/desk';
+import { initRoot } from '../src/tree/spawn';
+import { spawnDesk } from '../src/tree/spawnV2';
+import { makeEnv } from './fakes';
+
+const D = 'hbar-desk.hatchery.eth';
+const N = (i: string) => `${i}.${D}`;
+let env: ReturnType<typeof makeEnv>;
+let calls: string[];
+let value: Record<string, number>;
+let hold: Record<string, number>;
+let pos: Record<string, boolean>;
+let price: number;
+let allowed: Record<string, number>;
+let cash: Record<string, number>;
+
+const venue = (): VenuePort =>
+  ({
+    kind: 'hedera', asset: 'HBAR',
+    price: async () => ({ price, stale: false }),
+    value: async (a: string) => ({ usd: value[a] ?? 100, parts: { hbar: hold[a] ?? 0, allowance: allowed[a] ?? 0, usd: cash[a] ?? 0 } }),
+    position: async (a: string) => (pos[a] ? { isLong: true, margin: 5, size: 10 } : null),
+    perpClose: async () => { calls.push('close'); },
+    spot: async (_t: unknown, side: string, usd: number) => { calls.push(`spot:${side}:${usd}`); return 'tx'; },
+    // like the real venue: the allowance counts as capital, so raising it raises the trader's value by the difference
+    allow: async (a: string, usd: number) => { calls.push(`allow:${a}:${usd}`); value[a] = (value[a] ?? 100) + usd - (allowed[a] ?? 0); allowed[a] = usd; return 'tx'; },
+    refund: async (_t: unknown, usd: number) => { calls.push(`refund:${usd}`); return 'tx'; },
+    deactivate: async (a: string) => { calls.push(`deactivate:${a}`); },
+    registerAgent: async (a: string) => { calls.push(`register:${a}`); },
+  }) as unknown as VenuePort;
+
+const tree = () => env.ctx.store.load()!;
+const addr = (i: string) => tree().nodes[N(i)]!.evmAddress;
+const edit = (f: (t: ReturnType<typeof tree>) => void) => { const t = tree(); f(t); env.ctx.store.save(t); };
+const forecast = (by: string, direction: 1 | -1, confidence: number, epoch = 0): Forecast => ({ kind: 'forecast', asset: 'HBAR', direction, confidence, horizon: 'epoch', topic: 'x', sourceHashes: [], by, epoch, ts: 1 });
+const deps = () => ({ venues: { hedera: venue(), sepolia: venue() }, computePool: 120, floorUsd: 20, writeEns: true });
+
+beforeEach(async () => {
+  env = makeEnv();
+  calls = []; value = {}; hold = {}; pos = {}; price = 0.05; allowed = {}; cash = {};
+  await initRoot(env.ctx, 1000);
+  await spawnDesk(loadDesk(readFileSync(new URL('../../templates/hbar-desk.yaml', import.meta.url), 'utf8')), env.ctx, venue());
+  calls.length = 0; value = {}; allowed = {}; cash = {}; // spawn's allowances are the starting capital (value 100 each)
+});
+
+test('stop-loss closes positions first, then sells holdings, zeroes the allowance and deactivates', async () => {
+  value[addr('perps')] = 79; pos[addr('perps')] = true; hold[addr('perps')] = 12;
+  const w = new Warden(env.ctx, { hedera: venue(), sepolia: venue() });
+  const r = await w.check({ [N('perps')]: 79 });
+  expect(r.stopped).toEqual([N('perps')]);
+  const mine = calls.filter((c) => !c.startsWith('register'));
+  expect(mine).toEqual(['close', 'spot:sell:12', `allow:${addr('perps')}:0`, `deactivate:${addr('perps')}`]);
+  expect(tree().nodes[N('perps')]!.status).toBe('stopped');
+});
+
+test('a stop lowers the tree risk factor by 0.8 and clean epochs restore 5 % each', async () => {
+  const w = new Warden(env.ctx, { hedera: venue(), sepolia: venue() });
+  await w.check({ [N('spot')]: 70 });
+  expect(tree().risk!.rho).toBeCloseTo(0.8, 6);
+  await runEpochV2(env.ctx, deps());
+  expect(tree().risk!.rho).toBeCloseTo(0.84, 6);
+  await runEpochV2(env.ctx, deps());
+  expect(tree().risk!.rho).toBeCloseTo(0.882, 6);
+});
+
+test('take-profit raises the baseline only when the trader has one', async () => {
+  edit((t) => { t.nodes[N('spot')]!.risk!.t = 0.5; });
+  const w = new Warden(env.ctx, { hedera: venue(), sepolia: venue() });
+  const r = await w.check({ [N('spot')]: 160, [N('perps')]: 160 });
+  expect(r.tookProfit).toEqual([N('spot')]);
+  expect(tree().nodes[N('spot')]!.risk!.V0).toBe(160);
+  expect(tree().nodes[N('perps')]!.risk!.V0).toBeCloseTo(100, 6);
+});
+
+test('money follows reputation down the tree and adds up to the desk capital', async () => {
+  edit((t) => { t.nodes[N('spot')]!.rep = 3; });
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.money[N('spot')]! > s.money[N('perps')]!).toBe(true);
+  expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(300);
+  expect(calls.some((c) => c.startsWith(`allow:${addr('spot')}`))).toBe(true);
+});
+
+test('a trader that gained earns reputation, one that lost loses it', async () => {
+  value[addr('spot')] = 110; value[addr('perps')] = 90;
+  edit((t) => { for (const i of ['spot', 'perps', 'buyer']) t.nodes[N(i)]!.lastValue = 100; });
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.reputations[N('spot')]! > 1).toBe(true);
+  expect(s.reputations[N('perps')]! < 1).toBe(true);
+  expect(s.returns[N('spot')]).toBeCloseTo(0.1, 6);
+});
+
+test('compute follows reputation among researchers', async () => {
+  edit((t) => { t.nodes[`news.intel.${D}`]!.rep = 3; });
+  const s = await runEpochV2(env.ctx, deps());
+  const news = s.compute[`news.intel.${D}`]!;
+  const social = s.compute[`social.intel.${D}`]!;
+  expect(news).toBeGreaterThan(social);
+  expect(news + social).toBe(120);
+});
+
+test('a forecast that called the move raises reputation, a wrong one lowers it', async () => {
+  edit((t) => { t.lastPrices = { HBAR: 0.05 }; });
+  price = 0.06; // up
+  const intel = tree().nodes[`intel.${D}`]!;
+  env.topics.set(intel.topics.reports!, [forecast(`news.intel.${D}`, 1, 0.9), forecast(`social.intel.${D}`, -1, 0.9)]);
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.reputations[`news.intel.${D}`]!).toBeGreaterThan(1);
+  expect(s.reputations[`social.intel.${D}`]!).toBeLessThan(1);
+});
+
+test('the epoch retires task nodes and closes a researcher after two epochs below the floor', async () => {
+  edit((t) => { t.nodes[`social.intel.${D}`]!.rep = 0.05; });
+  await runEpochV2(env.ctx, deps());
+  expect(tree().nodes[`social.intel.${D}`]!.status).toBe('active');
+  const s = await runEpochV2(env.ctx, deps());
+  expect(tree().nodes[`social.intel.${D}`]!.status).toBe('pruned');
+  expect(s.closed).toContain(`social.intel.${D}`);
+});
+
+test('the epoch advances the counter and remembers prices and values', async () => {
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.epoch).toBe(1);
+  expect(tree().epoch).toBe(1);
+  expect(tree().lastPrices!.HBAR).toBe(0.05);
+  expect(tree().nodes[N('spot')]!.lastValue).toBe(100);
+});
+
+test('allocation is whole numbers even with equal reputations and an odd pool', async () => {
+  value[addr('spot')] = 101; // the pool is what the traders hold: 101 + 100 + 100
+  const s = await runEpochV2(env.ctx, deps());
+  for (const v of Object.values(s.money)) expect(Number.isInteger(v)).toBe(true);
+  expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(301);
+});
+
+test('losses persist: the capital pool is what the traders actually hold, so an epoch never refills a loss', async () => {
+  value[addr('spot')] = 70; // lost 30 (above the stop? floor is 80, so stopped); use a smaller loss instead
+  value[addr('spot')] = 85; value[addr('perps')] = 100; value[addr('buyer')] = 100;
+  const s = await runEpochV2(env.ctx, deps());
+  expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(285);
+});
+
+test('a stopped trader leaves the pool: its frozen funds are not handed out again', async () => {
+  value[addr('spot')] = 75; // below the floor: stopped
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.stopped).toEqual([N('spot')]);
+  expect(Object.keys(s.money)).not.toContain(N('spot'));
+  expect(Object.values(s.money).reduce((a, b) => a + b, 0)).toBe(200);
+});
+
+test('a trader that holds more than its new share returns the surplus cash to the root, never more than its cash', async () => {
+  edit((t) => { t.nodes[N('perps')]!.rep = 0.2; t.nodes[N('spot')]!.rep = 5; });
+  cash[addr('perps')] = 500; // plenty of cash to give back
+  const s = await runEpochV2(env.ctx, deps());
+  const over = 100 - s.money[N('perps')]!;
+  expect(over).toBeGreaterThan(0);
+  expect(calls).toContain(`refund:${over}`);
+  calls.length = 0;
+  cash[addr('perps')] = 3;
+  await runEpochV2(env.ctx, deps());
+  expect(calls.filter((c) => c.startsWith('refund')).every((c) => Number(c.split(':')[1]) <= 3)).toBe(true);
+});

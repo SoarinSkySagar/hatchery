@@ -1,0 +1,100 @@
+import type { AgentDeps } from '../agents/common';
+import { logTo, mustNode, treeOf } from '../agents/common';
+import type { Asset, TraderRef, VenuePort } from '../evm/venues';
+import type { Forecast } from '../messages/schema';
+import { exposure, stopCheck } from '../policy/cppi';
+import type { AgentNode } from '../tree/types';
+
+export interface V2Deps extends AgentDeps {
+  venues: Record<'hedera' | 'sepolia', VenuePort>;
+}
+
+/** Minimum confidence to act (spec 8). */
+export const MIN_CONFIDENCE = 0.55;
+export const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
+
+export interface Situation {
+  node: AgentNode;
+  venue: VenuePort;
+  ref: TraderRef;
+  asset: Asset;
+  price: number;
+  /** Capital in USD right now, how much of it sits in tUSD / in the asset, and the undrawn allowance. */
+  V: number;
+  cash: number;
+  holdings: number;
+  remaining: number;
+  /** How much may be put at risk now (CPPI x tree risk factor). */
+  E: number;
+}
+
+export const nameOf = (n: AgentNode) => n.name;
+
+/** Read the trader's world; log a refusal and return null when it must not act (stale oracle, stop-loss hit). */
+export async function situation(deps: V2Deps, name: string): Promise<Situation | null> {
+  const tree = treeOf(deps);
+  const node = mustNode(tree, name);
+  const spec = tree.desks?.[node.team ?? ''] as { asset: Asset } | undefined;
+  const venue = deps.venues[node.venue ?? 'hedera'];
+  if (!spec || !node.risk) return null;
+  const p = await venue.price(spec.asset);
+  if (p.stale) {
+    await logTo(deps, name, 'refused', { reason: 'stale-oracle' });
+    return null;
+  }
+  const val = await venue.value(node.evmAddress);
+  if (stopCheck(node.risk, val.usd) === 'stop') {
+    await logTo(deps, name, 'refused', { reason: 'stopped', V: val.usd });
+    return null;
+  }
+  const rho = tree.risk?.rho ?? 1;
+  const key = deps.ctx.store.keys.get(name);
+  return {
+    node, venue, asset: spec.asset, price: p.price, V: val.usd,
+    cash: val.parts.usd ?? 0,
+    holdings: spec.asset === 'HBAR' ? (val.parts.hbar ?? 0) : (val.parts.eth ?? 0),
+    remaining: await venue.remaining(node.evmAddress),
+    E: exposure(node.risk, val.usd, rho),
+    ref: { key: key.toStringRaw(), address: node.evmAddress, account: node.hederaAccountId },
+  };
+}
+
+/**
+ * Buy `usd` of the asset. A cheaper order on the board (from another agent) is taken first; the pool covers the rest,
+ * and a board failure never fails the trade. Only the shortfall is drawn from the allowance, once, up front.
+ */
+export async function buy(deps: V2Deps, s: Situation, usd: number) {
+  const need = floor2(Math.max(0, usd - s.cash));
+  const draw = need > 0 ? await s.venue.draw(s.ref, need) : null;
+  let left = usd;
+  const txs: string[] = [];
+  if (s.venue.bestAsk && s.venue.boardFill) {
+    try {
+      const ask = await s.venue.bestAsk(s.price * 0.998);
+      if (ask && ask.priceUsd < s.price) {
+        const take = floor2(Math.min(left, ask.remainingAsset * ask.priceUsd));
+        if (take > 0.01) {
+          txs.push(await s.venue.boardFill(s.ref, ask.id, take));
+          left = floor2(left - take);
+        }
+      }
+    } catch {
+      /* the pool is the fallback */
+    }
+  }
+  if (left > 0.01) txs.push(await s.venue.spot(s.ref, 'buy', left));
+  return { draw, tx: txs.join(',') };
+}
+
+/** Wrap an on-chain action: log the decision, run it, log the result; a chain error becomes a `refused` the elder can see. */
+export async function act(deps: V2Deps, s: Situation, decision: Record<string, unknown>, run: () => Promise<unknown>) {
+  await logTo(deps, s.node.name, 'decision', decision);
+  try {
+    const out = await run();
+    await logTo(deps, s.node.name, 'action', { ...decision, out: typeof out === 'string' ? out : undefined }, typeof out === 'string' ? out : undefined);
+  } catch (e) {
+    await logTo(deps, s.node.name, 'refused', { reason: 'rejected-on-chain', error: String(e).slice(0, 160), decision });
+  }
+}
+
+export const confident = (f: Forecast) => f.confidence >= MIN_CONFIDENCE;
