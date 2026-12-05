@@ -117,3 +117,10 @@ test('nextFocus picks the best branch topic of the desk, else the next query', (
   expect(nextFocus(tree, 'hbar-desk', new Set(), 'hbar etf', q)).toBe('hedera hbar');
   expect(nextFocus(tree, 'other-desk', new Set([b.name]), undefined, q)).toBe('hashgraph council');
 });
+
+test('fee HBAR does not count as holding the asset, and an open position counts even at zero equity', () => {
+  const n = { ...tree.nodes[N('perps')]!, lastActiveAt: 0, bornAt: 0 };
+  expect(isIdle(n, { hbar: 2.5 }, 86_400, 7200, 2)).toBe(true); // $2 is the fee float: only $0.5 above it
+  expect(isIdle(n, { hbar: 4 }, 86_400, 7200, 2)).toBe(false);
+  expect(isIdle(n, { perpHBAR: 0 }, 86_400, 7200, 0, true)).toBe(false); // a losing position reads equity 0
+});

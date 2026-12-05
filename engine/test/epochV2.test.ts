@@ -348,7 +348,7 @@ test('a trader with score below 0.2 for two epochs is reborn: position closed, h
   const n = tree().nodes[N('perps')]!;
   expect(n).toMatchObject({ status: 'active', generation: 1, rep: 1, score: 1, lowRepEpochs: 0 });
   expect(Object.keys(n.genome).sort()).toEqual(['cool', 'minConf', 'size']);
-  expect(calls.indexOf('close')).toBeLessThan(calls.indexOf('spot:sell:12'));
+  expect(calls.indexOf('close')).toBeLessThan(calls.indexOf('spot:sell:11.35')); // 12 less the $0.65 fee float
   expect(calls.indexOf('close')).toBeGreaterThanOrEqual(0);
   expect(calls).not.toContain(`deactivate:${addr('perps')}`);
   expect(s.cut).toContainEqual({ name: N('perps'), reason: 'low-score' });
@@ -390,4 +390,33 @@ test('a rebirth that fails on chain is logged and the trader is left unchanged',
 test('slow-write epochs put each trader generation in ENS', async () => {
   await runEpochV2(env.ctx, deps());
   expect(env.records[N('spot')]!.text!['hatchery.generation']).toBe('0');
+});
+
+test('fee HBAR on a Hedera trader does not keep it from being idle, and a losing perp position does', async () => {
+  hold[addr('spot')] = 0.5; // under the fee float (13 HBAR at $0.05 = $0.65)
+  pos[addr('perps')] = true; // open, equity 0
+  edit((t) => { for (const i of ['spot', 'perps', 'buyer']) t.nodes[N(i)]!.lastActiveAt = nowS() - 100; });
+  hold[addr('buyer')] = 5;
+  const s = await runEpochV2(env.ctx, { ...deps(), evolve: { probationSec: 0, probationEpochs: 0, idleSec: 60 } });
+  expect(s.cut).toEqual([{ name: N('spot'), reason: 'idle' }]);
+  expect(calls.filter((c) => c.startsWith('spot:sell'))).toEqual([]); // the fee float is not sold
+});
+
+test('with advanceEpoch off (a v1 epoch already advanced the counter) forecasts of the closing epoch are still scored', async () => {
+  edit((t) => { t.lastPrices = { HBAR: 0.05 }; t.epoch = 1; });
+  price = 0.06;
+  report(forecast(`news.intel.${D}`, 1, 0.9, 0));
+  const s = await runEpochV2(env.ctx, { ...deps(), advanceEpoch: false });
+  expect(s.reputations[`news.intel.${D}`]).toBeGreaterThan(1);
+});
+
+test('a trade made while the epoch runs keeps its lastActiveAt', async () => {
+  const later = nowS() + 1000;
+  const v = venue();
+  const realAllow = v.allow;
+  v.allow = async (a: string, usd: number) => { edit((t) => { t.nodes[N('spot')]!.lastActiveAt = later; t.nodes[N('spot')]!.lastActionAt = later; }); return realAllow(a as never, usd); };
+  edit((t) => { t.nodes[N('spot')]!.rep = 3; }); // its share grows, so the epoch writes its allowance
+  await runEpochV2(env.ctx, { ...deps(), venues: { hedera: v, sepolia: v } });
+  expect(tree().nodes[N('spot')]!.lastActiveAt).toBe(later);
+  expect(tree().nodes[N('spot')]!.lastActionAt).toBe(later);
 });

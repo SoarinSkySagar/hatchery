@@ -248,3 +248,13 @@ test('a durable researcher with a focus searches with it, and without it when th
   expect(await researchTick(deps, NEWS)).not.toBeNull();
   expect(queries).toEqual(['hedera hbar whale moves', 'hedera hbar']);
 });
+
+test('splitting a subtopic that is already a live branch leaves that branch alone', async () => {
+  reply({ direction: 1, confidence: 0.6, topic: 'etf', split: ['etf flows'] });
+  await researchTick(deps, NEWS);
+  const kid = Object.values(tree().nodes).find((n) => n.durable === false)!;
+  setNode(kid.name, { rep: 1.7, compute: 3 });
+  reply({ direction: 1, confidence: 0.6, topic: 'etf', split: ['etf flows'] });
+  await researchTick(deps, NEWS);
+  expect(tree().nodes[kid.name]).toMatchObject({ rep: 1.7, compute: 3 });
+});

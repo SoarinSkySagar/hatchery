@@ -16,7 +16,7 @@ export async function rebirthTrader(
   venues: Venues,
   tree: Tree,
   name: string,
-  o: { epoch: number; nowSec: number; stopped: boolean; deskMinConf: number },
+  o: { epoch: number; nowSec: number; stopped: boolean; deskMinConf: number; feeUsd?: number },
 ): Promise<{ generation: number; genome: Record<string, number>; parent: string; capital: number }> {
   const n = tree.nodes[name]!;
   const venue = venues[n.venue ?? 'hedera'];
@@ -24,7 +24,8 @@ export async function rebirthTrader(
   const asset = (tree.desks?.[n.team ?? ''] as { asset: 'ETH' | 'HBAR' } | undefined)?.asset ?? 'HBAR';
   if (n.instrument === 'perps' && (await venue.position(n.evmAddress, asset))) await venue.perpClose(ref, asset);
   const before = await venue.value(n.evmAddress);
-  const held = asset === 'HBAR' ? (before.parts.hbar ?? 0) : (before.parts.eth ?? 0);
+  // the fee float stays: selling it would turn fee money into trading capital (the epoch tops it up again)
+  const held = asset === 'HBAR' ? Math.max(0, (before.parts.hbar ?? 0) - (o.feeUsd ?? 0)) : (before.parts.eth ?? 0);
   if (held > 0.01) await venue.spot(ref, 'sell', floor2(held));
   const lev = n.instrument === 'perps' ? MAX_LEVERAGE : 1;
   if (o.stopped) {

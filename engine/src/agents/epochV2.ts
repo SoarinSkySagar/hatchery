@@ -7,6 +7,7 @@ import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
 import { deepestDepth, ensureBirth, EVOLVE_DEFAULTS, flowCompute, isIdle, nextFocus, pastProbation, rebirthResearcher, type EvolveOpts } from '../tree/evolve';
 import { rebirthTrader } from './rebirth';
+import { GAS_RESERVE_HBAR } from '../evm/venues';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
 import { MAX_LEVERAGE } from '../traders/common';
@@ -37,6 +38,8 @@ export interface EpochV2Deps {
   feedback?: FeedbackPort;
   /** Tree evolution: probation and idle limits (defaults: 1 h and 3 epochs, 2 h idle). */
   evolve?: Partial<EvolveOpts>;
+  /** HBAR a Hedera trader is topped up to for fees (default 15); it is not a position and a rebirth does not sell it. */
+  feeHbar?: number;
 }
 
 export type CutReason = 'low-rep' | 'low-score' | 'idle' | 'stopped';
@@ -95,6 +98,21 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
 
   // 0. Evolution bookkeeping: nodes from before evolution start their trial now, and a desk whose researchers were
   // pruned under the old rules gets them back (reborn in place), so no desk stays silent.
+  // Traders keep acting while the epoch runs (it takes minutes) and write these fields to the store; the epoch's own
+  // copy is older, so take the store's newer values before every save instead of overwriting them.
+  const save = () => {
+    const fresh = ctx.store.load()!;
+    for (const n of Object.values(tree.nodes)) {
+      const f = fresh.nodes[n.name];
+      if (n.role !== 'trader' || !f) continue;
+      n.lastActionAt = Math.max(n.lastActionAt ?? 0, f.lastActionAt ?? 0) || undefined;
+      if (!reborn.includes(n.name)) {
+        n.lastActiveAt = Math.max(n.lastActiveAt ?? 0, f.lastActiveAt ?? 0) || undefined;
+        n.orders = f.orders;
+      }
+    }
+    ctx.store.save(tree);
+  };
   ensureBirth(tree, epoch, now());
   const teams = new Set(desks.map((d) => d.team));
   for (const n of Object.values(tree.nodes)) {
@@ -104,7 +122,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     reborn.push(n.name);
     await ctx.log({ agent: n.name, kind: 'reborn', ts: now(), data: { generation: n.generation, focus, reason: 'revived' } });
   }
-  ctx.store.save(tree);
+  save();
 
   phase('1 values');
   // 1. Value every active trader
@@ -155,7 +173,9 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       // quiet (or a branch that survived) must not be scored again on an old call.
       for (const m of await ctx.hedera.readMessages(intel.topics.reports, 0)) {
         const f = Forecast.safeParse(m.json);
-        if (f.success && f.data.by !== intel.name && f.data.epoch === tree.epoch) latest.set(f.data.by, f.data);
+        // researchers stamp the counter as it was during the epoch: one below the epoch being closed (also when a v1
+        // epoch already advanced the counter and this one runs with advanceEpoch off)
+        if (f.success && f.data.by !== intel.name && f.data.epoch === epoch - 1) latest.set(f.data.by, f.data);
       }
       for (const [by, f] of latest) {
         const n = tree.nodes[by];
@@ -211,16 +231,22 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   // mutated variant. One at a time: a stopped trader's re-registration is a root write that must stay in nonce order.
   for (const d of desks) {
     const minConf = deskSpec(d.team!).trading?.minConfidence ?? 0.55;
+    const asset = deskSpec(d.team!).asset;
     const slot = Object.values(tree.nodes).filter((n) => n.parent === d.name && n.role === 'trader' && n.instrument && (n.status === 'active' || n.status === 'stopped'));
     for (const n of slot) {
+      const feeUsd = (n.venue ?? 'hedera') === 'hedera' ? Math.max(0, (deps.feeHbar ?? 15) - GAS_RESERVE_HBAR) * (prices.HBAR ?? 0) : 0;
+      const idle = async () => {
+        const open = n.instrument === 'perps' ? !!(await venues[n.venue ?? 'hedera'].position(n.evmAddress, asset).catch(() => true)) : false;
+        return isIdle(n, parts[n.name] ?? {}, now(), evo.idleSec, feeUsd, open);
+      };
       const reason: CutReason | null = n.status === 'stopped' ? 'stopped'
         : !pastProbation(n, epoch, now(), evo) ? null
           : (n.lowRepEpochs ?? 0) >= 2 ? 'low-score'
-            : isIdle(n, parts[n.name] ?? {}, now(), evo.idleSec) ? 'idle' : null;
+            : (await idle()) ? 'idle' : null;
       if (!reason) continue;
       const was = { rep: n.rep, score: n.score, epochsAlive: epoch - (n.bornEpoch ?? epoch), generation: n.generation };
       try {
-        const r = await rebirthTrader(ctx, venues, tree, n.name, { epoch, nowSec: now(), stopped: reason === 'stopped', deskMinConf: minConf });
+        const r = await rebirthTrader(ctx, venues, tree, n.name, { epoch, nowSec: now(), stopped: reason === 'stopped', deskMinConf: minConf, feeUsd });
         values[n.name] = r.capital;
         cut.push({ name: n.name, reason });
         reborn.push(n.name);
@@ -232,7 +258,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       }
     }
   }
-  ctx.store.save(tree);
+  save();
 
   phase('6 manager rep');
   // 6. Manager reputation: the mean of what they manage
@@ -329,7 +355,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   tree.risk = risk;
   tree.lastPrices = { ...tree.lastPrices, ...prices };
   tree.epoch = epoch;
-  ctx.store.save(tree);
+  save();
 
   phase('ens writes');
   if (deps.writeEns !== false && !deps.skipSlowWrites) {

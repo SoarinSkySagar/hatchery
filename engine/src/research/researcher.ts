@@ -106,7 +106,8 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
     if (verdict) ({ direction, confidence } = verdict);
   }
 
-  const splits = Array.isArray(parsed.split) ? parsed.split.filter((x): x is string => typeof x === 'string' && slug(x) !== '') : [];
+  // a subtopic that is already a live branch under this node is left alone (a surviving branch keeps its reputation)
+  const splits = Array.isArray(parsed.split) ? parsed.split.filter((x): x is string => typeof x === 'string' && slug(x) !== '' && tree.nodes[`${label(x)}.${name}`]?.status !== 'active') : [];
   if (splits.length > 0 && splits.length <= spec.intel.fanout) {
     const t3 = ctx.store.load()!;
     if (!alive(t3, name)) return null;

@@ -65,9 +65,14 @@ export function seedFor(name: string, epoch: number): number {
   return h;
 }
 
-/** Holding a position, the asset (over $1: fee HBAR is not a position) or a queued order is activity. */
-export function isIdle(n: AgentNode, parts: Record<string, number>, nowSec: number, idleSec: number): boolean {
-  if ((parts.hbar ?? 0) + (parts.eth ?? 0) > 1) return false;
+/**
+ * Holding a position, the asset or a queued order is activity. `feeUsd` is the HBAR a Hedera trader keeps for fees
+ * (topped up every epoch): only the asset above it counts, plus $1 of slack. `hasPosition` is an open perp position,
+ * which counts even when it is losing (its equity then reads 0).
+ */
+export function isIdle(n: AgentNode, parts: Record<string, number>, nowSec: number, idleSec: number, feeUsd = 0, hasPosition = false): boolean {
+  if (hasPosition) return false;
+  if (Math.max(0, (parts.hbar ?? 0) - feeUsd) + (parts.eth ?? 0) > 1) return false;
   if ((parts.perpETH ?? 0) + (parts.perpHBAR ?? 0) > 0) return false;
   if (n.orders?.length) return false;
   return nowSec - (n.lastActiveAt ?? n.bornAt ?? nowSec) >= idleSec;
