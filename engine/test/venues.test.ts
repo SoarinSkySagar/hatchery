@@ -66,3 +66,9 @@ test('bestAsk returns the cheapest open, unexpired tETH-for-tUSD order at or bel
   expect(await s.bestAsk!(1600)).toEqual({ id: 2n, priceUsd: 1400, remainingAsset: 2 });
   expect(await s.bestAsk!(1399)).toBeNull();
 });
+
+test('depthUsd reports the quote-side liquidity so traders can cap trade size', async () => {
+  const s = makeVenue('hedera', io({ poolDepth: async () => 13n * 10n ** 18n }));
+  expect(await s.depthUsd!()).toBe(13);
+  expect(makeVenue('hedera', io()).depthUsd).toBeUndefined();
+});

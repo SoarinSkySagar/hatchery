@@ -4,6 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { clientFor } from '../hedera/client';
 import { createFleet, loadFleetConfig } from './fleet';
+import { readUniswapPool } from './poolState';
 import { hAbi, hederaPublic, hederaWallet, loadHederaConfig } from './hederaEvm';
 import { withTxRetry } from './retry';
 
@@ -40,6 +41,8 @@ export interface ChainIO {
   /** Open orders on the board (newest first, at most `limit`). */
   boardOrders?(limit: number): Promise<{ id: bigint; sell: Hex; buy: Hex; remaining: bigint; price1e18: bigint; expiry: bigint; open: boolean }[]>;
   boardTokens?: { asset: Hex; usd: Hex };
+  /** Quote-side (tUSD) liquidity of the spot pool, in tUSD wei. */
+  poolDepth?(): Promise<bigint>;
   perpPosition?(addr: Hex, asset: Asset): Promise<{ isLong: boolean; margin: bigint; size: bigint } | null>;
   write: {
     approveTrader(addr: Hex, usdWei: bigint): Promise<string>;
@@ -68,6 +71,8 @@ export interface VenuePort {
   spot(t: TraderRef, side: 'buy' | 'sell', usd: number): Promise<string>;
   perpOpen(t: TraderRef, asset: Asset, isLong: boolean, marginUsd: number, leverage: number): Promise<string>;
   perpClose(t: TraderRef, asset: Asset): Promise<string>;
+  /** Quote-side liquidity (USD) behind spot trades here, to cap trade size. */
+  depthUsd?(): Promise<number>;
   /** Cheapest open board order selling the asset for tUSD at or below `maxPriceUsd` (tUSD per unit), if the venue has a board. */
   bestAsk?(maxPriceUsd: number): Promise<{ id: bigint; priceUsd: number; remainingAsset: number } | null>;
   /** Fill part of a board order paying `usd` tUSD. */
@@ -110,6 +115,7 @@ export function makeVenue(kind: VenueKind, io: ChainIO): VenuePort {
       if (kind === 'sepolia') throw new Error('no perps on sepolia');
       return io.write.perpClose(t, a);
     },
+    ...(io.poolDepth ? { depthUsd: async () => fromWei(await io.poolDepth!()) } : {}),
     ...(kind === 'sepolia' && io.boardOrders && io.boardTokens && io.write.boardFill
       ? {
           async bestAsk(maxPriceUsd: number) {
@@ -205,6 +211,7 @@ export function hederaIO(env: Record<string, string>): ChainIO {
     eth: async () => 0n,
     allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [root.address, addr]),
     perpEquity: (addr, a) => read<bigint>(cfg.perp, PERP, 'equityOf', [addr, assetId(a)]),
+    poolDepth: () => read<bigint>(cfg.amm, AMM, 'reserveUsd'),
     perpPosition: async (addr, a) => {
       const [isLong, margin, size] = await read<[boolean, bigint, bigint, bigint]>(cfg.perp, PERP, 'positionOf', [addr, assetId(a)]);
       return { isLong, margin, size };
@@ -274,6 +281,7 @@ export function sepoliaIO(env: Record<string, string>): ChainIO {
       return { price1e8: p, updatedAt: at };
     },
     nativeWei: async () => 0n,
+    poolDepth: async () => BigInt(Math.floor((await readUniswapPool(pub, (cfg as unknown as { poolManager: Hex }).poolManager, fleet.poolKey, usdIs0)).quote * 1e18)),
     usd: (addr) => read<bigint>(cfg.tUSD, ERC20, 'balanceOf', [addr]),
     eth: (addr) => read<bigint>(cfg.tETH, ERC20, 'balanceOf', [addr]),
     allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [root.address, addr]),

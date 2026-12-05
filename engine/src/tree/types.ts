@@ -57,6 +57,8 @@ export interface AgentNode {
   risk?: RiskState;
   /** Capital value at the last epoch, for the epoch's return. */
   lastValue?: number;
+  /** Unix seconds of the trader's last executed action (for its cooldown). */
+  lastActionAt?: number;
   /** HCS-10 gate: connections other agents opened with us. */
   connections?: { id: number; topic: string; account: string; inboundTopic: string }[];
   /** Buyer trader: conditional orders waiting for their price. */

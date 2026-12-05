@@ -5,6 +5,7 @@ import { hederaTestnet, sepolia } from 'viem/chains';
 import { createFleet, loadFleetConfig } from '../evm/fleet';
 import { hAbi, HASHIO, loadHederaConfig } from '../evm/hederaEvm';
 import { withTxRetry } from '../evm/retry';
+import { readUniswapPool } from '../evm/poolState';
 import type { Asset, Chain, KeeperChains, PoolPort } from './keeper';
 
 const ORACLE_ABI = hAbi('MirrorOracle');
@@ -34,20 +35,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
     name: 'uniswap-v4 tETH/tUSD',
     asset: 'ETH',
     async read() {
-      const key = fleet.poolKey;
-      const poolId = keccak256(encodeAbiParameters(
-        [{ type: 'address' }, { type: 'address' }, { type: 'uint24' }, { type: 'int24' }, { type: 'address' }],
-        [key.currency0, key.currency1, key.fee, key.tickSpacing, key.hooks],
-      ));
-      const state = BigInt(keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [poolId, 6n])));
-      const slot0 = BigInt(await sPub.readContract({ address: scfg.poolManager, abi: EXTSLOAD, functionName: 'extsload', args: [toHex(state, { size: 32 })] }));
-      const liq = BigInt(await sPub.readContract({ address: scfg.poolManager, abi: EXTSLOAD, functionName: 'extsload', args: [toHex(state + 3n, { size: 32 })] }));
-      const sqrtP = Number(slot0 & ((1n << 160n) - 1n)) / Q96; // sqrt(token1 per token0)
-      const L = Number(liq & ((1n << 128n) - 1n)) / 1e18;
-      const x0 = L / sqrtP; // token0 virtual reserve
-      const y1 = L * sqrtP; // token1 virtual reserve
-      const [usd, eth] = usdIs0 ? [x0, y1] : [y1, x0];
-      return { price: usd / eth, base: eth, quote: usd, fee: scfg.fee / 1e6 };
+      return readUniswapPool(sPub, scfg.poolManager, fleet.poolKey, usdIs0);
     },
     async trade(side, amountIn) {
       // buy-base = tUSD in; sell-base = tETH in

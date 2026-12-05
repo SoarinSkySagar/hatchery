@@ -19,6 +19,8 @@ export class Runner {
   private timers: ReturnType<typeof setInterval>[] = [];
   private busy = new Set<string>();
   private elder: Elder;
+  /** Seconds a v2 trader waits between actions. */
+  cooldownSec = 600;
 
   constructor(ctx: EngineCtx, llm: Llm, registry: BlockRegistry, private venues?: Record<'hedera' | 'sepolia', VenuePort>, private ensQueue?: EnsQueue) {
     this.deps = { ctx, llm, registry, cursors: new Map(), halted: new Map() };
@@ -32,7 +34,7 @@ export class Runner {
     if (!node || this.busy.has(name)) return;
     this.busy.add(name);
     try {
-      const v2 = this.venues ? { ...this.deps, venues: this.venues } : null;
+      const v2 = this.venues ? { ...this.deps, venues: this.venues, cooldownSec: this.cooldownSec } : null;
       if (v2 && node.role === 'researcher') await researchTick({ ctx: this.deps.ctx, llm: this.deps.llm, epoch: tree!.epoch, ensQueue: this.ensQueue }, name);
       else if (v2 && node.role === 'intel') await intelTick(v2, name);
       else if (v2 && node.role === 'desk') await deskTick(v2, name);
@@ -52,10 +54,11 @@ export class Runner {
   }
 
   /** Start a timer per live utility, lead and trader. Utilities follow their stack's `every`; others poll every 15 s. */
-  start(): void {
+  start(onlyTeams?: string[]): void {
     const tree = this.deps.ctx.store.load();
     if (!tree) throw new Error('tree not initialised');
     for (const n of Object.values(tree.nodes)) {
+      if (onlyTeams && n.team && !onlyTeams.includes(n.team)) continue; // e.g. leave the old v1 teams alone
       if (n.status !== 'active' || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher', 'embassy', 'scout', 'purse'].includes(n.role)) continue;
       if (n.durable === false) continue; // task nodes are ticked by their durable host's schedule below
       const every = n.role === 'utility' ? seconds(tree.stacks?.[n.team ?? '']?.utility.every ?? '60s')

@@ -17,8 +17,9 @@ import {MockERC20} from "../src/mocks/MockERC20.sol";
 /// A full-range tUSD/tETH pool on the FleetGuard hook, started at the real price, so the mirror keeper can move it
 /// anywhere (pure x*y=k). INIT_TICK = round(ln(price token1/token0) / ln(1.0001)) to a multiple of 200.
 contract CreateMirrorPool is Script {
-    int24 constant SPACING = 200;
-    uint24 constant FEE = 10000;
+    // fee tier and spacing from the environment (default: the realistic 0.30 % / 60)
+    int24 SPACING;
+    uint24 FEE;
 
     PoolKey key;
     IPositionManager pm;
@@ -26,6 +27,8 @@ contract CreateMirrorPool is Script {
     address me;
 
     function run() external {
+        SPACING = int24(vm.envOr("TICK_SPACING", int256(60)));
+        FEE = uint24(vm.envOr("FEE", uint256(3000)));
         string memory cfg = vm.readFile("../config/sepolia.json");
         key = PoolKey(
             Currency.wrap(vm.parseJsonAddress(cfg, ".currency0")),

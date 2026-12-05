@@ -7,11 +7,16 @@ import type { AgentNode } from '../tree/types';
 
 export interface V2Deps extends AgentDeps {
   venues: Record<'hedera' | 'sepolia', VenuePort>;
+  /** Minimum seconds between a trader's actions (0 = none; the runner sets 600). */
+  cooldownSec?: number;
 }
 
 /** Minimum confidence to act (spec 8). */
 export const MIN_CONFIDENCE = 0.55;
 export const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
+/** Smallest trade worth making, and the share of venue depth one trade may use (about 1 % price impact). */
+export const MIN_TRADE_USD = 0.05;
+export const MAX_DEPTH_SHARE = 0.01;
 
 export interface Situation {
   node: AgentNode;
@@ -26,6 +31,10 @@ export interface Situation {
   remaining: number;
   /** How much may be put at risk now (CPPI x tree risk factor). */
   E: number;
+  /** The most one trade may be: 1 % of the venue's depth, so slippage cannot eat the edge (Infinity if unknown). */
+  maxTrade: number;
+  /** True while the trader is inside its cooldown after its last action. */
+  cooling: boolean;
 }
 
 export const nameOf = (n: AgentNode) => n.name;
@@ -48,6 +57,8 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
     return null;
   }
   const rho = tree.risk?.rho ?? 1;
+  const depth = venue.depthUsd ? await venue.depthUsd().catch(() => null) : null;
+  const cooling = (deps.cooldownSec ?? 0) > 0 && Math.floor(Date.now() / 1000) - (node.lastActionAt ?? 0) < (deps.cooldownSec ?? 0);
   const key = deps.ctx.store.keys.get(name);
   return {
     node, venue, asset: spec.asset, price: p.price, V: val.usd,
@@ -55,6 +66,8 @@ export async function situation(deps: V2Deps, name: string): Promise<Situation |
     holdings: spec.asset === 'HBAR' ? (val.parts.hbar ?? 0) : (val.parts.eth ?? 0),
     remaining: await venue.remaining(node.evmAddress),
     E: exposure(node.risk, val.usd, rho),
+    maxTrade: depth ? depth * MAX_DEPTH_SHARE : Infinity,
+    cooling,
     ref: { key: key.toStringRaw(), address: node.evmAddress, account: node.hederaAccountId },
   };
 }
@@ -92,9 +105,19 @@ export async function act(deps: V2Deps, s: Situation, decision: Record<string, u
   try {
     const out = await run();
     await logTo(deps, s.node.name, 'action', { ...decision, out: typeof out === 'string' ? out : undefined }, typeof out === 'string' ? out : undefined);
+    const t = deps.ctx.store.load()!;
+    t.nodes[s.node.name]!.lastActionAt = Math.floor(Date.now() / 1000);
+    deps.ctx.store.save(t);
   } catch (e) {
     await logTo(deps, s.node.name, 'refused', { reason: 'rejected-on-chain', error: String(e).slice(0, 160), decision });
   }
 }
 
 export const confident = (f: Forecast) => f.confidence >= MIN_CONFIDENCE;
+
+/** Common gate: confident enough and not cooling down. Logs why when not. */
+export async function ready(deps: V2Deps, s: Situation, f: Forecast): Promise<boolean> {
+  if (!confident(f)) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'low-confidence' }); return false; }
+  if (s.cooling) { await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'cooldown' }); return false; }
+  return true;
+}

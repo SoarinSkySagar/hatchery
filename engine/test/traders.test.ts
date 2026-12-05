@@ -48,6 +48,7 @@ beforeEach(async () => {
 });
 
 test('spot buys on a confident up forecast, drawing from the allowance first', async () => {
+  v.holdings = 0;
   brief(forecast(1, 0.8));
   await traderV2Tick(deps, T('spot'));
   expect(v.calls).toEqual(['draw:16', 'spot:buy:16']); // exposure 20 x confidence 0.8
@@ -79,6 +80,7 @@ test('no action below 0.55 confidence', async () => {
 });
 
 test('trader refuses when the oracle is stale', async () => {
+  v.holdings = 0;
   v.stale = true;
   brief(forecast(1, 0.9));
   await traderV2Tick(deps, T('spot'));
@@ -87,6 +89,7 @@ test('trader refuses when the oracle is stale', async () => {
 });
 
 test('exposure shrinks with the tree risk factor', async () => {
+  v.holdings = 0;
   const t = tree(); t.risk = { rho: 0.5, cleanEpochs: 0 }; env.ctx.store.save(t);
   brief(forecast(1, 1));
   await traderV2Tick(deps, T('spot'));
@@ -111,6 +114,7 @@ test('perps holds an open position that already points the right way', async () 
 });
 
 test('buyer places a conditional order and fires it when the price crosses', async () => {
+  v.holdings = 0;
   brief(forecast(1, 0.8));
   await traderV2Tick(deps, T('buyer'));
   expect(v.calls).toEqual([]);
@@ -124,6 +128,7 @@ test('buyer places a conditional order and fires it when the price crosses', asy
 });
 
 test('a failed on-chain action is logged as rejected-on-chain, not thrown', async () => {
+  v.holdings = 0;
   const bad = venue(); bad.spot = async () => { throw new Error('AMOUNT_EXCEEDS_ALLOWANCE'); };
   deps.venues.hedera = bad;
   brief(forecast(1, 0.9));
@@ -132,6 +137,7 @@ test('a failed on-chain action is logged as rejected-on-chain, not thrown', asyn
 });
 
 test('a paused or exited trader does not act', async () => {
+  v.holdings = 0;
   cmd('pause');
   brief(forecast(1, 0.9));
   await traderV2Tick(deps, T('spot'));
@@ -164,6 +170,7 @@ void vi;
 
 // ---- order board (spec 7.3): the buyer takes a cheaper order from another agent before using the pool ----
 test('buy prefers a cheaper board order and uses the pool only for the rest', async () => {
+  v.holdings = 0;
   const bv = venue() as unknown as Record<string, unknown>;
   bv.bestAsk = async () => ({ id: 7n, priceUsd: 0.045, remainingAsset: 200 }); // 200 units at 0.045 = $9 available
   bv.boardFill = async (_t: unknown, id: bigint, usd: number) => { v.calls.push(`board:${id}:${usd}`); return 'tx'; };
@@ -174,6 +181,7 @@ test('buy prefers a cheaper board order and uses the pool only for the rest', as
 });
 
 test('a board order dearer than the pool is ignored', async () => {
+  v.holdings = 0;
   const bv = venue() as unknown as Record<string, unknown>;
   bv.bestAsk = async () => null; // the venue only returns asks at or below the limit it is given
   bv.boardFill = async () => { throw new Error('must not be called'); };
@@ -184,6 +192,7 @@ test('a board order dearer than the pool is ignored', async () => {
 });
 
 test('a board failure falls back to the pool instead of failing the trade', async () => {
+  v.holdings = 0;
   const bv = venue() as unknown as Record<string, unknown>;
   bv.bestAsk = async () => ({ id: 1n, priceUsd: 0.04, remainingAsset: 1000 });
   bv.boardFill = async () => { throw new Error('order expired'); };
@@ -191,4 +200,62 @@ test('a board failure falls back to the pool instead of failing the trade', asyn
   brief(forecast(1, 0.8));
   await traderV2Tick(deps, T('spot'));
   expect(v.calls).toEqual(['draw:16', 'spot:buy:16']);
+});
+
+// ---- sizing toward a target, depth cap and cooldown (found while preparing the live earning test) ----
+test('spot does not pile on: with its target already held it buys nothing more', async () => {
+  v.holdings = 16; // target for 0.8 confidence at exposure 20 is 16
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual([]);
+});
+
+test('spot buys only the gap to its target', async () => {
+  v.holdings = 10;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual(['draw:6', 'spot:buy:6']);
+});
+
+test('trade size is capped at 1 % of the venue depth so slippage cannot eat the edge', async () => {
+  v.holdings = 0;
+  const dv = venue() as unknown as Record<string, unknown>;
+  dv.depthUsd = async () => 700; // 1 % = $7
+  deps.venues.hedera = dv as unknown as VenuePort;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual(['draw:7', 'spot:buy:7']);
+});
+
+test('a shallow venue means tiny trades or none: below $0.05 nothing is traded', async () => {
+  v.holdings = 0;
+  const dv = venue() as unknown as Record<string, unknown>;
+  dv.depthUsd = async () => 4; // 1 % = $0.04
+  deps.venues.hedera = dv as unknown as VenuePort;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual([]);
+});
+
+test('cooldown: after acting a trader waits before acting on the next brief', async () => {
+  v.holdings = 0;
+  deps.cooldownSec = 600;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual(['draw:16', 'spot:buy:16']);
+  v.calls.length = 0; v.holdings = 0;
+  brief(forecast(1, 0.9));
+  await traderV2Tick(deps, T('spot'));
+  expect(v.calls).toEqual([]);
+  expect(env.logs.filter((l) => l.kind === 'decision').pop()!.data).toMatchObject({ action: 'none', reason: 'cooldown' });
+});
+
+test('perps also respects the cooldown', async () => {
+  deps.cooldownSec = 600;
+  brief(forecast(-1, 0.8));
+  await traderV2Tick(deps, T('perps'));
+  v.calls.length = 0;
+  brief(forecast(1, 0.8));
+  await traderV2Tick(deps, T('perps'));
+  expect(v.calls).toEqual([]);
 });

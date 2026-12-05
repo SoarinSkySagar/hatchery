@@ -1,10 +1,10 @@
 import { logTo } from '../agents/common';
 import type { Forecast } from '../messages/schema';
-import { act, confident, floor2, type Situation, type V2Deps } from './common';
+import { act, floor2, ready, type Situation, type V2Deps } from './common';
 
 /** Long on an up forecast, short on a down one. Notional = exposure x confidence, leverage = 1 + 2 x confidence (max 3). */
 export async function perpsAct(deps: V2Deps, s: Situation, f: Forecast): Promise<void> {
-  if (!confident(f)) return void (await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'low-confidence' }));
+  if (!(await ready(deps, s, f))) return;
   const wantLong = f.direction === 1;
   const pos = await s.venue.position(s.node.evmAddress, s.asset);
   if (pos && pos.isLong === wantLong) return void (await logTo(deps, s.node.name, 'decision', { action: 'none', reason: 'holding' }));
