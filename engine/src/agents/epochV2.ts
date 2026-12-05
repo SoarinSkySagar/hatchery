@@ -5,6 +5,7 @@ import type { EngineCtx } from '../tree/ports';
 import type { EnsQueue } from '../tree/ensQueue';
 import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
+import { deepestDepth, flowCompute } from '../tree/evolve';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
 import { MAX_LEVERAGE } from '../traders/common';
@@ -50,6 +51,10 @@ export interface EpochV2Summary {
   closed: string[];
   /** Trader name -> feedback transaction, or 'failed'. */
   feedback: Record<string, string>;
+  /** Task nodes that forecast well and live on into the next epoch. */
+  survived: string[];
+  /** Depth of the deepest active node after the epoch. */
+  deepest: number;
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 1);
@@ -101,6 +106,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   phase('4 forecasts');
   // 4. Forecasts scored against the real price move since the last epoch
   const prices: Partial<Record<'ETH' | 'HBAR', number>> = {};
+  const reportedNow = new Set<string>();
   for (const d of desks) {
     const spec = tree.desks![d.team!] as { asset: 'ETH' | 'HBAR' };
     const venue = venues[d.venue ?? 'hedera'];
@@ -111,13 +117,16 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     if (before && intel?.topics.reports) {
       const up = now_ > before;
       const latest = new Map<string, Forecast>();
+      // Only forecasts made in the epoch that is closing: the topic is read from the start, and a node that went
+      // quiet (or a branch that survived) must not be scored again on an old call.
       for (const m of await ctx.hedera.readMessages(intel.topics.reports, 0)) {
         const f = Forecast.safeParse(m.json);
-        if (f.success && f.data.by !== intel.name) latest.set(f.data.by, f.data);
+        if (f.success && f.data.by !== intel.name && f.data.epoch === tree.epoch) latest.set(f.data.by, f.data);
       }
       for (const [by, f] of latest) {
         const n = tree.nodes[by];
         if (n) n.rep = forecastRep(n.rep ?? 1, brier(f.direction, f.confidence, up));
+        reportedNow.add(by);
       }
     }
   }
@@ -148,7 +157,14 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       closed.push(n.name);
     }
   }
-  for (const d of desks) for (const gone of retireTaskNodes(tree, d.name)) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
+  // Task nodes that reported this epoch and beat a coin flip live on (and may split again); the rest are retired
+  const survived = Object.values(tree.nodes)
+    .filter((n) => n.durable === false && n.role === 'researcher' && n.status === 'active' && reportedNow.has(n.name) && (n.rep ?? 1) >= 1)
+    .map((n) => n.name);
+  const keep = new Set(survived);
+  for (const d of desks) for (const gone of retireTaskNodes(tree, d.name, keep)) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
+  const kept = survived.filter((n) => tree.nodes[n]!.status === 'active');
+  for (const n of kept) await ctx.log({ agent: n, kind: 'survived', ts: now(), data: { rep: tree.nodes[n]!.rep, depth: tree.nodes[n]!.depth } });
 
   phase('6 manager rep');
   // 6. Manager reputation: the mean of what they manage
@@ -231,7 +247,8 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   for (const d of desks) {
     const rs = Object.values(tree.nodes).filter((n) => n.role === 'researcher' && n.durable !== false && n.status === 'active' && n.team === d.team);
     const rsShare = splitByReputation(rs.map((r) => ({ id: r.name, rep: r.rep ?? 1 })), deskCompute[d.name]!, 4);
-    for (const r of rs) { r.compute = rsShare[r.name]!; compute[r.name] = rsShare[r.name]!; }
+    // each researcher shares its compute with the branches that survived below it, by reputation, all the way down
+    for (const r of rs) flowCompute(tree, r.name, rsShare[r.name]!, compute);
   }
 
   phase('8 risk');
@@ -278,7 +295,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
 
   phase('done');
   const reputations = Object.fromEntries(Object.values(tree.nodes).filter((n) => n.rep !== undefined).map((n) => [n.name, n.rep!]));
-  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, flows, compute, stopped, tookProfit, closed, feedback };
+  const summary: EpochV2Summary = { epoch, rho: risk.rho, values, returns, reputations, money, flows, compute, stopped, tookProfit, closed, feedback, survived: kept, deepest: deepestDepth(tree) };
   await ctx.log({ agent: tree.root, kind: 'realloc', ts: now(), data: { epoch, rho: risk.rho, money, compute, stopped, closed } });
   return summary;
 }

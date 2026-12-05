@@ -20,7 +20,7 @@ export interface ResearchDeps {
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
-const label = (s: string) => slug(s).replace(/ /g, '-').slice(0, 24) || 'topic';
+const label = (s: string) => slug(s).replace(/ /g, '-').slice(0, 16).replace(/-+$/, '') || 'topic';
 const now = () => Math.floor(Date.now() / 1000);
 
 function queueName(deps: ResearchDeps, n: AgentNode, desk: string) {
@@ -59,7 +59,7 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   const tree0 = ctx.store.load()!;
   const node0 = tree0.nodes[name];
   if (!node0 || node0.status !== 'active' || (node0.compute ?? 0) < 1) return null;
-  const spec = tree0.desks?.[node0.team ?? ''] as { asset: 'ETH' | 'HBAR'; intel: { priceContext?: boolean; maxDepth: number; fanout: number; debate: boolean; queries: string[] } } | undefined;
+  const spec = tree0.desks?.[node0.team ?? ''] as { asset: 'ETH' | 'HBAR'; intel: { priceContext?: boolean; fanout: number; debate: boolean; queries: string[] } } | undefined;
   const source = node0.source ?? (node0.topic === 'news' || node0.topic === 'social' ? node0.topic : undefined);
   if (!spec || !source) return null;
 
@@ -90,15 +90,12 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   if ((direction !== 1 && direction !== -1) || typeof confidence !== 'number' || !Number.isFinite(confidence)) return null;
   confidence = Math.min(1, Math.max(0, confidence));
 
-  // Limits live here, not in the model: depth, fanout, compute
+  // Limits live here, not in the model: fanout and compute (there is no depth limit: compute is earned by reputation)
   const tree = ctx.store.load()!;
   // The model call takes seconds; an epoch may have retired this task node meanwhile. Its result is then dropped.
   const node = tree.nodes[name];
   if (!node || node.status !== 'active') return null;
-  const depth = node.depth ?? 0;
-  const canGrow = depth < spec.intel.maxDepth;
-
-  if (canGrow && spec.intel.debate && typeof parsed.debate === 'string' && parsed.debate.length <= 200 && (node.compute ?? 0) >= 3 && spend(ctx, name, 3)) {
+  if (spec.intel.debate && typeof parsed.debate === 'string' && parsed.debate.length <= 200 && (node.compute ?? 0) >= 3 && spend(ctx, name, 3)) {
     const verdict = await runDebate(llm, parsed.debate, items.map((i) => i.title).join(' | '));
     const t2 = ctx.store.load()!;
     if (!alive(t2, name)) return null;
@@ -108,7 +105,7 @@ export async function researchTick(deps: ResearchDeps, name: string): Promise<Fo
   }
 
   const splits = Array.isArray(parsed.split) ? parsed.split.filter((x): x is string => typeof x === 'string' && slug(x) !== '') : [];
-  if (canGrow && splits.length > 0 && splits.length <= spec.intel.fanout) {
+  if (splits.length > 0 && splits.length <= spec.intel.fanout) {
     const t3 = ctx.store.load()!;
     if (!alive(t3, name)) return null;
     const host = t3.nodes[name]!;

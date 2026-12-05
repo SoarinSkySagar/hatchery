@@ -45,6 +45,8 @@ export type Decision = z.infer<typeof Decision>;
 export const LOG_KINDS = [
   'decision', 'action', 'refused', 'report', 'report-rejected', 'brief',
   'spawn', 'prune', 'realloc', 'finding', 'intervention',
+  // tree evolution
+  'cut', 'reborn', 'survived',
 ] as const;
 
 export const LogEntry = z
@@ -87,7 +89,7 @@ export const Forecast = z
     horizon: z.literal('epoch'),
     topic: z.string().regex(/^[a-z0-9 -]{1,48}$/),
     sourceHashes: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10),
-    by: z.string().min(1).max(160),
+    by: z.string().min(1).max(512), // branches have no depth limit, so names grow
     epoch: z.number().int().nonnegative(),
     ts: z.number().int().nonnegative(),
   })

@@ -37,11 +37,18 @@ export function createTaskNode(
   return node;
 }
 
-/** Retire every task node hosted (directly or deeper) under `hostName`; durable nodes are left alone. */
-export function retireTaskNodes(tree: Tree, hostName: string): string[] {
+/**
+ * Retire every task node hosted (directly or deeper) under `hostName`, except those in `keep`; durable nodes are left
+ * alone. A kept node goes too when a task node above it is retired, so a branch never hangs off a dead parent.
+ */
+export function retireTaskNodes(tree: Tree, hostName: string, keep: Set<string> = new Set()): string[] {
+  const kept = (n: AgentNode): boolean => {
+    for (let x: AgentNode | undefined = n; x && x.durable === false; x = x.parent ? tree.nodes[x.parent] : undefined) if (!keep.has(x.name)) return false;
+    return true;
+  };
   const retired: string[] = [];
   for (const n of Object.values(tree.nodes)) {
-    if (n.durable === false && n.status !== 'pruned' && n.name.endsWith(`.${hostName}`)) {
+    if (n.durable === false && n.status !== 'pruned' && n.name.endsWith(`.${hostName}`) && !kept(n)) {
       n.status = 'pruned';
       retired.push(n.name);
     }

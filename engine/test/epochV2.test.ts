@@ -252,3 +252,48 @@ test('hedera and sepolia trader steps run side by side, each chain in order', as
   expect(log.filter((x) => x.startsWith('hedera'))).toHaveLength(2);
   expect(log.indexOf('sepolia:end')).toBeGreaterThan(log.findIndex((x) => x.startsWith('hedera')));
 });
+
+const task = (host: string, label: string) => { const t = tree(); const n = createTaskNode(t, t.nodes[host]!, label, 'researcher', { topic: label }); env.ctx.store.save(t); return n.name; };
+const report = (...fs: Forecast[]) => { const intel = tree().nodes[`intel.${D}`]!; env.topics.set(intel.topics.reports!, [...(env.topics.get(intel.topics.reports!) ?? []), ...fs]); };
+
+test('a task node that reported this epoch with rep >= 1 survives and keeps a compute share; others are retired', async () => {
+  edit((t) => { t.lastPrices = { HBAR: 0.05 }; });
+  price = 0.06; // up
+  const good = task(`news.intel.${D}`, 'good'), bad = task(`news.intel.${D}`, 'bad'), quiet = task(`news.intel.${D}`, 'quiet');
+  report(forecast(good, 1, 0.8), forecast(bad, -1, 0.8));
+  const s = await runEpochV2(env.ctx, deps());
+  expect(tree().nodes[good]!.status).toBe('active');
+  expect(tree().nodes[bad]!.status).toBe('pruned');
+  expect(tree().nodes[quiet]!.status).toBe('pruned');
+  expect(s.survived).toEqual([good]);
+  expect(s.compute[good]).toBeGreaterThan(0);
+  expect(env.logs.find((l) => l.kind === 'survived')).toMatchObject({ agent: good });
+});
+
+test('children of a retired task node are retired with it', async () => {
+  edit((t) => { t.lastPrices = { HBAR: 0.05 }; });
+  price = 0.06;
+  const quiet = task(`news.intel.${D}`, 'quiet');
+  const kid = task(quiet, 'kid');
+  report(forecast(kid, 1, 0.8));
+  await runEpochV2(env.ctx, deps());
+  expect(tree().nodes[kid]!.status).toBe('pruned');
+});
+
+test('a forecast from an earlier epoch is not scored again', async () => {
+  edit((t) => { t.lastPrices = { HBAR: 0.05 }; t.epoch = 1; });
+  price = 0.06;
+  report(forecast(`news.intel.${D}`, 1, 0.9, 0));
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.reputations[`news.intel.${D}`]).toBe(1);
+});
+
+test('the summary reports the deepest active depth', async () => {
+  edit((t) => { t.lastPrices = { HBAR: 0.05 }; });
+  price = 0.06;
+  const a = task(`news.intel.${D}`, 'a');
+  const b = task(a, 'b');
+  report(forecast(a, 1, 0.8), forecast(b, 1, 0.8));
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.deepest).toBe(tree().nodes[b]!.depth);
+});

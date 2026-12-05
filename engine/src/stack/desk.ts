@@ -25,7 +25,8 @@ export const DeskSpec = z
     intel: z
       .object({
         sources: z.array(z.enum(['news', 'social'])).min(1),
-        maxDepth: z.number().int().min(1).max(6),
+        /** Ignored since tree evolution (no depth limit; compute bounds growth). Kept so old desk files load. */
+        maxDepth: z.number().int().min(1).optional(),
         fanout: z.number().int().min(1).max(3),
         debate: z.boolean(),
         /** Experiment switch: show researchers the price and 24 h move (market data, not a forecast). */

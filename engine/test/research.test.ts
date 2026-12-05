@@ -71,12 +71,25 @@ test('an allowed split creates task nodes one level deeper that share the comput
   expect(signerNameFor(tree(), kids[0]!)).toBe(NEWS);
 });
 
-test('the depth limit stops splitting and debating', async () => {
-  setNode(NEWS, { depth: 4 }); // maxDepth is 4
-  reply({ direction: 1, confidence: 0.6, topic: 'etf', split: ['a'], debate: 'will it rise?' });
+test('there is no depth limit: a node at depth 9 with compute splits', async () => {
+  setNode(NEWS, { depth: 9, compute: 9 });
+  reply({ direction: 1, confidence: 0.6, topic: 'etf', split: ['a', 'b'] });
   await researchTick(deps, NEWS);
-  expect(Object.values(tree().nodes).filter((n) => n.durable === false)).toHaveLength(0);
-  expect(chat).toHaveBeenCalledTimes(1);
+  const kids = Object.values(tree().nodes).filter((n) => n.durable === false);
+  expect(kids).toHaveLength(2);
+  expect(kids.every((k) => k.depth === 10)).toBe(true);
+});
+
+test('split labels are at most 16 characters', async () => {
+  reply({ direction: 1, confidence: 0.6, topic: 'etf', split: ['a very long sub topic name indeed'] });
+  await researchTick(deps, NEWS);
+  const kid = Object.values(tree().nodes).find((n) => n.durable === false)!;
+  expect(kid.label.length).toBeLessThanOrEqual(16);
+  expect(kid.topic).toBe('a very long sub topic name indeed');
+});
+
+test('a forecast by a 300-character name is valid', () => {
+  expect(Forecast.safeParse({ kind: 'forecast', asset: 'HBAR', direction: 1, confidence: 0.5, horizon: 'epoch', topic: 'x', sourceHashes: [], by: 'a'.repeat(300), epoch: 1, ts: 1 }).success).toBe(true);
 });
 
 test('a debate creates exactly two debaters and the judge verdict becomes the forecast', async () => {
