@@ -8,6 +8,10 @@ import { loadDesk } from '../src/stack/desk';
 import { initRoot } from '../src/tree/spawn';
 import { spawnDesk } from '../src/tree/spawnV2';
 import { makeEnv } from './fakes';
+import { EnsQueue } from '../src/tree/ensQueue';
+import { createTaskNode } from '../src/tree/taskNodes';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 const D = 'hbar-desk.hatchery.eth';
 const N = (i: string) => `${i}.${D}`;
@@ -164,4 +168,16 @@ test('a trader that holds more than its new share returns the surplus cash to th
   cash[addr('perps')] = 3;
   await runEpochV2(env.ctx, deps());
   expect(calls.filter((c) => c.startsWith('refund')).every((c) => Number(c.split(':')[1]) <= 3)).toBe(true);
+});
+
+test('the epoch queues removal of the names of this epoch task nodes', async () => {
+  const q = new EnsQueue(`${mkdtempSync(`${tmpdir()}/hatchery-eq-`)}/q.json`);
+  const t = tree();
+  const task = createTaskNode(t, t.nodes[`news.intel.${D}`]!, 'etf-flows', 'researcher', { topic: 'etf flows' });
+  env.ctx.store.save(t);
+  q.enqueue({ op: 'create', name: task.name, parent: task.parent!, label: task.label, records: {} });
+  await q.drain(env.ctx.ens, '0x0000000000000000000000000000000000000abc', 5); // it has a name by now
+  await runEpochV2(env.ctx, { ...deps(), ensQueue: q });
+  expect(q.size()).toBe(1);
+  expect((q as unknown as { jobs: { op: string; name: string }[] }).jobs[0]).toMatchObject({ op: 'remove', name: task.name });
 });

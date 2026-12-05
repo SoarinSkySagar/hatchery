@@ -2,6 +2,7 @@ import { Forecast } from '../messages/schema';
 import { brier, forecastRep, traderRep } from '../policy/reputation';
 import { splitByReputation } from '../policy/split';
 import type { EngineCtx } from '../tree/ports';
+import type { EnsQueue } from '../tree/ensQueue';
 import { retireTaskNodes } from '../tree/taskNodes';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
@@ -18,6 +19,8 @@ export interface EpochV2Deps {
   repFloor?: number;
   /** Set false when a v1 epoch already advanced the counter this round. */
   advanceEpoch?: boolean;
+  /** Task nodes retired this epoch have their ENS names removed through this queue. */
+  ensQueue?: EnsQueue;
 }
 
 export interface EpochV2Summary {
@@ -102,7 +105,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       closed.push(n.name);
     }
   }
-  for (const d of desks) retireTaskNodes(tree, d.name);
+  for (const d of desks) for (const gone of retireTaskNodes(tree, d.name)) deps.ensQueue?.enqueue({ op: 'remove', name: gone });
 
   // 6. Manager reputation: the mean of what they manage
   for (const d of desks) {

@@ -7,6 +7,9 @@ import { researchTick, type ResearchDeps } from '../src/research/researcher';
 import { fetchSource } from '../src/research/sources';
 import { loadDesk } from '../src/stack/desk';
 import { initRoot } from '../src/tree/spawn';
+import { EnsQueue } from '../src/tree/ensQueue';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawnDesk } from '../src/tree/spawnV2';
 import { signerNameFor } from '../src/tree/taskNodes';
 import type { VenuePort } from '../src/evm/venues';
@@ -159,4 +162,19 @@ test('social merges Hacker News and Mastodon and survives one of them failing', 
 test('every source failing returns an empty list instead of throwing', async () => {
   const f = (async () => { throw new Error('net'); }) as unknown as typeof fetch;
   expect(await fetchSource('news', 'x', f)).toEqual({ items: [] });
+});
+
+test('splits and debates queue ENS names for the new task nodes, with kind, topic, side and depth', async () => {
+  const q = new EnsQueue(`${mkdtempSync(`${tmpdir()}/hatchery-rq-`)}/q.json`);
+  deps.ensQueue = q;
+  reply({ direction: 1, confidence: 0.5, topic: 'upgrade', split: ['etf flows', 'whale moves'], debate: 'Will it rise?' });
+  reply('Bull: yes'); reply('Bear: no'); reply({ direction: 1, confidence: 0.6 });
+  await researchTick(deps, NEWS);
+  expect(q.size()).toBe(4); // two debaters and two sub-researchers
+  const names = Object.values(tree().nodes).filter((n) => n.durable === false).map((n) => n.name).sort();
+  const queued = (q as unknown as { jobs: { name: string; parent: string; records: Record<string, string> }[] }).jobs;
+  expect(queued.map((j) => j.name).sort()).toEqual(names);
+  const bull = queued.find((j) => j.records.side === 'bull')!;
+  expect(bull.parent).toBe(NEWS);
+  expect(bull.records).toMatchObject({ role: 'debater', 'hatchery.task': 'true', 'hatchery.kind': 'debater', 'hatchery.desk': 'hbar-desk', depth: '4' });
 });

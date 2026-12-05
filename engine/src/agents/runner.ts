@@ -3,6 +3,7 @@ import type { Llm } from '../llm/client';
 import type { EngineCtx } from '../tree/ports';
 import { type AgentDeps } from './common';
 import type { VenuePort } from '../evm/venues';
+import type { EnsQueue } from '../tree/ensQueue';
 import { researchTick } from '../research/researcher';
 import { deskTick, intelTick, traderV2Tick } from './desk';
 import { Elder } from './elder';
@@ -18,7 +19,7 @@ export class Runner {
   private busy = new Set<string>();
   private elder: Elder;
 
-  constructor(ctx: EngineCtx, llm: Llm, registry: BlockRegistry, private venues?: Record<'hedera' | 'sepolia', VenuePort>) {
+  constructor(ctx: EngineCtx, llm: Llm, registry: BlockRegistry, private venues?: Record<'hedera' | 'sepolia', VenuePort>, private ensQueue?: EnsQueue) {
     this.deps = { ctx, llm, registry, cursors: new Map(), halted: new Map() };
     this.elder = new Elder(ctx);
   }
@@ -31,7 +32,7 @@ export class Runner {
     this.busy.add(name);
     try {
       const v2 = this.venues ? { ...this.deps, venues: this.venues } : null;
-      if (v2 && node.role === 'researcher') await researchTick({ ctx: this.deps.ctx, llm: this.deps.llm, epoch: tree!.epoch }, name);
+      if (v2 && node.role === 'researcher') await researchTick({ ctx: this.deps.ctx, llm: this.deps.llm, epoch: tree!.epoch, ensQueue: this.ensQueue }, name);
       else if (v2 && node.role === 'intel') await intelTick(v2, name);
       else if (v2 && node.role === 'desk') await deskTick(v2, name);
       else if (v2 && node.role === 'trader' && node.instrument) await traderV2Tick(v2, name);
@@ -64,6 +65,11 @@ export class Runner {
     this.timers.push(setInterval(() => {
       const t = this.deps.ctx.store.load();
       for (const n of Object.values(t?.nodes ?? {})) if (n.status === 'active' && n.durable === false && n.role === 'researcher') void this.tick(n.name);
+      // A couple of ENS jobs per sweep: Sepolia is slow and names are never worth stalling an agent for
+      if (this.ensQueue && !this.busy.has('ens-queue')) {
+        this.busy.add('ens-queue');
+        void this.ensQueue.drain(this.deps.ctx.ens, this.deps.ctx.ensOwner, 2).catch(() => undefined).finally(() => this.busy.delete('ens-queue'));
+      }
     }, everySec * 1000));
   }
 
