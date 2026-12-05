@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, api } from './api';
+import { signInMessageProblem } from './siwe';
 import { NETWORKS, WalletError, findMetaMask, requestAccount, signMessage, switchNetwork, type WalletKind } from './wallet';
 
 export type UserStatus = 'claiming' | 'spawning' | 'ready' | 'failed';
@@ -141,13 +142,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       onStep?.('network');
       await switchNetwork(p, net);
       onStep?.('nonce');
-      const { message } = await api<{ nonce: string; message: string }>(`/api/auth/nonce?${new URLSearchParams({ address, kind })}`);
+      const { nonce, message } = await api<{ nonce: string; message: string }>(`/api/auth/nonce?${new URLSearchParams({ address, kind })}`);
       if (typeof message !== 'string' || !message) throw new WalletError('The API sent no sign-in message.');
+      // Sign only the message this page expects: this site, this account, this network
+      const problem = signInMessageProblem(message, {
+        host: window.location.host, origin: window.location.origin, address, chainId: parseInt(net.chainId, 16), nonce,
+      });
+      if (problem) throw new WalletError(`Not signing: the sign-in message from the API is wrong (${problem}).`);
       onStep?.('signing');
       const signature = await signMessage(p, address, message);
       onStep?.('verifying');
       const v = await api<{ token: string; address: string; kind: WalletKind; accountId?: string; username: string | null }>('/api/auth/verify', {
-        body: { address, kind, signature },
+        body: { message, signature },
       });
       const s: Session = { token: v.token, address: v.address ?? address, kind: v.kind ?? kind, accountId: v.accountId, username: v.username ?? null };
       setChecked(false);
