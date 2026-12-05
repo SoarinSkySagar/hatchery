@@ -1,12 +1,6 @@
 import Fastify from 'fastify';
-import { createPublicClient, http, formatEther, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
-import { readFileSync } from 'node:fs';
-import { remainingAllowance } from '../hedera/allowances';
-import { readRecent } from '../hedera/mirror';
-import { encodeInteropAddress } from '../ens/erc7930';
 import { IDENTITY_REGISTRY } from '../identity/erc8004';
-import { fileStore } from '../tree/store';
 import { runEpochV2 } from '../agents/epochV2';
 import type { Venues } from '../agents/warden';
 import { Notary } from '../agents/notary';
@@ -14,12 +8,11 @@ import { Elder, elderFlags } from '../agents/elder';
 import { heldFitness, Root, type Scorer } from '../agents/root';
 import { pruneTeam } from '../tree/prune';
 import type { EngineCtx } from '../tree/ports';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { Embassy, mirrorTxLookup } from '../embassy/embassy';
 import { JobQueue } from './jobs';
-import { Journal } from '../proofs/journal';
-import { buildTree, leafHash } from '../proofs/merkle';
-import { agentCard, buildSnapshot, type Snapshot, type SnapshotDeps } from './snapshot';
+import type { Journal } from '../proofs/journal';
+import { agentCard, type SnapshotDeps } from './snapshot';
+import { createTreeReader } from './treeReader';
 
 export interface ApiOptions {
   dataDir: string;
@@ -56,68 +49,9 @@ export interface ApiOptions {
 
 export function createApi(opts: ApiOptions) {
   const app = Fastify({ logger: false });
-  const store = fileStore(opts.dataDir);
-  const registryInterop = encodeInteropAddress(BigInt(sepolia.id), IDENTITY_REGISTRY);
   const registryCaip = `eip155:${sepolia.id}:${IDENTITY_REGISTRY}`;
-
-  let fleetCfg: { hook: Hex } | null = null;
-  try { fleetCfg = JSON.parse(readFileSync(new URL('../../../config/sepolia.json', import.meta.url), 'utf8')); } catch { /* optional */ }
-  const pub = opts.sepoliaRpc ? createPublicClient({ chain: sepolia, transport: http(opts.sepoliaRpc) }) : null;
-  const guardAbi = JSON.parse(readFileSync(new URL('../../abi/FleetGuard.json', import.meta.url), 'utf8'));
-
-  const journal = new Journal(opts.journalDir ?? `${opts.dataDir}/journal`);
-  const sealOf = (epoch: number) => {
-    const p = journal.sealPath(epoch);
-    return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as { root: string; hcsTx: string; leaves: number }) : null;
-  };
-
-  const deps: SnapshotDeps = {
-    rootAccountId: opts.rootAccountId,
-    erc8004Registry: registryInterop,
-    desk: opts.venues ? {
-      price: (v, a) => opts.venues![v as 'hedera' | 'sepolia'].price(a as 'ETH' | 'HBAR'),
-      value: async (v, addr) => (await opts.venues![v as 'hedera' | 'sepolia'].value(addr)).usd,
-      position: (v, addr, a) => opts.venues![v as 'hedera' | 'sepolia'].position(addr, a as 'ETH' | 'HBAR'),
-    } : undefined,
-    epochs: () => journal.epochs().slice(-8).reverse().map((e) => {
-      const entries = journal.epoch(e);
-      const seal = sealOf(e);
-      return { epoch: e, root: seal?.root ?? buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: !!seal, hcsTx: seal?.hcsTx ?? null };
-    }),
-    remainingAllowance,
-    readRecent,
-    sepoliaSpentToday: async (addr) => {
-      if (!pub || !fleetCfg) return 0;
-      const day = BigInt(Math.floor(Date.now() / 1000 / 86400));
-      return Number(formatEther((await pub.readContract({ address: fleetCfg.hook, abi: guardAbi, functionName: 'spent', args: [addr, day] })) as bigint));
-    },
-    ...opts.deps,
-  };
-
-  // Stale-while-revalidate: the snapshot is rebuilt in the background so requests return instantly
-  // Dismissed findings survive restarts
-  const dismissedPath = `${opts.dataDir}/dismissed.json`;
-  const dismissed = new Set<string>(existsSync(dismissedPath) ? JSON.parse(readFileSync(dismissedPath, 'utf8')) : []);
-  deps.dismissed = () => dismissed;
-
-  let cache: { at: number; snap: Snapshot } | null = null;
-  let building: Promise<Snapshot> | null = null;
-  const ttl = (opts.cacheSeconds ?? 15) * 1000;
-
-  const rebuild = (): Promise<Snapshot> => {
-    const tree = store.load();
-    if (!tree) return Promise.reject(new Error('tree not initialised'));
-    building ??= buildSnapshot(tree, deps)
-      .then((snap) => { cache = { at: Date.now(), snap }; return snap; })
-      .finally(() => { building = null; });
-    return building;
-  };
-  const current = async (): Promise<Snapshot> => {
-    if (!cache) return rebuild();
-    if (Date.now() - cache.at > ttl) void rebuild().catch(() => undefined);
-    return cache.snap;
-  };
-  if (opts.cacheSeconds !== 0) void rebuild().catch(() => undefined); // warm up at start
+  const reader = createTreeReader(opts);
+  const { store, journal, deps } = reader;
 
   const allowed = new Set(opts.actions?.allowedOrigins ?? ['http://localhost:5173', 'http://127.0.0.1:5173']);
   app.addHook('onRequest', async (req, reply) => {
@@ -160,38 +94,26 @@ export function createApi(opts: ApiOptions) {
 
   /** A decision's Merkle proof against its epoch's root (sealed roots are anchored on Hedera and ENS). */
   app.get<{ Params: { leafId: string } }>('/api/proofs/:leafId', async (req, reply) => {
-    const m = /^e(\d+)-(\d+)$/.exec(req.params.leafId);
-    if (!m) return reply.code(400).send({ error: 'leaf id looks like e12-34' });
-    const epoch = Number(m[1]);
-    const index = Number(m[2]);
-    const entries = journal.epoch(epoch);
-    if (!entries[index]) return reply.code(404).send({ error: 'unknown leaf' });
-    const tree = buildTree(entries.map(leafHash));
-    const seal = sealOf(epoch);
-    return { leafId: req.params.leafId, epoch, entry: entries[index], leaf: leafHash(entries[index]), proof: tree.proof(index), root: tree.root, sealed: !!seal, sealedRoot: seal?.root ?? null, hcsTx: seal?.hcsTx ?? null };
+    const r = reader.proof(req.params.leafId);
+    return reply.code(r.code).send(r.body);
   });
 
   app.get<{ Params: { n: string } }>('/api/epochs/:n/root', async (req, reply) => {
-    const epoch = Number(req.params.n);
-    if (!Number.isInteger(epoch) || epoch < 0) return reply.code(400).send({ error: 'bad epoch' });
-    const entries = journal.epoch(epoch);
-    const seal = sealOf(epoch);
-    return { epoch, root: seal?.root ?? buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: !!seal, hcsTx: seal?.hcsTx ?? null };
+    const r = reader.epochRoot(req.params.n);
+    return reply.code(r.code).send(r.body);
   });
 
   /** The leaves of an epoch (newest 200), so the dashboard can offer each one for verification. */
   app.get<{ Params: { n: string } }>('/api/epochs/:n/leaves', async (req, reply) => {
-    const epoch = Number(req.params.n);
-    if (!Number.isInteger(epoch) || epoch < 0) return reply.code(400).send({ error: 'bad epoch' });
-    const entries = journal.epoch(epoch);
-    return entries.map((e, i) => ({ id: `e${epoch}-${i}`, agent: e.agent, kind: e.kind, ts: e.ts, txId: e.txId ?? null })).slice(-200).reverse();
+    const r = reader.leaves(req.params.n);
+    return reply.code(r.code).send(r.body);
   });
 
   app.get('/health', async () => ({ ok: true }));
 
   app.get('/api/snapshot', async (_req, reply) => {
-    if (!store.load()) return reply.code(404).send({ error: 'tree not initialised' });
-    return current();
+    const snap = await reader.snapshot();
+    return snap ?? reply.code(404).send({ error: 'tree not initialised' });
   });
 
   /** The tree without any key material (keys live in a separate file and are never read here). */
@@ -220,7 +142,7 @@ export function createApi(opts: ApiOptions) {
 
   function registerActions() {
     const a = opts.actions!;
-    const queue = new JobQueue(30, () => { cache = null; });
+    const queue = new JobQueue(30, () => reader.invalidate());
     const guard = (req: { headers: Record<string, string | string[] | undefined> }): string | null => {
       const token = req.headers['x-hatchery-token'];
       if (a.token && token === a.token) return null;
@@ -277,10 +199,7 @@ export function createApi(opts: ApiOptions) {
       const denied = guard(req);
       if (denied) return reply.code(403).send({ error: denied });
       if (!/^f-\d+$/.test(req.params.id)) return reply.code(400).send({ error: 'bad finding id' });
-      dismissed.add(req.params.id);
-      mkdirSync(opts.dataDir, { recursive: true });
-      writeFileSync(dismissedPath, JSON.stringify([...dismissed]));
-      cache = null;
+      reader.dismiss(req.params.id);
       return { ok: true };
     });
 
