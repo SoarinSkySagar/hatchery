@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Venues } from '../agents/warden';
 import type { Auth } from '../platform/auth';
 import { DEFAULT_RATE_LIMITS, RateLimiter, type RateLimits } from '../platform/rateLimit';
-import { findByOwner, getUser, publicUser, userDir, validUsername, type Owner, type User } from '../platform/registry';
+import { findByOwner, getUser, publicUser, shownError, userDir, validUsername, type Owner, type User } from '../platform/registry';
 import type { SnapshotDeps } from './snapshot';
 import { createTreeReader, type TreeReader } from './treeReader';
 
@@ -81,7 +81,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
       address: s.a, kind: s.k, ...(s.h ? { accountId: s.h } : {}),
       username: user?.username ?? null,
       ...(user ? { status: user.status } : {}),
-      ...(user?.error ? { error: user.error } : {}),
+      ...(user?.error ? { error: shownError(user) } : {}),
     };
   });
 

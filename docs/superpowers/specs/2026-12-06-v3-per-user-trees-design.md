@@ -76,6 +76,10 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 - **Rate limits** (per client IP, fixed window, in memory): nonce 20/min, verify 10/min, signup 3/hour; 429
   `{ error }` past them. The IP is the socket's, or `X-Forwarded-For` when `TRUST_PROXY=1` (only behind a proxy).
 - **CORS**: public reads allow any origin; `/api/auth/*`, `/api/me` and `/api/signup` grant only `PLATFORM_ORIGINS`.
+- **Signup errors** (`error` in `/api/users/:username` and `/api/me`) are generic and name the failed step only:
+  `setting up the ENS name failed`, `creating the root account failed`, `minting the test capital failed`,
+  `building the root agent failed` or `spawning the first desk failed` (chain errors can carry the RPC URL and its API
+  key). The full error goes to the platform's console only; any URL in an older stored error is served as `[url]`.
 - **Token**: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(payload, PLATFORM_SECRET))`, payload
   `{ a: address, k: kind, h?: accountId, exp }`, valid 7 days.
 - **Hedera sign-in**: the signature is checked like EVM; the account id comes from the Hedera mirror node

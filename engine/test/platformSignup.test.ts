@@ -1,7 +1,10 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { PrivateKey } from '@hashgraph/sdk';
+import Fastify from 'fastify';
 import { beforeEach, expect, test } from 'vitest';
+import { registerPlatform } from '../src/api/platform';
+import { Auth, makeToken } from '../src/platform/auth';
 import { longZeroAddress, type VenuePort } from '../src/evm/venues';
 import { getUser, loadRegistry, reserve, updateUser, userDir, type Owner } from '../src/platform/registry';
 import { recoverInterrupted, signup, type SignupDeps } from '../src/platform/signup';
@@ -167,7 +170,7 @@ test('a failure marks the user failed with the error; the name stays reserved fo
   fail.at = 'desk';
   const r = await run(alice, 'alice');
   expect(r.code).toBe(202);
-  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: expect.stringMatching(/desk spawn failed/) });
+  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'spawning the first desk failed' });
   expect(closed).toBe(1); // the user's context is closed even on failure
   expect(await run(bob, 'alice')).toMatchObject({ code: 409 });
 });
@@ -190,7 +193,7 @@ test('a retry after a failure resumes: no second root account, no second mint, n
 test('a retry after an early failure (mint) starts the rest over', async () => {
   fail.at = 'mint';
   await run(alice, 'alice');
-  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: expect.stringMatching(/mint reverted/), rootAccountId: '0.0.4242' });
+  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'minting the test capital failed', rootAccountId: '0.0.4242' });
   fail = {};
   await run(alice, 'alice');
   expect(getUser(dir, 'alice')!.status).toBe('ready');
@@ -201,7 +204,64 @@ test('a retry after an early failure (mint) starts the rest over', async () => {
 test('an ENS failure in the job is recorded as failed too', async () => {
   fail.at = 'ens';
   await run(alice, 'alice');
-  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: expect.stringMatching(/sepolia rpc down/) });
+  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'setting up the ENS name failed' });
+});
+
+const LEAK = 'https://eth-sepolia.example/v2/SECRETKEY';
+const leaky = () => new Error(`HTTP request failed.\n\nStatus: 429\nURL: ${LEAK}\nRequest body: {"method":"eth_call"}`);
+
+test('a failed step is stored and served only as a generic message; the full error goes to the server log only', async () => {
+  const lines: string[] = [];
+  const d = { ...deps(), log: (l: string) => void lines.push(l) };
+  d.ens = { ...d.ens, createSubname: async () => { throw leaky(); } };
+  const r = await signup(d, { owner: alice, username: 'alice' });
+  if ('job' in r) await r.job;
+  expect(getUser(dir, 'alice')!.error).toBe('setting up the ENS name failed');
+  expect(readFileSync(`${dir}/platform.json`, 'utf8')).not.toMatch(/SECRETKEY|eth-sepolia\.example/);
+  expect(lines.join('\n')).toContain(LEAK); // the operator still sees what went wrong
+
+  // through the API: neither the public record nor /api/me shows it
+  const app = registerPlatform(Fastify(), { dir, auth: new Auth({ secret: 'x'.repeat(16) }), signup: async () => ({ code: 500, body: {} }) });
+  const token = makeToken({ a: alice.address, k: 'evm', exp: 4_000_000_000 }, 'x'.repeat(16));
+  const pub = await app.inject('/api/users/alice');
+  const me = await app.inject({ url: '/api/me', headers: { authorization: `Bearer ${token}` } });
+  expect(pub.json()).toMatchObject({ status: 'failed', error: 'setting up the ENS name failed' });
+  expect(me.json()).toMatchObject({ status: 'failed', error: 'setting up the ENS name failed' });
+  for (const body of [pub.body, me.body]) expect(body).not.toMatch(/SECRETKEY|eth-sepolia\.example/);
+});
+
+test('every step names itself when it fails, and no URL survives', async () => {
+  const cases: [Partial<SignupDeps>, string][] = [
+    [{ createRootAccount: async () => { throw leaky(); } }, 'creating the root account failed'],
+    [{ mint: async () => { throw leaky(); } }, 'minting the test capital failed'],
+    [{ ctxFor: async () => { throw leaky(); } }, 'building the root agent failed'],
+    [{ spawnDesk: async () => { throw leaky(); } }, 'spawning the first desk failed'],
+  ];
+  for (const [patch, error] of cases) {
+    dir = mkdtempSync(`${tmpdir()}/hatchery-signup-`);
+    registered = new Set(); // a fresh platform each time
+    const r = await signup({ ...deps(), ...patch }, { owner: alice, username: 'alice' });
+    if ('job' in r) await r.job;
+    expect(getUser(dir, 'alice')!.error).toBe(error);
+  }
+});
+
+test('an ENS check that fails before the reservation answers 502 without the error text', async () => {
+  const d = deps();
+  d.ens = { ...d.ens, isRegistered: async () => { throw leaky(); } };
+  const r = await signup(d, { owner: alice, username: 'alice' });
+  expect(r).toMatchObject({ code: 502, body: { error: 'could not check the name on ENS; try again in a minute' } });
+});
+
+test('an error stored by an older build is served without its URLs', async () => {
+  reserve(dir, alice, 'alice', 'hatchery.eth');
+  updateUser(dir, 'alice', { status: 'failed', error: `HTTP request failed. URL: ${LEAK} Details: x` });
+  const app = registerPlatform(Fastify(), { dir, auth: new Auth({ secret: 'x'.repeat(16) }), signup: async () => ({ code: 500, body: {} }) });
+  const token = makeToken({ a: alice.address, k: 'evm', exp: 4_000_000_000 }, 'x'.repeat(16));
+  for (const r of [await app.inject('/api/users/alice'), await app.inject({ url: '/api/me', headers: { authorization: `Bearer ${token}` } })]) {
+    expect(r.body).not.toMatch(/SECRETKEY|eth-sepolia\.example/);
+    expect(r.json().error).toBe('HTTP request failed. URL: [url] Details: x');
+  }
 });
 
 test('signups interrupted by a restart are marked failed so their owners can retry', () => {

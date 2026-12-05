@@ -110,7 +110,14 @@ export function unreserve(dir: string, username: string): void {
   saveRegistry(dir, reg);
 }
 
+/** Any URL in a text replaced by `[url]` (an RPC URL can carry an API key). */
+export const stripUrls = (text: string): string => text.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]*/gi, '[url]');
+
+/** A user's signup error as it may be shown (records written by older builds may hold raw chain errors). */
+export const shownError = (u: Pick<User, 'error'>): string | undefined => (u.error ? stripUrls(u.error).slice(0, 300) : undefined);
+
 /** What anyone may see about a user. */
 export function publicUser(u: User) {
-  return { username: u.username, rootName: u.rootName, status: u.status, owner: u.owner, createdAt: u.createdAt, ...(u.error ? { error: u.error } : {}) };
+  const error = shownError(u);
+  return { username: u.username, rootName: u.rootName, status: u.status, owner: u.owner, createdAt: u.createdAt, ...(error ? { error } : {}) };
 }

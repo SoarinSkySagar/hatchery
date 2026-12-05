@@ -65,7 +65,8 @@ export async function signup(deps: SignupDeps, req: { owner: Owner; username: st
       onEns = await deps.ens.isRegistered(user.rootName);
     } catch (e) {
       unreserve(deps.dir, user.username);
-      return { code: 502, body: { error: `could not check ENS: ${String((e as Error).message ?? e).slice(0, 120)}` } };
+      deps.log?.(`[signup] ${user.username}: ENS check failed: ${String((e as Error)?.message ?? e)}`);
+      return { code: 502, body: { error: 'could not check the name on ENS; try again in a minute' } };
     }
     if (onEns) {
       unreserve(deps.dir, user.username);
@@ -83,6 +84,8 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
   const label = user.username;
   const udir = userDir(dir, label);
   let ctx: (EngineCtx & { close?(): void }) | null = null;
+  // What failed, for the owner: errors from the chains can carry the RPC URL (and its API key), so only this is stored
+  let step = 'setting up the ENS name';
   try {
     // 2. ENS: the user's name under the platform name, held by the platform wallet, with the owner's records
     if (!retry || !(await ens.isRegistered(name))) await ens.createSubname(deps.platformName, label, deps.ensOwner);
@@ -93,6 +96,7 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
     log(`[signup] ${label}: ENS name ${name}`);
 
     // 3. Hedera: the root account (its key is saved the moment it exists), then the desk's capital in test tUSD
+    step = 'creating the root account';
     const keys = fileStore(udir).keys;
     let accountId = getUser(dir, label)!.rootAccountId;
     let key: PrivateKey;
@@ -105,6 +109,7 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
       accountId = acct.accountId;
       key = acct.key;
     }
+    step = 'minting the test capital';
     if (!getUser(dir, label)!.funded) {
       await deps.mint(longZeroAddress(accountId), deps.desk.capital);
       updateUser(dir, label, { funded: true });
@@ -113,11 +118,13 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
     log(`[signup] ${label}: root account ${accountId} funded`);
 
     // 4-5. The tree: root topics, elder and records, the permanent children, then the hbar desk on the user's venue
+    step = 'building the root agent';
     const root: UserRoot = { name, accountId, key };
     ctx = await deps.ctxFor(udir, root);
     await initUserRoot(ctx, deps.desk.capital);
     await ensurePermanent(ctx);
     const tree = ctx.store.load()!;
+    step = 'spawning the first desk';
     const deskName = `${deps.desk.desk}.${name}`;
     if (!tree.nodes[deskName] || tree.nodes[deskName]!.status === 'pruned') {
       await (deps.spawnDesk ?? realSpawnDesk)(deps.desk, ctx, deps.venueFor({ accountId, key }));
@@ -131,9 +138,9 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
     deps.onReady?.(ready);
   } catch (e) {
     try { ctx?.close?.(); } catch { /* already closed */ }
-    const error = String((e as Error)?.message ?? e).slice(0, 300);
-    log(`[signup] ${label}: failed: ${error}`);
-    updateUser(dir, label, { status: 'failed', error });
+    // the full error is for the operator's console only; the record (public) names the step
+    log(`[signup] ${label}: ${step} failed: ${String((e as Error)?.stack ?? (e as Error)?.message ?? e)}`);
+    updateUser(dir, label, { status: 'failed', error: `${step} failed` });
   }
 }
 
