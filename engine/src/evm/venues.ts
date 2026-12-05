@@ -182,45 +182,73 @@ import { keccak256, toHex } from 'viem';
 export const assetId = (a: Asset): Hex => keccak256(toHex(a));
 const now = () => Math.floor(Date.now() / 1000);
 
-/** Hedera EVM: root writes with the operator key (viem); traders call contracts through the Hedera SDK. */
-export function hederaIO(env: Record<string, string>): ChainIO {
+/** Low-level Hedera EVM access, injectable so tests can check who signs what without a network. */
+export interface HederaLow {
+  /** A write signed by the operator through the JSON-RPC relay (viem); resolves to the tx hash. */
+  evmWrite(address: Hex, abi: unknown, functionName: string, args: unknown[]): Promise<string>;
+  /** A contract call sent with the Hedera SDK, paid and signed by `accountId` with `key`. */
+  sdkCall(accountId: string, key: PrivateKey, address: Hex, abi: unknown, functionName: string, args: unknown[], hbar?: number): Promise<string>;
+  read<T>(address: Hex, abi: unknown, functionName: string, args?: unknown[]): Promise<T>;
+}
+
+function liveHederaLow(env: Record<string, string>): HederaLow {
+  const pub = hederaPublic();
+  const { account: op, wallet } = hederaWallet(env.HEDERA_OPERATOR_KEY as Hex);
+  return {
+    async evmWrite(address, abi, functionName, args) {
+      const h = await withTxRetry(op.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account: op, chain: wallet.chain } as never), 8, false);
+      const r = await pub.waitForTransactionReceipt({ hash: h });
+      if (r.status !== 'success') throw new Error(`reverted ${h}`);
+      return h;
+    },
+    async sdkCall(accountId, key, address, abi, functionName, args, hbar = 0) {
+      const client: Client = clientFor(accountId, key);
+      try {
+        const tx = new ContractExecuteTransaction()
+          .setContractId(ContractId.fromEvmAddress(0, 0, address))
+          .setGas(800_000)
+          .setFunctionParameters(Buffer.from(encodeFunctionData({ abi: abi as never, functionName, args } as never).slice(2), 'hex'));
+        if (hbar > 0) tx.setPayableAmount(Hbar.fromTinybars(Math.floor(hbar * 1e8)));
+        const res = await tx.execute(client);
+        const receipt = await res.getReceipt(client);
+        if (receipt.status.toString() !== 'SUCCESS') throw new Error(`hedera call ${functionName}: ${receipt.status}`);
+        return res.transactionId.toString();
+      } finally {
+        client.close();
+      }
+    },
+    // the Hedera JSON-RPC relay fails reads transiently ("reverted" with a request id), so retry a few times
+    async read<T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []): Promise<T> {
+      for (let i = 0; ; i++) {
+        try {
+          return (await pub.readContract({ address, abi: abi as never, functionName, args } as never)) as T;
+        } catch (e) {
+          if (i >= 3) throw e;
+          await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Hedera EVM. Traders call contracts through the Hedera SDK. The root's own money moves (tUSD approvals to traders)
+ * are signed by the root: the operator through viem by default, or a user's root account (`root`, v3) through the
+ * Hedera SDK, whose address on the EVM is its long-zero address. Registry and leverage writes stay with the operator,
+ * which owns those contracts (`onlyOwner`).
+ */
+export function hederaIO(env: Record<string, string>, root?: { accountId: string; key: PrivateKey }, low: HederaLow = liveHederaLow(env)): ChainIO {
   const cfg = loadHederaConfig();
   const pub = hederaPublic();
-  const { account: root, wallet } = hederaWallet(env.HEDERA_OPERATOR_KEY as Hex);
-  const rootWrite = async (address: Hex, abi: unknown, functionName: string, args: unknown[]) => {
-    const h = await withTxRetry(root.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account: root, chain: wallet.chain } as never), 8, false);
-    const r = await pub.waitForTransactionReceipt({ hash: h });
-    if (r.status !== 'success') throw new Error(`reverted ${h}`);
-    return h;
-  };
-  const call = async (t: TraderRef, address: Hex, abi: unknown, functionName: string, args: unknown[], hbar = 0) => {
+  const rootAddress: Hex = root ? longZeroAddress(root.accountId) : privateKeyToAccount(env.HEDERA_OPERATOR_KEY as Hex).address;
+  const rootWrite = (address: Hex, abi: unknown, functionName: string, args: unknown[]) =>
+    root ? low.sdkCall(root.accountId, root.key, address, abi, functionName, args) : low.evmWrite(address, abi, functionName, args);
+  const adminWrite = (address: Hex, abi: unknown, functionName: string, args: unknown[]) => low.evmWrite(address, abi, functionName, args);
+  const call = (t: TraderRef, address: Hex, abi: unknown, functionName: string, args: unknown[], hbar = 0) => {
     if (!t.account) throw new Error('hedera trader needs its account id');
-    const client: Client = clientFor(t.account, PrivateKey.fromStringECDSA(t.key.replace(/^0x/, '')));
-    try {
-      const tx = new ContractExecuteTransaction()
-        .setContractId(ContractId.fromEvmAddress(0, 0, address))
-        .setGas(800_000)
-        .setFunctionParameters(Buffer.from(encodeFunctionData({ abi: abi as never, functionName, args } as never).slice(2), 'hex'));
-      if (hbar > 0) tx.setPayableAmount(Hbar.fromTinybars(Math.floor(hbar * 1e8)));
-      const res = await tx.execute(client);
-      const receipt = await res.getReceipt(client);
-      if (receipt.status.toString() !== 'SUCCESS') throw new Error(`hedera call ${functionName}: ${receipt.status}`);
-      return res.transactionId.toString();
-    } finally {
-      client.close();
-    }
+    return low.sdkCall(t.account, PrivateKey.fromStringECDSA(t.key.replace(/^0x/, '')), address, abi, functionName, args, hbar);
   };
-  // the Hedera JSON-RPC relay fails reads transiently ("reverted" with a request id), so retry a few times
-  const read = async <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []): Promise<T> => {
-    for (let i = 0; ; i++) {
-      try {
-        return (await pub.readContract({ address, abi: abi as never, functionName, args } as never)) as T;
-      } catch (e) {
-        if (i >= 3) throw e;
-        await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
-      }
-    }
-  };
+  const read = <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []): Promise<T> => low.read<T>(address, abi, functionName, args);
   const ensureApproved = async (t: TraderRef, spender: Hex, amt: bigint) => {
     const a = await read<bigint>(cfg.tUSD, ERC20, 'allowance', [t.address, spender]);
     if (a < amt) await call(t, cfg.tUSD, ERC20, 'approve', [spender, 2n ** 255n]);
@@ -234,7 +262,7 @@ export function hederaIO(env: Record<string, string>): ChainIO {
     nativeWei: (addr) => pub.getBalance({ address: addr }),
     usd: (addr) => read<bigint>(cfg.tUSD, ERC20, 'balanceOf', [addr]),
     eth: async () => 0n,
-    allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [root.address, addr]),
+    allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [rootAddress, addr]),
     perpEquity: (addr, a) => read<bigint>(cfg.perp, PERP, 'equityOf', [addr, assetId(a)]),
     poolDepth: () => read<bigint>(cfg.amm, AMM, 'reserveUsd'),
     perpDailyLeft: async (addr) => {
@@ -250,8 +278,8 @@ export function hederaIO(env: Record<string, string>): ChainIO {
     },
     write: {
       approveTrader: (addr, amt) => rootWrite(cfg.tUSD, ERC20, 'approve', [addr, amt]),
-      draw: (t, amt) => call(t, cfg.tUSD, ERC20, 'transferFrom', [root.address, t.address, amt]),
-      refund: (t, amt) => call(t, cfg.tUSD, ERC20, 'transfer', [root.address, amt]),
+      draw: (t, amt) => call(t, cfg.tUSD, ERC20, 'transferFrom', [rootAddress, t.address, amt]),
+      refund: (t, amt) => call(t, cfg.tUSD, ERC20, 'transfer', [rootAddress, amt]),
       async spot(t, side, usdWei, assetWei) {
         if (side === 'buy') {
           await ensureApproved(t, cfg.amm, usdWei);
@@ -265,12 +293,12 @@ export function hederaIO(env: Record<string, string>): ChainIO {
       },
       perpClose: (t, a) => call(t, cfg.perp, PERP, 'close', [assetId(a)]),
       async register(addr, perSwap, perDay, lev) {
-        await rootWrite(cfg.registry, REGISTRY, 'setAgent', [addr, true, perSwap, perDay]);
-        await rootWrite(cfg.perp, PERP, 'setMaxLeverage', [addr, lev]);
+        await adminWrite(cfg.registry, REGISTRY, 'setAgent', [addr, true, perSwap, perDay]);
+        await adminWrite(cfg.perp, PERP, 'setMaxLeverage', [addr, lev]);
       },
       async deactivate(addr) {
         const [, s, d] = await read<[boolean, bigint, bigint]>(cfg.registry, REGISTRY, 'agents', [addr]);
-        await rootWrite(cfg.registry, REGISTRY, 'setAgent', [addr, false, s, d]);
+        await adminWrite(cfg.registry, REGISTRY, 'setAgent', [addr, false, s, d]);
       },
     },
   };

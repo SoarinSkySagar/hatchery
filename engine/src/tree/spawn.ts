@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { KeyList, PrivateKey } from '@hashgraph/sdk';
 import { parseUnits } from 'viem';
+import { longZeroAddress } from '../evm/venues';
 import type { Stack } from '../stack/schema';
 import type { EngineCtx } from './ports';
 import { recordsFor } from './records';
@@ -27,6 +28,19 @@ export function rootReportsKey(ctx: EngineCtx, tree: Tree, withLeads: string[] =
 }
 
 export async function initRoot(ctx: EngineCtx, budgetHbar: number): Promise<Tree> {
+  return makeRoot(ctx, budgetHbar, { evm: evmOf(ctx.rootKey), extraText: {} });
+}
+
+/**
+ * v3: the root of a user's tree, `<username>.<platform>`. Same as `initRoot` (root topics, elder, records), but its
+ * address on the EVM is the long-zero address of its account (it has no alias), and the records signup wrote on the
+ * name (description, the owner's `addr(60)`) are kept. The name itself already exists: signup created it.
+ */
+export async function initUserRoot(ctx: EngineCtx, budgetHbar: number): Promise<Tree> {
+  return makeRoot(ctx, budgetHbar, { evm: longZeroAddress(ctx.rootAccountId), extraText: { 'hatchery.kind': 'root' }, dropText: ['description'] });
+}
+
+async function makeRoot(ctx: EngineCtx, budgetHbar: number, o: { evm: `0x${string}`; extraText: Record<string, string>; dropText?: string[] }): Promise<Tree> {
   const existing = ctx.store.load();
   if (existing) return existing;
   const { hedera, ens, store, rootKey, rootName } = ctx;
@@ -41,12 +55,14 @@ export async function initRoot(ctx: EngineCtx, budgetHbar: number): Promise<Tree
   const commons = await hedera.createTopic(null, 'hatchery/commons');
   const elderLog = await hedera.createTopic(elderAcct.key.publicKey, `${elderName}/log`);
 
-  const root = mk(rootName, rootName, 'root', null, { accountId: ctx.rootAccountId, evm: evmOf(rootKey) }, { log: rootLog, commands: rootCommands, reports: rootReports }, { limit: budgetHbar });
+  const root = mk(rootName, rootName, 'root', null, { accountId: ctx.rootAccountId, evm: o.evm }, { log: rootLog, commands: rootCommands, reports: rootReports }, { limit: budgetHbar });
   const elder = mk(elderName, 'elder', 'elder', rootName, { accountId: elderAcct.accountId, evm: elderAcct.evmAddress }, { log: elderLog });
   const tree: Tree = { root: rootName, nodes: { [root.name]: root, [elder.name]: elder }, commonsTopic: commons, epoch: 0, budget: budgetHbar };
 
   await ens.createSubname(rootName, 'elder', ctx.ensOwner);
-  await ens.setRecords(rootName, clean(recordsFor(root, ctx.apiUrl)));
+  const rootRec = clean(recordsFor(root, ctx.apiUrl, o.extraText));
+  for (const k of o.dropText ?? []) delete rootRec.text[k];
+  await ens.setRecords(rootName, rootRec);
   await ens.setRecords(elderName, clean(recordsFor(elder, ctx.apiUrl)));
   store.save(tree);
   return tree;
