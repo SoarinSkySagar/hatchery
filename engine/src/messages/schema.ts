@@ -93,3 +93,26 @@ export const Forecast = z
   })
   .strict();
 export type Forecast = z.infer<typeof Forecast>;
+
+// ---- Embassy purchase flow (scout -> embassy -> purse -> scout). Numbers and ids only: outside text never passes. ----
+const peerId = z.string().regex(/^[a-z0-9-]{1,32}$/);
+const accountId = z.string().regex(/^0\.0\.\d{1,10}$/);
+const nonce = z.string().regex(/^[a-z0-9]{12}$/);
+const txId = z.string().regex(/^0\.0\.\d{1,10}@\d{9,10}\.\d{1,9}$/);
+
+/** The embassy tells its children what to do (children never tell each other). */
+export const EmbassyCommand = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('fetch-offer'), peer: peerId }).strict(),
+  z.object({ kind: z.literal('pay'), peer: peerId, payTo: accountId, tinybars: z.number().int().positive().max(1e12), memo: nonce }).strict(),
+  z.object({ kind: z.literal('collect'), peer: peerId, txId, memo: nonce }).strict(),
+]);
+export type EmbassyCommand = z.infer<typeof EmbassyCommand>;
+
+/** What the scout and the purse report back up to the embassy. */
+export const EmbassyReport = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('offer'), peer: peerId, payTo: accountId, tinybars: z.number().int().positive().max(1e12), memo: nonce }).strict(),
+  z.object({ kind: z.literal('paid'), peer: peerId, txId, memo: nonce }).strict(),
+  z.object({ kind: z.literal('outside-forecast'), peer: peerId, forecast: Forecast }).strict(),
+  z.object({ kind: z.literal('purchase-failed'), peer: peerId, step: z.enum(['offer', 'pay', 'collect']), reason: z.string().regex(/^[a-z0-9 -]{1,48}$/) }).strict(),
+]);
+export type EmbassyReport = z.infer<typeof EmbassyReport>;

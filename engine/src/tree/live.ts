@@ -1,6 +1,6 @@
 import type { Client, PrivateKey } from '@hashgraph/sdk';
 import { createChildAccount, sweepHbar } from '../hedera/accounts';
-import { drawHbar, remainingAllowance, setHbarAllowance } from '../hedera/allowances';
+import { drawHbar, payApproved, remainingAllowance, setHbarAllowance } from '../hedera/allowances';
 import { readMessages, tokenBalances } from '../hedera/mirror';
 import { createTopic, postMessage, updateSubmitKey } from '../hedera/topics';
 import type { EngineCtx, HederaPort } from './ports';
@@ -18,6 +18,7 @@ export function liveHedera(client: Client): HederaPort {
     sweepHbar: (c, pk, to) => sweepHbar(client, c, pk, to),
     drawHbar,
     remainingAllowance,
+    payApproved,
     readMessages,
     tokenBalances,
   };

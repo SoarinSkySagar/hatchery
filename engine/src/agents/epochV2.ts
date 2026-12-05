@@ -1,4 +1,4 @@
-import { Forecast } from '../messages/schema';
+import { EmbassyReport, Forecast } from '../messages/schema';
 import { brier, forecastRep, traderRep } from '../policy/reputation';
 import { splitByReputation } from '../policy/split';
 import type { EngineCtx } from '../tree/ports';
@@ -97,6 +97,20 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
         const n = tree.nodes[by];
         if (n) n.rep = forecastRep(n.rep ?? 1, brier(f.direction, f.confidence, up));
       }
+    }
+  }
+
+  // Outside peers whose paid signals were for this epoch are graded the same way
+  const embTopic = tree.nodes[`embassy.${tree.root}`]?.topics.reports;
+  if (embTopic && tree.peers) {
+    for (const m of await ctx.hedera.readMessages(embTopic, 0)) {
+      const r = EmbassyReport.safeParse(m.json);
+      if (!r.success || r.data.kind !== 'outside-forecast') continue;
+      const f = r.data.forecast;
+      const before = tree.lastPrices?.[f.asset];
+      const peer = tree.peers[r.data.peer];
+      if (!peer || f.epoch !== tree.epoch || !before || prices[f.asset] === undefined) continue;
+      peer.rep = forecastRep(peer.rep, brier(f.direction, f.confidence, prices[f.asset]! > before));
     }
   }
 

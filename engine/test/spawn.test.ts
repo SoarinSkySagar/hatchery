@@ -44,6 +44,7 @@ beforeEach(() => {
       setHbarAllowance: async (_o, _k, s, h) => { calls.push(`setHbarAllowance:${h}`); void s; return 'tx'; },
       sweepHbar: async () => { calls.push('sweepHbar'); return 'tx'; },
       drawHbar: async () => 'tx',
+      payApproved: async () => 'tx',
       remainingAllowance: async () => 0,
       readMessages: async () => [],
       tokenBalances: async () => tokenList,

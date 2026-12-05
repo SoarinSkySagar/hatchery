@@ -63,6 +63,19 @@ export interface AgentNode {
   lowRepEpochs?: number;
 }
 
+/** An outside signal seller. `signalUrl` answers 402 with payment requirements, then the signal once paid. */
+export interface Peer {
+  signalUrl: string;
+  /** The only account we will pay for this peer's signals. */
+  payTo: string;
+  maxHbar: number;
+  rep: number;
+  /** When we last bought, in epochs (one purchase per peer per epoch). */
+  lastEpoch?: number;
+  /** The newest outside forecast we hold and which epoch it is for. */
+  last?: { epoch: number; paidTx: string };
+}
+
 export interface Tree {
   root: string;
   nodes: Record<string, AgentNode>;
@@ -75,6 +88,8 @@ export interface Tree {
   risk?: { rho: number; cleanEpochs: number };
   /** Oracle prices at the last epoch, to score forecasts against the move. */
   lastPrices?: Partial<Record<'ETH' | 'HBAR', number>>;
+  /** Outside agents we may buy signals from, with the most we will pay and our track record of them. */
+  peers?: Record<string, Peer>;
   /** v2: spec of every desk (job) the user selected. */
   desks?: Record<string, unknown>;
 }

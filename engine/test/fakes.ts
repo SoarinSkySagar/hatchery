@@ -32,6 +32,7 @@ export function makeEnv() {
       setHbarAllowance: async (_o, _k, s, h) => { calls.push(`setHbarAllowance:${s}:${h}`); allowances[s] = h; return 'tx'; },
       sweepHbar: async () => { calls.push('sweepHbar'); return 'tx'; },
       drawHbar: async () => 'tx',
+      payApproved: async (_o, spender, _k, payTo, tinybars, memo) => { calls.push(`pay:${spender}:${payTo}:${tinybars}:${memo}`); return `0.0.${spender.split('.')[2]}@1800000000.000000001`; },
       remainingAllowance: async (_o, spender) => remaining[spender] ?? 1e9,
       readMessages: async (t, after) => (topics.get(t) ?? []).map((json, i) => ({ seq: i + 1, json, ts: '' })).filter((m) => m.seq > after),
       tokenBalances: async () => [],

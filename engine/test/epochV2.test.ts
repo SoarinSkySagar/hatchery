@@ -181,3 +181,19 @@ test('the epoch queues removal of the names of this epoch task nodes', async () 
   expect(q.size()).toBe(1);
   expect((q as unknown as { jobs: { op: string; name: string }[] }).jobs[0]).toMatchObject({ op: 'remove', name: task.name });
 });
+
+test('outside peers are graded like researchers: a call that matched the real move raises their reputation, a wrong one lowers it', async () => {
+  const { ensurePermanent } = await import('../src/tree/spawnV2');
+  await ensurePermanent(env.ctx);
+  edit((t) => {
+    t.lastPrices = { HBAR: 0.05 };
+    t.peers = { right: { signalUrl: 'https://a', payTo: '0.0.1', maxHbar: 1, rep: 1 }, wrong: { signalUrl: 'https://b', payTo: '0.0.2', maxHbar: 1, rep: 1 }, quiet: { signalUrl: 'https://c', payTo: '0.0.3', maxHbar: 1, rep: 1 } };
+  });
+  price = 0.06; // up
+  const out = (peer: string, direction: 1 | -1, epoch = 0) => ({ kind: 'outside-forecast', peer, forecast: { ...forecast(`peer:${peer}`, direction, 0.9, epoch) } });
+  env.topics.set(tree().nodes['embassy.hatchery.eth']!.topics.reports!, [out('right', 1), out('wrong', -1), out('quiet', 1, 5)]); // quiet's is for another epoch
+  await runEpochV2(env.ctx, deps());
+  expect(tree().peers!.right!.rep).toBeGreaterThan(1);
+  expect(tree().peers!.wrong!.rep).toBeLessThan(1);
+  expect(tree().peers!.quiet!.rep).toBe(1);
+});

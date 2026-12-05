@@ -18,6 +18,8 @@ export interface HederaPort {
   sweepHbar(child: string, parentKey: PrivateKey, to: string): Promise<string>;
   drawHbar(owner: string, spender: string, spenderKey: PrivateKey, hbar: number): Promise<string>;
   remainingAllowance(owner: string, spender: string): Promise<number>;
+  /** Pay from `owner` through its allowance to `spender`, who signs; the memo carries the invoice nonce. */
+  payApproved(owner: string, spender: string, spenderKey: PrivateKey, payTo: string, tinybars: number, memo: string): Promise<string>;
   readMessages(topicId: string, afterSeq: number): Promise<{ seq: number; json: unknown; ts: string }[]>;
   tokenBalances(accountId: string): Promise<{ tokenId: string; balance: number }[]>;
 }

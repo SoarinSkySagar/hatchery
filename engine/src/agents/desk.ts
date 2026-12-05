@@ -1,4 +1,4 @@
-import { Command, Forecast } from '../messages/schema';
+import { Command, EmbassyReport, Forecast } from '../messages/schema';
 import { mergeForecasts } from '../research/merge';
 import { buyerFill, buyerPlace } from '../traders/buyer';
 import { situation, type V2Deps } from '../traders/common';
@@ -23,7 +23,18 @@ export async function intelTick(deps: V2Deps, name: string): Promise<void> {
     }
     latest.set(f.data.by, f.data);
   }
-  const merged = mergeForecasts([...latest.values()].map((f) => ({ f, rep: tree.nodes[f.by]?.rep ?? 1 })));
+  // Outside forecasts the embassy bought: read-only (reports topic of the embassy), validated by the scout, and counted at
+  // half the weight of an own researcher, scaled by what we think of that peer. They reach money only through this merge.
+  const spec = tree.desks?.[desk.team ?? ''] as { asset: 'ETH' | 'HBAR' } | undefined;
+  const embTopic = tree.nodes[`embassy.${tree.root}`]?.topics.reports;
+  if (embTopic && spec) {
+    for (const m of await readNew(deps, name, embTopic)) {
+      const r = EmbassyReport.safeParse(m.json);
+      if (r.success && r.data.kind === 'outside-forecast' && r.data.forecast.asset === spec.asset && tree.peers?.[r.data.peer]) latest.set(r.data.forecast.by, r.data.forecast);
+    }
+  }
+  const weight = (by: string) => (by.startsWith('peer:') ? 0.5 * (tree.peers?.[by.slice(5)]?.rep ?? 0) : (tree.nodes[by]?.rep ?? 1));
+  const merged = mergeForecasts([...latest.values()].map((f) => ({ f, rep: weight(f.by) })));
   if (!merged) return;
   const out: Forecast = { ...merged, by: name, epoch: tree.epoch, ts: now() };
   const txId = await deps.ctx.hedera.postMessage(desk.topics.reports!, deps.ctx.store.keys.get(name), out);

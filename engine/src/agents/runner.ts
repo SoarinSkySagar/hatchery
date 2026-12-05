@@ -5,6 +5,7 @@ import { type AgentDeps } from './common';
 import type { VenuePort } from '../evm/venues';
 import type { EnsQueue } from '../tree/ensQueue';
 import { researchTick } from '../research/researcher';
+import { embassyTick, purseTick, scoutTick } from '../embassy/buy';
 import { deskTick, intelTick, traderV2Tick } from './desk';
 import { Elder } from './elder';
 import { leadTick } from './lead';
@@ -36,7 +37,10 @@ export class Runner {
       else if (v2 && node.role === 'intel') await intelTick(v2, name);
       else if (v2 && node.role === 'desk') await deskTick(v2, name);
       else if (v2 && node.role === 'trader' && node.instrument) await traderV2Tick(v2, name);
-      else if (node.role === 'utility') await utilityTick(this.deps, name);
+      else if (node.role === 'embassy' || node.role === 'scout' || node.role === 'purse') {
+        const d = { ctx: this.deps.ctx, cursors: this.deps.cursors, fetch, epoch: () => this.deps.ctx.store.load()!.epoch };
+        await (node.role === 'embassy' ? embassyTick(d) : node.role === 'scout' ? scoutTick(d) : purseTick(d));
+      } else if (node.role === 'utility') await utilityTick(this.deps, name);
       else if (node.role === 'lead') await leadTick(this.deps, name);
       else if (node.role === 'trader') await traderTick(this.deps, name);
       else if (node.role === 'elder') await this.elder.tick();
@@ -52,10 +56,10 @@ export class Runner {
     const tree = this.deps.ctx.store.load();
     if (!tree) throw new Error('tree not initialised');
     for (const n of Object.values(tree.nodes)) {
-      if (n.status !== 'active' || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher'].includes(n.role)) continue;
+      if (n.status !== 'active' || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher', 'embassy', 'scout', 'purse'].includes(n.role)) continue;
       if (n.durable === false) continue; // task nodes are ticked by their durable host's schedule below
       const every = n.role === 'utility' ? seconds(tree.stacks?.[n.team ?? '']?.utility.every ?? '60s')
-        : n.role === 'elder' || n.role === 'intel' ? 60 : n.role === 'researcher' ? 300 : n.instrument ? 30 : 15;
+        : n.role === 'elder' || n.role === 'intel' || n.role === 'embassy' ? 60 : n.role === 'researcher' ? 300 : n.instrument || n.role === 'scout' || n.role === 'purse' ? 30 : 15;
       this.timers.push(setInterval(() => void this.tick(n.name), every * 1000));
     }
   }

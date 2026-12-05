@@ -38,3 +38,22 @@ export async function remainingAllowance(owner: string, spender: string): Promis
   const tiny = j.allowances[0]?.amount ?? 0;
   return tiny / 1e8; // tinybars -> HBAR
 }
+
+/**
+ * Pay `hbar` from `owner` to `payTo` through the owner's allowance to `spender`, with a memo (the invoice nonce).
+ * The spender signs and pays the fee, so a spender can never spend more than its allowance.
+ */
+export async function payApproved(owner: string, spender: string, spenderKey: PrivateKey, payTo: string, tinybars: number, memo: string): Promise<string> {
+  const client = clientFor(spender, spenderKey);
+  try {
+    const res = await new TransferTransaction()
+      .addApprovedHbarTransfer(owner, Hbar.fromTinybars(-tinybars))
+      .addHbarTransfer(payTo, Hbar.fromTinybars(tinybars))
+      .setTransactionMemo(memo)
+      .execute(client);
+    await res.getReceipt(client);
+    return res.transactionId.toString();
+  } finally {
+    client.close();
+  }
+}
