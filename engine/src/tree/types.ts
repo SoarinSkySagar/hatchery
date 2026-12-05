@@ -29,7 +29,7 @@ export interface AgentNode {
   hederaAccountId: string;
   evmAddress: `0x${string}`;
   sepoliaAddress?: `0x${string}`;
-  topics: { log: string; commands?: string; reports?: string; peers?: string };
+  topics: { log: string; commands?: string; reports?: string; peers?: string; inbound?: string; outbound?: string };
   erc8004Id?: bigint;
   status: AgentStatus;
   /** Spending limit in HBAR (traders) */
@@ -57,6 +57,8 @@ export interface AgentNode {
   risk?: RiskState;
   /** Capital value at the last epoch, for the epoch's return. */
   lastValue?: number;
+  /** HCS-10 gate: connections other agents opened with us. */
+  connections?: { id: number; topic: string; account: string; inboundTopic: string }[];
   /** Buyer trader: conditional orders waiting for their price. */
   orders?: { side: 'buy' | 'sell'; trigger: number; usd: number; expires: number }[];
   /** Epochs in a row below the reputation floor (research nodes). */

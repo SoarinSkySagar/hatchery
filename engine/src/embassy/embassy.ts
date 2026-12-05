@@ -161,3 +161,11 @@ export class Embassy {
     }
   }
 }
+
+/** Look a transaction up on the Hedera mirror node (id in mirror format, 0.0.x-secs-nanos). */
+export async function mirrorTxLookup(id: string): Promise<MirrorTx | null> {
+  const r = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/transactions/${id}`);
+  if (!r.ok) return null;
+  const t = ((await r.json()) as { transactions?: { result: string; consensus_timestamp: string; memo_base64: string; transfers: { account: string; amount: number }[] }[] }).transactions?.[0];
+  return t ? { result: t.result, ts: Number(t.consensus_timestamp.split('.')[0]), memo: Buffer.from(t.memo_base64 ?? '', 'base64').toString(), transfers: t.transfers } : null;
+}

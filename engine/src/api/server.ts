@@ -15,7 +15,7 @@ import { heldFitness, Root, type Scorer } from '../agents/root';
 import { pruneTeam } from '../tree/prune';
 import type { EngineCtx } from '../tree/ports';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { Embassy } from '../embassy/embassy';
+import { Embassy, mirrorTxLookup } from '../embassy/embassy';
 import { JobQueue } from './jobs';
 import { Journal } from '../proofs/journal';
 import { buildTree, leafHash } from '../proofs/merkle';
@@ -135,12 +135,7 @@ export function createApi(opts: ApiOptions) {
         store, journal, apiUrl: opts.apiUrl, rootAccountId: opts.rootAccountId, ensName: opts.embassy.ensName,
         priceTinybars: opts.embassy.priceTinybars ?? 10_000_000,
         readRecent: (t, n) => deps.readRecent(t, n),
-        mirrorTx: opts.embassy.mirrorTx ?? (async (id) => {
-          const r = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/transactions/${id}`);
-          if (!r.ok) return null;
-          const t = ((await r.json()) as { transactions?: { result: string; consensus_timestamp: string; memo_base64: string; transfers: { account: string; amount: number }[] }[] }).transactions?.[0];
-          return t ? { result: t.result, ts: Number(t.consensus_timestamp.split('.')[0]), memo: Buffer.from(t.memo_base64 ?? '', 'base64').toString(), transfers: t.transfers } : null;
-        }),
+        mirrorTx: opts.embassy.mirrorTx ?? mirrorTxLookup,
         now: opts.embassy.now ?? (() => Math.floor(Date.now() / 1000)),
         quote: opts.venues ? async (a) => ({ asset: a, ...(await opts.venues!.hedera.price(a)) }) : undefined,
       })
