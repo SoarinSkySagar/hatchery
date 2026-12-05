@@ -7,12 +7,18 @@ import { readRecent } from '../hedera/mirror';
 import { encodeInteropAddress } from '../ens/erc7930';
 import { IDENTITY_REGISTRY } from '../identity/erc8004';
 import { fileStore } from '../tree/store';
+import { runEpochV2 } from '../agents/epochV2';
+import type { Venues } from '../agents/warden';
+import { Notary } from '../agents/notary';
 import { Elder, elderFlags } from '../agents/elder';
 import { heldFitness, Root, type Scorer } from '../agents/root';
 import { pruneTeam } from '../tree/prune';
 import type { EngineCtx } from '../tree/ports';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { Embassy } from '../embassy/embassy';
 import { JobQueue } from './jobs';
+import { Journal } from '../proofs/journal';
+import { buildTree, leafHash } from '../proofs/merkle';
 import { agentCard, buildSnapshot, type Snapshot, type SnapshotDeps } from './snapshot';
 
 export interface ApiOptions {
@@ -23,10 +29,20 @@ export interface ApiOptions {
   /** Override for tests. */
   deps?: Partial<SnapshotDeps>;
   cacheSeconds?: number;
+  /** Where the decision journal and epoch seals live (default <dataDir>/journal). */
+  journalDir?: string;
+  /** The outside door: A2A card and endpoint, paid signals. Needs no keys. */
+  embassy?: { ensName: string; priceTinybars?: number; mirrorTx?: (mirrorId: string) => Promise<import('../embassy/embassy').MirrorTx | null>; now?: () => number };
+  /** Venues for live desk values and positions in the snapshot. */
+  venues?: Venues;
   /** Turn on the action routes (epoch, prune, pause, limit, dismiss). Omit for a read-only API. */
   actions?: {
     ctx: EngineCtx;
     scorers?: Record<string, Scorer>;
+    /** Venues for v2 desks; without them the epoch action only runs v1 teams. */
+    venues?: Venues;
+    /** When set, the epoch action seals the ended epoch's Merkle root on Hedera and ENS. */
+    journal?: Journal;
     /** Browser origins allowed to trigger actions (the dashboard). Other origins are refused. */
     allowedOrigins?: string[];
     /** Optional shared secret for non-browser clients (curl): send it as x-hatchery-token. */
@@ -45,9 +61,25 @@ export function createApi(opts: ApiOptions) {
   const pub = opts.sepoliaRpc ? createPublicClient({ chain: sepolia, transport: http(opts.sepoliaRpc) }) : null;
   const guardAbi = JSON.parse(readFileSync(new URL('../../abi/FleetGuard.json', import.meta.url), 'utf8'));
 
+  const journal = new Journal(opts.journalDir ?? `${opts.dataDir}/journal`);
+  const sealOf = (epoch: number) => {
+    const p = journal.sealPath(epoch);
+    return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as { root: string; hcsTx: string; leaves: number }) : null;
+  };
+
   const deps: SnapshotDeps = {
     rootAccountId: opts.rootAccountId,
     erc8004Registry: registryInterop,
+    desk: opts.venues ? {
+      price: (v, a) => opts.venues![v as 'hedera' | 'sepolia'].price(a as 'ETH' | 'HBAR'),
+      value: async (v, addr) => (await opts.venues![v as 'hedera' | 'sepolia'].value(addr)).usd,
+      position: (v, addr, a) => opts.venues![v as 'hedera' | 'sepolia'].position(addr, a as 'ETH' | 'HBAR'),
+    } : undefined,
+    epochs: () => journal.epochs().slice(-8).reverse().map((e) => {
+      const entries = journal.epoch(e);
+      const seal = sealOf(e);
+      return { epoch: e, root: seal?.root ?? buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: !!seal, hcsTx: seal?.hcsTx ?? null };
+    }),
     remainingAllowance,
     readRecent,
     sepoliaSpentToday: async (addr) => {
@@ -93,6 +125,64 @@ export function createApi(opts: ApiOptions) {
     reply.header('vary', 'origin');
   });
   app.options('/*', async (_req, reply) => reply.code(204).send());
+
+  const embassy = opts.embassy
+    ? new Embassy({
+        store, journal, apiUrl: opts.apiUrl, rootAccountId: opts.rootAccountId, ensName: opts.embassy.ensName,
+        priceTinybars: opts.embassy.priceTinybars ?? 10_000_000,
+        readRecent: (t, n) => deps.readRecent(t, n),
+        mirrorTx: opts.embassy.mirrorTx ?? (async (id) => {
+          const r = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/transactions/${id}`);
+          if (!r.ok) return null;
+          const t = ((await r.json()) as { transactions?: { result: string; consensus_timestamp: string; memo_base64: string; transfers: { account: string; amount: number }[] }[] }).transactions?.[0];
+          return t ? { result: t.result, ts: Number(t.consensus_timestamp.split('.')[0]), memo: Buffer.from(t.memo_base64 ?? '', 'base64').toString(), transfers: t.transfers } : null;
+        }),
+        now: opts.embassy.now ?? (() => Math.floor(Date.now() / 1000)),
+        quote: opts.venues ? async (a) => ({ asset: a, ...(await opts.venues!.hedera.price(a)) }) : undefined,
+      })
+    : null;
+  if (embassy) {
+    app.get('/.well-known/agent-card.json', async () => embassy.card());
+    app.post('/a2a', async (req) => embassy.handle(req.body as never));
+    app.get<{ Params: { desk: string } }>('/signals/:desk', async (req, reply) => {
+      let payment: { txId: string; nonce: string } | undefined;
+      const h = req.headers['x-payment'];
+      if (typeof h === 'string') {
+        try { payment = JSON.parse(Buffer.from(h, 'base64').toString()); } catch { return reply.code(400).send({ error: 'bad X-PAYMENT header' }); }
+      }
+      const r = await embassy.paidSignal(req.params.desk, payment);
+      return reply.code(r.status).send(r.body);
+    });
+  }
+
+  /** A decision's Merkle proof against its epoch's root (sealed roots are anchored on Hedera and ENS). */
+  app.get<{ Params: { leafId: string } }>('/api/proofs/:leafId', async (req, reply) => {
+    const m = /^e(\d+)-(\d+)$/.exec(req.params.leafId);
+    if (!m) return reply.code(400).send({ error: 'leaf id looks like e12-34' });
+    const epoch = Number(m[1]);
+    const index = Number(m[2]);
+    const entries = journal.epoch(epoch);
+    if (!entries[index]) return reply.code(404).send({ error: 'unknown leaf' });
+    const tree = buildTree(entries.map(leafHash));
+    const seal = sealOf(epoch);
+    return { leafId: req.params.leafId, epoch, entry: entries[index], leaf: leafHash(entries[index]), proof: tree.proof(index), root: tree.root, sealed: !!seal, sealedRoot: seal?.root ?? null, hcsTx: seal?.hcsTx ?? null };
+  });
+
+  app.get<{ Params: { n: string } }>('/api/epochs/:n/root', async (req, reply) => {
+    const epoch = Number(req.params.n);
+    if (!Number.isInteger(epoch) || epoch < 0) return reply.code(400).send({ error: 'bad epoch' });
+    const entries = journal.epoch(epoch);
+    const seal = sealOf(epoch);
+    return { epoch, root: seal?.root ?? buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: !!seal, hcsTx: seal?.hcsTx ?? null };
+  });
+
+  /** The leaves of an epoch (newest 200), so the dashboard can offer each one for verification. */
+  app.get<{ Params: { n: string } }>('/api/epochs/:n/leaves', async (req, reply) => {
+    const epoch = Number(req.params.n);
+    if (!Number.isInteger(epoch) || epoch < 0) return reply.code(400).send({ error: 'bad epoch' });
+    const entries = journal.epoch(epoch);
+    return entries.map((e, i) => ({ id: `e${epoch}-${i}`, agent: e.agent, kind: e.kind, ts: e.ts, txId: e.txId ?? null })).slice(-200).reverse();
+  });
 
   app.get('/health', async () => ({ ok: true }));
 
@@ -158,8 +248,14 @@ export function createApi(opts: ApiOptions) {
         type: 'epoch', label: 'Run epoch',
         fn: async () => {
           await new Elder(a.ctx).tick();
+          const tree = a.ctx.store.load()!;
+          const hasV1 = Object.values(tree.nodes).some((n) => n.role === 'lead' && n.status !== 'pruned');
+          const hasDesks = !!a.venues && Object.values(tree.nodes).some((n) => n.role === 'desk' && n.status === 'active');
           const r = scores ? new Root(a.ctx, { scorers: { pnl: async (t) => scores[t] ?? 0, health: async (t) => scores[t] ?? 0 }, flags: elderFlags(a.ctx) }) : root();
-          return r.runEpoch();
+          const v1 = hasV1 || !hasDesks ? await r.runEpoch() : null;
+          const v2 = hasDesks ? await runEpochV2(a.ctx, { venues: a.venues!, advanceEpoch: !v1 }) : null;
+          const sealed = a.journal ? await new Notary(a.ctx, a.journal).seal(tree.epoch) : null; // the epoch that just ended
+          return { v1, v2, sealed };
         },
       };
     });

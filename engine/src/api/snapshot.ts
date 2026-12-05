@@ -1,3 +1,4 @@
+import { exposure } from '../policy/cppi';
 import { FindingMsg } from '../messages/schema';
 import type { AgentNode, Tree } from '../tree/types';
 
@@ -12,7 +13,22 @@ export interface AgentView {
   records: Record<string, string>; hederaAccountId: string;
 }
 export interface LogView { t: string; agent: string; kind: string; text: string; chain: 'Hedera' | 'Sepolia' | 'ENS' | 'Engine'; tone?: 'ok' | 'bad' | 'warn' }
+export interface TraderView {
+  name: string; instrument: string; venue: string; status: string; rep: number; limit: number;
+  V0: number; floor: number; stopLoss: number; takeProfit: number | null;
+  value: number | null; exposure: number | null;
+  position: { isLong: boolean; margin: number; size: number } | null; orders: number;
+}
+export interface DeskView {
+  label: string; name: string; venue: string; asset: string; capital: number; rep: number; status: string;
+  price: number | null; stale: boolean; traders: TraderView[];
+}
+export interface EpochView { epoch: number; root: string; leaves: number; sealed: boolean; hcsTx: string | null }
+
 export interface Snapshot {
+  risk: { rho: number; cleanEpochs: number };
+  desks: DeskView[];
+  epochs: EpochView[];
   rootName: string;
   budget: { total: number; unit: 'HBAR'; epoch: number };
   teams: TeamView[]; agents: AgentView[]; activity: LogView[]; findings: FindingView[];
@@ -27,6 +43,14 @@ export interface SnapshotDeps {
   /** tUSD a Sepolia agent has spent through FleetGuard today. */
   sepoliaSpentToday(address: `0x${string}`): Promise<number>;
   rootAccountId: string;
+  /** Live chain reads for v2 desks; absent in a read-only API without venues. */
+  desk?: {
+    price(venue: string, asset: string): Promise<{ price: number; stale: boolean }>;
+    value(venue: string, address: `0x${string}`): Promise<number>;
+    position(venue: string, address: `0x${string}`, asset: string): Promise<{ isLong: boolean; margin: number; size: number } | null>;
+  };
+  /** Sealed and open epochs from the decision journal. */
+  epochs?: () => EpochView[];
   /** Finding ids the user dismissed. */
   dismissed?: () => Set<string>;
   erc8004Registry?: string; // interop address, for the ENSIP-25 record
@@ -78,6 +102,10 @@ function agentView(n: AgentNode, tree: Tree, deps: SnapshotDeps): AgentView {
   if (n.role === 'trader' || n.role === 'root') records.limit = `${n.limit} ${n.role === 'root' ? 'HBAR' : unit}`;
   if (n.role !== 'root' && n.role !== 'elder') records.fitness = n.fitness.toFixed(2);
   if (n.parentTeam) records['hatchery.parent-team'] = n.parentTeam;
+  if (n.rep !== undefined) records['hatchery.rep'] = n.rep.toFixed(3);
+  if (n.compute) records['compute'] = String(n.compute);
+  if (n.depth !== undefined) records['depth'] = String(n.depth);
+  if (n.durable === false) records['hatchery.task'] = 'true';
   records['hedera.account'] = n.hederaAccountId;
   records['addr(2147483944)'] = n.evmAddress;
   if (n.erc8004Id !== undefined && deps.erc8004Registry) records[`agent-registration[${deps.erc8004Registry}][${n.erc8004Id}]`] = '1';
@@ -129,6 +157,33 @@ export async function buildSnapshot(tree: Tree, deps: SnapshotDeps): Promise<Sna
   }));
   lines.sort((a, b) => (a.sort < b.sort ? 1 : -1));
 
+  // v2 desks: capital, risk state, positions (chain reads are best-effort: a failed read shows null)
+  const rho = tree.risk?.rho ?? 1;
+  const desks: DeskView[] = [];
+  for (const d of nodes.filter((n) => n.role === 'desk')) {
+    const spec = tree.desks?.[d.team ?? ''] as { asset: string; capital: number } | undefined;
+    if (!spec) continue;
+    let price: { price: number; stale: boolean } | null = null;
+    try { price = (await deps.desk?.price(d.venue ?? 'hedera', spec.asset)) ?? null; } catch { /* leave null */ }
+    const traders: TraderView[] = [];
+    for (const t of nodes.filter((n) => n.parent === d.name && n.role === 'trader')) {
+      const r = t.risk;
+      let value: number | null = null;
+      let position: TraderView['position'] = null;
+      if (deps.desk && t.status === 'active') {
+        try { value = await deps.desk.value(t.venue ?? 'hedera', t.evmAddress); } catch { /* null */ }
+        try { position = t.instrument === 'perps' ? await deps.desk.position(t.venue ?? 'hedera', t.evmAddress, spec.asset) : null; } catch { /* null */ }
+      }
+      traders.push({
+        name: t.name, instrument: t.instrument ?? '', venue: t.venue ?? 'hedera', status: t.status, rep: t.rep ?? 1, limit: t.limit,
+        V0: r?.V0 ?? 0, floor: r ? (1 - r.s) * r.V0 : 0, stopLoss: r?.s ?? 0, takeProfit: r?.t ?? null,
+        value, exposure: r && value !== null ? exposure(r, value, rho) : null, position, orders: t.orders?.length ?? 0,
+      });
+    }
+    desks.push({ label: d.team!, name: d.name, venue: d.venue ?? 'hedera', asset: spec.asset, capital: spec.capital, rep: d.rep ?? 1, status: d.status, price: price?.price ?? null, stale: price?.stale ?? false, traders });
+  }
+  const epochs = deps.epochs?.() ?? [];
+
   // Findings: the elder's messages on the root's reports topic. A high finding whose team is paused is "paused".
   const findings: FindingView[] = [];
   try {
@@ -142,6 +197,9 @@ export async function buildSnapshot(tree: Tree, deps: SnapshotDeps): Promise<Sna
   } catch { /* no findings if the topic cannot be read */ }
 
   return {
+    risk: { rho, cleanEpochs: tree.risk?.cleanEpochs ?? 0 },
+    desks,
+    epochs,
     rootName: tree.root,
     budget: { total: tree.budget, unit: 'HBAR', epoch: tree.epoch },
     teams,

@@ -5,6 +5,8 @@ import { readMessages, tokenBalances } from '../hedera/mirror';
 import { createTopic, postMessage, updateSubmitKey } from '../hedera/topics';
 import type { EngineCtx, HederaPort } from './ports';
 import type { LogEntry } from '../messages/schema';
+import type { Journal } from '../proofs/journal';
+import { signerNameFor } from './taskNodes';
 
 export function liveHedera(client: Client): HederaPort {
   return {
@@ -22,12 +24,16 @@ export function liveHedera(client: Client): HederaPort {
 }
 
 /** Log entries go to the HCS log topic of the agent named in `entry.agent`, signed by that agent's key. */
-export function hcsLogger(ctx: Pick<EngineCtx, 'store' | 'hedera' | 'rootKey' | 'rootName'>): EngineCtx['log'] {
+export function hcsLogger(ctx: Pick<EngineCtx, 'store' | 'hedera' | 'rootKey' | 'rootName'>, journal?: Journal): EngineCtx['log'] {
   return async (entry: LogEntry) => {
     const tree = ctx.store.load();
     const node = tree?.nodes[entry.agent];
     if (!node) return;
-    const key: PrivateKey = node.name === ctx.rootName ? ctx.rootKey : ctx.store.keys.get(node.name);
-    await ctx.hedera.postMessage(node.topics.log, key, entry);
+    // Task nodes (short-lived researchers and debaters) are signed for by their durable host
+    const signer = signerNameFor(tree!, node);
+    const key: PrivateKey = signer === ctx.rootName ? ctx.rootKey : ctx.store.keys.get(signer);
+    const txId = await ctx.hedera.postMessage(node.topics.log, key, entry);
+    // Everything that reaches an HCS log is also a leaf of the open epoch's Merkle tree
+    journal?.append(tree!.epoch, { agent: entry.agent, kind: entry.kind, data: entry.data, ts: entry.ts, txId: entry.txId ?? txId });
   };
 }

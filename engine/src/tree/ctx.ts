@@ -8,10 +8,13 @@ import { hcsLogger, liveHedera } from './live';
 import { existsSync } from 'node:fs';
 import { createFleet } from '../evm/fleet';
 import { noopFleet, type EngineCtx } from './ports';
+import { Journal } from '../proofs/journal';
+import { acquireLock } from './lock';
 import { fileStore } from './store';
 
 /** Wire the engine to the real chains from the env. Needs HEDERA_*, SEPOLIA_*, ENS_PARENT_NAME, API_URL. */
-export async function buildLiveCtx(env: Record<string, string>, dataDir: string): Promise<EngineCtx & { close(): void }> {
+export async function buildLiveCtx(env: Record<string, string>, dataDir: string): Promise<EngineCtx & { close(): void; journal: Journal }> {
+  const release = acquireLock(dataDir); // one writer at a time
   const rootName = env.ENS_PARENT_NAME!;
   const op = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!);
   const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL!) });
@@ -35,5 +38,6 @@ export async function buildLiveCtx(env: Record<string, string>, dataDir: string)
     rootName, rootAccountId: op.accountId, rootKey: op.key,
     ensOwner: ens.account.address, apiUrl: env.API_URL ?? 'http://localhost:8787',
   };
-  return { ...base, log: hcsLogger(base), close: () => op.client.close() };
+  const journal = new Journal(`${dataDir}/journal`);
+  return { ...base, journal, log: hcsLogger(base, journal), close: () => { op.client.close(); release(); } };
 }

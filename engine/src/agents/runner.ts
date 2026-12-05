@@ -2,6 +2,9 @@ import type { BlockRegistry } from '../blocks/registry';
 import type { Llm } from '../llm/client';
 import type { EngineCtx } from '../tree/ports';
 import { type AgentDeps } from './common';
+import type { VenuePort } from '../evm/venues';
+import { researchTick } from '../research/researcher';
+import { deskTick, intelTick, traderV2Tick } from './desk';
 import { Elder } from './elder';
 import { leadTick } from './lead';
 import { traderTick } from './trader';
@@ -15,7 +18,7 @@ export class Runner {
   private busy = new Set<string>();
   private elder: Elder;
 
-  constructor(ctx: EngineCtx, llm: Llm, registry: BlockRegistry) {
+  constructor(ctx: EngineCtx, llm: Llm, registry: BlockRegistry, private venues?: Record<'hedera' | 'sepolia', VenuePort>) {
     this.deps = { ctx, llm, registry, cursors: new Map(), halted: new Map() };
     this.elder = new Elder(ctx);
   }
@@ -27,7 +30,12 @@ export class Runner {
     if (!node || this.busy.has(name)) return;
     this.busy.add(name);
     try {
-      if (node.role === 'utility') await utilityTick(this.deps, name);
+      const v2 = this.venues ? { ...this.deps, venues: this.venues } : null;
+      if (v2 && node.role === 'researcher') await researchTick({ ctx: this.deps.ctx, llm: this.deps.llm, epoch: tree!.epoch }, name);
+      else if (v2 && node.role === 'intel') await intelTick(v2, name);
+      else if (v2 && node.role === 'desk') await deskTick(v2, name);
+      else if (v2 && node.role === 'trader' && node.instrument) await traderV2Tick(v2, name);
+      else if (node.role === 'utility') await utilityTick(this.deps, name);
       else if (node.role === 'lead') await leadTick(this.deps, name);
       else if (node.role === 'trader') await traderTick(this.deps, name);
       else if (node.role === 'elder') await this.elder.tick();
@@ -43,10 +51,20 @@ export class Runner {
     const tree = this.deps.ctx.store.load();
     if (!tree) throw new Error('tree not initialised');
     for (const n of Object.values(tree.nodes)) {
-      if (n.status !== 'active' || !['utility', 'lead', 'trader', 'elder'].includes(n.role)) continue;
-      const every = n.role === 'utility' ? seconds(tree.stacks?.[n.team ?? '']?.utility.every ?? '60s') : n.role === 'elder' ? 60 : 15;
+      if (n.status !== 'active' || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher'].includes(n.role)) continue;
+      if (n.durable === false) continue; // task nodes are ticked by their durable host's schedule below
+      const every = n.role === 'utility' ? seconds(tree.stacks?.[n.team ?? '']?.utility.every ?? '60s')
+        : n.role === 'elder' || n.role === 'intel' ? 60 : n.role === 'researcher' ? 300 : n.instrument ? 30 : 15;
       this.timers.push(setInterval(() => void this.tick(n.name), every * 1000));
     }
+  }
+
+  /** Task nodes come and go within an epoch, so one sweep ticks every active one. */
+  startTaskSweep(everySec = 120): void {
+    this.timers.push(setInterval(() => {
+      const t = this.deps.ctx.store.load();
+      for (const n of Object.values(t?.nodes ?? {})) if (n.status === 'active' && n.durable === false && n.role === 'researcher') void this.tick(n.name);
+    }, everySec * 1000));
   }
 
   stop(): void {

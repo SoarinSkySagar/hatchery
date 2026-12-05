@@ -109,8 +109,9 @@ test('bad requests are rejected before any job exists', async () => {
 test('epoch runs the elder then the root, holding fitness when no scorer is registered', async () => {
   const job = await waitJob((await post('/api/actions/epoch')).json().id);
   expect(job.state).toBe('done');
-  expect(job.result.epoch).toBe(1);
-  expect(Object.values(job.result.allocations as Record<string, number>).reduce((x, y) => x + y, 0)).toBe(1000);
+  expect(job.result.v1.epoch).toBe(1);
+  expect(job.result.v2).toBeNull(); // no desks, no venues
+  expect(Object.values(job.result.v1.allocations as Record<string, number>).reduce((x, y) => x + y, 0)).toBe(1000);
 });
 
 test('jobs run one at a time, in order', async () => {

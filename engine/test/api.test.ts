@@ -131,3 +131,32 @@ genome: {}
   expect(snap.findings[0].detail).toContain('AMOUNT_EXCEEDS_ALLOWANCE');
   expect(snap.findings[1].detail).toBe('Only 10 of 100 left of its allowance.');
 });
+
+test('snapshot carries v2 desks with risk state, positions and the sealed epochs', async () => {
+  const { spawnDesk } = await import('../src/tree/spawnV2');
+  const { loadDesk } = await import('../src/stack/desk');
+  const { readFileSync } = await import('node:fs');
+  const { Journal } = await import('../src/proofs/journal');
+  const dir = mkdtempSync(`${tmpdir()}/hatchery-api-v2-`);
+  const env = makeEnv();
+  env.ctx.store = fileStore(dir);
+  await initRoot(env.ctx, 1000);
+  const venue = { kind: 'hedera', asset: 'HBAR', allow: async () => 'tx', registerAgent: async () => undefined } as never;
+  await spawnDesk(loadDesk(readFileSync(new URL('../../templates/hbar-desk.yaml', import.meta.url), 'utf8')), env.ctx, venue);
+  const t = env.ctx.store.load()!; t.risk = { rho: 0.8, cleanEpochs: 0 }; env.ctx.store.save(t);
+  new Journal(`${dir}/journal`).append(1, { agent: 'a', kind: 'decision', data: {}, ts: 1 });
+  const venues = {
+    hedera: { price: async () => ({ price: 0.05, stale: false }), value: async () => ({ usd: 100, parts: {} }), position: async () => ({ isLong: true, margin: 5, size: 10 }) },
+    sepolia: {},
+  } as never;
+  const api = createApi({ dataDir: dir, rootAccountId: '0.0.1', apiUrl: 'http://x', cacheSeconds: 0.001, venues, deps: { readRecent: async () => [] } });
+  const snap = (await api.inject('/api/snapshot')).json();
+  expect(snap.risk.rho).toBeCloseTo(0.8);
+  const d = snap.desks[0];
+  expect(d).toMatchObject({ label: 'hbar-desk', asset: 'HBAR', price: 0.05, stale: false });
+  const perps = d.traders.find((x: { instrument: string }) => x.instrument === 'perps');
+  expect(perps).toMatchObject({ value: 100, V0: 100, floor: 80, position: { isLong: true } });
+  expect(perps.exposure).toBeCloseTo(0.8 * 20, 6); // CPPI at V0 = 1 x (V0 - floor), scaled by rho
+  expect(snap.epochs[0]).toMatchObject({ epoch: 1, leaves: 1, sealed: false });
+  expect(snap.agents.find((a: { name: string }) => a.name === 'perps.hbar-desk.hatchery.eth').records['hatchery.rep']).toBe('1.000');
+});

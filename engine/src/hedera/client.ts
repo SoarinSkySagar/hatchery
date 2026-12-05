@@ -1,4 +1,4 @@
-import { Client, PrivateKey } from '@hashgraph/sdk';
+import { Client, Hbar, PrivateKey } from '@hashgraph/sdk';
 
 export const MIRROR = 'https://testnet.mirrornode.hedera.com/api/v1';
 
@@ -8,7 +8,8 @@ export function parseKey(hex: string): PrivateKey {
 
 /** A testnet client where `accountId` pays fees and signs with `key`. */
 export function clientFor(accountId: string, key: PrivateKey): Client {
-  return Client.forTestnet().setOperator(accountId, key);
+  // The SDK's default fee cap is too low once a topic's key list holds many children (a big transaction costs more)
+  return Client.forTestnet().setOperator(accountId, key).setDefaultMaxTransactionFee(new Hbar(20));
 }
 
 export interface Operator {
