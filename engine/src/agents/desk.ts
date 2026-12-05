@@ -1,5 +1,6 @@
 import { Command, EmbassyReport, Forecast } from '../messages/schema';
 import { mergeForecasts } from '../research/merge';
+import { planDecision } from '../research/plan';
 import { buyerFill, buyerPlace } from '../traders/buyer';
 import { situation, type V2Deps } from '../traders/common';
 import { perpsAct } from '../traders/perps';
@@ -9,36 +10,78 @@ import { logTo, mustNode, now, readNew, treeOf } from './common';
 
 export type { V2Deps };
 
-/** Intel merges its researchers' forecasts (weighted by reputation) into one report for the desk. */
+/** What intel holds between ticks: each source's latest forecast this epoch, and when it last planned. */
+interface IntelState { epoch: number; latest: Map<string, Forecast>; pending: boolean; lastPlanAt: number }
+const intelStates = new WeakMap<object, Map<string, IntelState>>();
+/** One planning call per intel per this many seconds at most. */
+export const PLAN_EVERY_SEC = 240;
+
+/**
+ * Intel plans the desk's call (docs/superpowers/specs/2026-12-06-smart-money-design.md): it keeps every researcher's
+ * latest forecast of the epoch, groups them into smart money, news (with its branches) and outside peers (social is
+ * left out of the decision), and lets one planning call relate the groups. Outside peers count at half weight, scaled
+ * by our reputation of them; without a usable plan the reputation-weighted merge decides.
+ */
 export async function intelTick(deps: V2Deps, name: string): Promise<void> {
   const tree = treeOf(deps);
   const intel = mustNode(tree, name);
   const desk = mustNode(tree, intel.parent!);
-  const latest = new Map<string, Forecast>();
+  const byDeps = intelStates.get(deps.cursors) ?? new Map<string, IntelState>();
+  intelStates.set(deps.cursors, byDeps);
+  let st = byDeps.get(name);
+  if (!st || st.epoch !== tree.epoch) byDeps.set(name, (st = { epoch: tree.epoch, latest: new Map(), pending: false, lastPlanAt: st?.lastPlanAt ?? 0 }));
   for (const m of await readNew(deps, name, intel.topics.reports!)) {
     const f = Forecast.safeParse(m.json);
     if (!f.success) {
       await logTo(deps, name, 'report-rejected', { seq: m.seq, issues: f.error.issues.slice(0, 2).map((i) => i.message) });
       continue;
     }
-    latest.set(f.data.by, f.data);
+    st.latest.set(f.data.by, f.data);
+    st.pending = true;
   }
-  // Outside forecasts the embassy bought: read-only (reports topic of the embassy), validated by the scout, and counted at
-  // half the weight of an own researcher, scaled by what we think of that peer. They reach money only through this merge.
+  // Outside forecasts the embassy bought: read-only (reports topic of the embassy), validated by the scout. They reach
+  // money only through this step.
   const spec = tree.desks?.[desk.team ?? ''] as { asset: 'ETH' | 'HBAR' } | undefined;
   const embTopic = tree.nodes[`embassy.${tree.root}`]?.topics.reports;
   if (embTopic && spec) {
     for (const m of await readNew(deps, name, embTopic)) {
       const r = EmbassyReport.safeParse(m.json);
-      if (r.success && r.data.kind === 'outside-forecast' && r.data.forecast.asset === spec.asset && tree.peers?.[r.data.peer]) latest.set(r.data.forecast.by, r.data.forecast);
+      if (r.success && r.data.kind === 'outside-forecast' && r.data.forecast.asset === spec.asset && tree.peers?.[r.data.peer]) {
+        st.latest.set(r.data.forecast.by, r.data.forecast);
+        st.pending = true;
+      }
     }
   }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!st.pending || !spec || nowSec - st.lastPlanAt < PLAN_EVERY_SEC) return;
+
   const weight = (by: string) => (by.startsWith('peer:') ? 0.5 * (tree.peers?.[by.slice(5)]?.rep ?? 0) : (tree.nodes[by]?.rep ?? 1));
-  const merged = mergeForecasts([...latest.values()].map((f) => ({ f, rep: weight(f.by) })));
-  if (!merged) return;
-  const out: Forecast = { ...merged, by: name, epoch: tree.epoch, ts: now() };
+  const group = (f: Forecast) => (f.by.startsWith('peer:') ? 'outside' : (tree.nodes[f.by]?.source ?? tree.nodes[f.by]?.topic));
+  const all = [...st.latest.values()];
+  const of = (g: string) => all.filter((f) => group(f) === g);
+  const smart = of('smart'), news = of('news'), outside = of('outside');
+  st.pending = false;
+  if (smart.length + news.length + outside.length === 0) return; // social alone does not make a desk call
+  const merge = (fs: Forecast[]) => mergeForecasts(fs.map((f) => ({ f, rep: weight(f.by) })));
+  const sum = (fs: Forecast[]) => fs.reduce((s, f) => s + Math.max(0, weight(f.by)), 0);
+  const smartM = merge(smart), newsM = merge(news), outsideM = merge(outside);
+  st.lastPlanAt = nowSec;
+  const plan = await planDecision(deps.llm, spec.asset, {
+    smart: smartM, news: news.map((f) => ({ topic: f.topic, direction: f.direction, confidence: f.confidence, rep: weight(f.by) })), newsMerged: newsM, outside: outsideM,
+    weights: { smart: sum(smart), news: sum(news), outside: sum(outside) },
+  });
+  if (!plan) return;
+  const used = [...smart, ...news, ...outside];
+  const out: Forecast = {
+    kind: 'forecast', asset: spec.asset, direction: plan.direction, confidence: plan.confidence, horizon: 'epoch', topic: 'plan',
+    sourceHashes: [...new Set(used.flatMap((f) => f.sourceHashes))].slice(0, 10), by: name, epoch: tree.epoch, ts: now(),
+  };
   const txId = await deps.ctx.hedera.postMessage(desk.topics.reports!, deps.ctx.store.keys.get(name), out);
-  await logTo(deps, name, 'report', { direction: out.direction, confidence: out.confidence, from: latest.size }, txId);
+  const brief = (f: Forecast | null) => (f ? { direction: f.direction, confidence: Math.round(f.confidence * 1000) / 1000 } : null);
+  await logTo(deps, name, 'report', {
+    direction: out.direction, confidence: out.confidence, from: used.length, relation: plan.relation, reasoning: plan.reasoning, fallback: plan.fallback,
+    smart: brief(smartM), news: brief(newsM), outside: brief(outsideM),
+  }, txId);
 }
 
 /** The desk is the only gate between research and money: validated forecasts become briefs on its commands topic. */
