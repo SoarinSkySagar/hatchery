@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { PageHead, agentPath } from '../../components/bits';
-import { useActions } from '../../data/actions';
+import { PageHead, ScheduleNote, agentPath } from '../../components/bits';
 import { useData } from '../../data/live';
 
 const CHECK_LABEL: Record<string, string> = {
@@ -11,15 +10,14 @@ const CHECK_LABEL: Record<string, string> = {
 };
 
 export default function Interventions() {
-  const { findings: FINDINGS, teams, source } = useData();
-  const { run, dismiss, busy, enabled } = useActions();
-  const teamOf = (agent: string) => teams.find((t) => agent === t.name || agent.endsWith(`.${t.name}`))?.label;
+  const { findings: FINDINGS, source, mode } = useData();
   return (
     <>
       <PageHead
         title="Interventions"
         sub="The elder reports. You and the root decide. High-severity findings pause a team automatically."
       />
+      {mode !== 'demo' && <ScheduleNote />}
       {source === 'live' && FINDINGS.length === 0 && (
         <p className="muted">No findings yet. The elder agent is not running in this build, so nothing is being checked.</p>
       )}
@@ -41,14 +39,16 @@ export default function Interventions() {
               <span className={`chip ${f.decision === 'open' ? 'chip--low' : f.decision === 'paused' ? 'chip--paused' : 'chip--plain'}`}>
                 {f.decision === 'open' ? 'Open' : f.decision === 'paused' ? 'Team paused' : 'Dismissed'}
               </span>
-              <div className="row-actions">
-                <button type="button" className="btn btn--ghost btn--sm" disabled={f.decision !== 'open'} onClick={() => void dismiss(f.id)}>
-                  Dismiss
-                </button>
-                <button type="button" className="btn btn--sm" disabled={f.decision !== 'open' || (enabled && (busy || !teamOf(f.agent)))} onClick={() => { const t = teamOf(f.agent); if (t) void run(`/api/actions/teams/${t}/pause`); }}>
-                  Pause team
-                </button>
-              </div>
+              {mode === 'demo' && (
+                <div className="row-actions">
+                  <button type="button" className="btn btn--ghost btn--sm" disabled={f.decision !== 'open'}>
+                    Dismiss
+                  </button>
+                  <button type="button" className="btn btn--sm" disabled={f.decision !== 'open'}>
+                    Pause team
+                  </button>
+                </div>
+              )}
             </div>
           </li>
         ))}

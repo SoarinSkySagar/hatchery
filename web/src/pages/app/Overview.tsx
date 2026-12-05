@@ -1,13 +1,11 @@
 import { Link } from 'react-router-dom';
 import Arrow from '../../components/Arrow';
 import EpochBoard from '../../components/EpochBoard';
-import { Allowance, LogTable, PageHead, StatusChip } from '../../components/bits';
-import { useActions } from '../../data/actions';
+import { Allowance, LogTable, PageHead, ScheduleNote, StatusChip } from '../../components/bits';
 import { useData } from '../../data/live';
 
 export default function Overview() {
-  const { run, busy, enabled } = useActions();
-  const { teams: TEAMS, activity: ACTIVITY, findings: FINDINGS, budget: BUDGET } = useData();
+  const { teams: TEAMS, activity: ACTIVITY, findings: FINDINGS, budget: BUDGET, mode } = useData();
   const live = TEAMS.filter((t) => t.status !== 'pruned');
   const hbar = live.filter((t) => t.unit === 'HBAR').reduce((s, t) => s + t.limit, 0);
   const tusd = live.filter((t) => t.unit === 'tUSD').reduce((s, t) => s + t.limit, 0);
@@ -15,14 +13,21 @@ export default function Overview() {
 
   return (
     <>
-      <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`}>
-        <button type="button" className="btn btn--ghost btn--sm" disabled={enabled && busy} onClick={() => void run('/api/actions/epoch')}>
-          Run epoch
-        </button>
-        <Link to="/app/builder" className="btn btn--sm">
-          Spawn team <Arrow />
-        </Link>
-      </PageHead>
+      {mode === 'demo' ? (
+        <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`}>
+          <button type="button" className="btn btn--ghost btn--sm">
+            Run epoch
+          </button>
+          <Link to="/app/builder" className="btn btn--sm">
+            Spawn team <Arrow />
+          </Link>
+        </PageHead>
+      ) : (
+        <>
+          <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`} />
+          <ScheduleNote />
+        </>
+      )}
 
       <section className="panel stock" aria-label="Budget">
         <div className="stock__col">

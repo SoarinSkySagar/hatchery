@@ -81,7 +81,16 @@
   gap: var(--s-3);
   flex-wrap: wrap;
 }
+.shell__whose {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
 .shell__root {
+  overflow-wrap: anywhere;
   font-size: 0.85rem;
   font-weight: 500;
 }
@@ -643,4 +652,27 @@ button:disabled {
 .chip--bad {
   border-color: var(--bad);
   color: var(--bad);
+}
+
+/* ───────── v3: notes for user trees ───────── */
+.schedule-note {
+  display: flex;
+  align-items: baseline;
+  font-size: var(--t-sm);
+}
+.schedule-note .note__dot {
+  flex: none;
+  transform: translateY(-1px) rotate(45deg);
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: var(--water-pale);
+  border: var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
 }

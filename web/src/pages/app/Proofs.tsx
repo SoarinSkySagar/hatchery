@@ -12,7 +12,8 @@ const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 const time = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 19);
 
 export default function Proofs() {
-  const { epochs, source } = useData();
+  const { epochs, source, owner } = useData();
+  const base = owner ? `${API_URL}/api/u/${encodeURIComponent(owner)}` : null;
   const [epoch, setEpoch] = useState<number | null>(null);
   const [leaves, setLeaves] = useState<Leaf[]>([]);
   const [leafId, setLeafId] = useState('');
@@ -22,15 +23,19 @@ export default function Proofs() {
     if (epoch === null && epochs[0]) setEpoch(epochs[0].epoch);
   }, [epochs, epoch]);
   useEffect(() => {
-    if (epoch === null || source !== 'live') return;
-    fetch(`${API_URL}/api/epochs/${epoch}/leaves`).then((r) => r.json()).then(setLeaves).catch(() => setLeaves([]));
-  }, [epoch, source]);
+    if (epoch === null || source !== 'live' || !base) return;
+    fetch(`${base}/epochs/${epoch}/leaves`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((l: unknown) => setLeaves(Array.isArray(l) ? (l as Leaf[]) : []))
+      .catch(() => setLeaves([]));
+  }, [epoch, source, base]);
 
   async function check(id: string) {
     setLeafId(id);
+    if (!base) return setResult({ error: 'Demo mode has no journal. Sign in, or open a user’s tree with ?u=<username>, to check real decisions.' });
     try {
-      const r = await fetch(`${API_URL}/api/proofs/${id.trim()}`);
-      if (!r.ok) return setResult({ error: ((await r.json()) as { error?: string }).error ?? 'not found' });
+      const r = await fetch(`${base}/proofs/${encodeURIComponent(id.trim())}`);
+      if (!r.ok) return setResult({ error: ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'not found' });
       const proof = (await r.json()) as Proof;
       // Done in this browser: re-hash the entry, then walk the path to the root
       const ownHash = leafHash(proof.entry);
@@ -50,7 +55,7 @@ export default function Proofs() {
           <table className="table table--hover">
             <thead><tr><th>Epoch</th><th>Decisions</th><th>Root</th><th>Status</th><th>On Hedera</th><th /></tr></thead>
             <tbody>
-              {epochs.length === 0 && <tr><td colSpan={6} className="muted">No journal yet. Run an epoch.</td></tr>}
+              {epochs.length === 0 && <tr><td colSpan={6} className="muted">No journal yet. Epochs are sealed on the platform’s schedule.</td></tr>}
               {epochs.map((e) => (
                 <tr key={e.epoch}>
                   <td className="mono">{e.epoch}</td>

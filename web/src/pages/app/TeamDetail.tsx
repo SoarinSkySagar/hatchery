@@ -1,7 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import Arrow from '../../components/Arrow';
-import { Allowance, LogTable, PageHead, StatusChip, agentPath } from '../../components/bits';
-import { useActions } from '../../data/actions';
+import { Allowance, LogTable, PageHead, ScheduleNote, StatusChip, agentPath } from '../../components/bits';
 import { useData } from '../../data/live';
 import { draftFromTeam, draftToYaml } from '../../data/stack';
 
@@ -11,8 +10,7 @@ const ROLE_LABEL = (r: keyof typeof ROLE_INFO) => ({ lead: 'Team lead', utility:
 
 export default function TeamDetail() {
   const { label = '' } = useParams();
-  const { findTeam, agentsForTeam, activity: ACTIVITY } = useData();
-  const { run, busy, enabled } = useActions();
+  const { findTeam, agentsForTeam, activity: ACTIVITY, mode } = useData();
   const team = findTeam(label);
   const agents = agentsForTeam(team);
   const lines = ACTIVITY.filter((l) => l.agent.includes(team.label));
@@ -21,29 +19,19 @@ export default function TeamDetail() {
   return (
     <>
       <PageHead title={team.label.replace(/-/g, ' ')} sub={team.name}>
-        <button type="button" className="btn btn--ghost btn--sm" disabled={enabled && (busy || team.status !== 'active')} onClick={() => void run(`/api/actions/teams/${team.label}/pause`)}>
-          Pause
-        </button>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          disabled={enabled && (busy || team.status !== 'active')}
-          onClick={() => {
-            if (!enabled) return;
-            const v = window.prompt(`New limit for ${team.label} (whole ${team.unit})`, String(team.limit));
-            if (v && /^\d+$/.test(v.trim())) void run(`/api/actions/teams/${team.label}/limit`, { limit: Number(v.trim()) });
-          }}
-        >
-          Edit limit
-        </button>
-        <button
-          type="button"
-          className="btn btn--danger btn--sm"
-          disabled={enabled && (busy || team.status === 'pruned')}
-          onClick={() => { if (enabled && window.confirm(`Prune ${team.label}? Its names are removed and its funds swept back. This cannot be undone.`)) void run(`/api/actions/teams/${team.label}/prune`); }}
-        >
-          Prune
-        </button>
+        {mode === 'demo' && (
+          <>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={team.status !== 'active'}>
+              Pause
+            </button>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={team.status !== 'active'}>
+              Edit limit
+            </button>
+            <button type="button" className="btn btn--danger btn--sm" disabled={team.status === 'pruned'}>
+              Prune
+            </button>
+          </>
+        )}
         <Link to={agentPath(team.name)} className="btn btn--sm">
           ENS record <Arrow />
         </Link>
@@ -60,6 +48,7 @@ export default function TeamDetail() {
           </Link>
         )}
       </div>
+      {mode !== 'demo' && <ScheduleNote />}
 
       <div className="grid-2">
         <section className="panel" aria-labelledby="td-allow">

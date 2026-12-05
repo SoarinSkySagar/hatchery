@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { LogLine, Status } from '../data/demo';
+import { ROOT_NAME, type LogLine, type Status } from '../data/demo';
 
 export function StatusChip({ status }: { status: Status }) {
   return <span className={`chip chip--${status}`}>{status[0].toUpperCase() + status.slice(1)}</span>;
@@ -76,6 +76,15 @@ export function LogTable({ lines, compact = false }: { lines: LogLine[]; compact
 }
 
 export function agentPath(shortName: string) {
-  const full = shortName.includes('.eth') ? shortName : `${shortName}.hatchery.you.eth`;
+  const full = shortName.includes('.eth') ? shortName : `${shortName}.${ROOT_NAME}`;
   return `/app/agents/${encodeURIComponent(full)}`;
+}
+
+/** Shown where engine buttons used to be: v3 exposes no engine actions, each user's tree runs on its own. */
+export function ScheduleNote() {
+  return (
+    <p className="note schedule-note">
+      <span className="note__dot" /> Each tree runs on the platform’s schedule: epochs, scores, pauses and prunes happen on their own, so there are no engine buttons here.
+    </p>
+  );
 }

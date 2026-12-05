@@ -6,11 +6,13 @@ import { BLOCKS } from '../../data/rules';
 import { TEAMS } from '../../data/demo';
 import { BLANK_DRAFT, draftFromTeam, draftToYaml, slug } from '../../data/stack';
 import type { StackDraft } from '../../data/stack';
+import { useData } from '../../data/live';
 
 const TEMPLATES = TEAMS.filter((t) => ['loan-guardian', 'news-desk', 'eth-desk'].includes(t.label));
 
 export default function Builder() {
   const [params] = useSearchParams();
+  const { rootName, mode } = useData();
   const initial = TEMPLATES.find((t) => t.label === params.get('template'));
   const [d, setD] = useState<StackDraft>(initial ? draftFromTeam(initial) : BLANK_DRAFT);
   const set = <K extends keyof StackDraft>(k: K, v: StackDraft[K]) => setD((p) => ({ ...p, [k]: v }));
@@ -29,6 +31,11 @@ export default function Builder() {
           Save as template
         </button>
       </PageHead>
+      {mode !== 'demo' && (
+        <p className="note">
+          <span className="note__dot" /> Adding teams to a tree from the dashboard is not part of this version yet: the builder drafts a stack only.
+        </p>
+      )}
 
       <div className="tplbar" role="group" aria-label="Start from a template">
         <span className="tplbar__label">Start from</span>
@@ -56,7 +63,7 @@ export default function Builder() {
               </label>
               <input id="b-team" className="input input--mono" value={d.team} onChange={(e) => set('team', e.target.value)} aria-invalid={!labelOk} aria-describedby="b-team-hint" />
               <span id="b-team-hint" className={`field__hint ${labelOk ? '' : 'field__hint--bad'}`}>
-                {labelOk ? `Becomes ${d.team}.hatchery.you.eth` : 'Lowercase letters, digits and hyphens, up to 32 characters.'}
+                {labelOk ? `Becomes ${d.team}.${rootName}` : 'Lowercase letters, digits and hyphens, up to 32 characters.'}
               </span>
             </div>
 
