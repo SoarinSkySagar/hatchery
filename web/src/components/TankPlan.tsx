@@ -16,7 +16,7 @@ const TEAM_X = [210, 480, 750];
 const TEAM_LABEL = ['loan-guardian', 'news-desk', 'eth-desk'];
 
 const NODES: PlanNode[] = [
-  { id: 'root', role: 'root', x: 480, y: 66, r: 40, label: 'hatchery' },
+  { id: 'root', role: 'root', x: 480, y: 66, r: 40, label: 'you' },
   { id: 'elder', role: 'elder', x: 96, y: 66, r: 30, label: 'elder' },
   ...TEAM_X.flatMap<PlanNode>((x, i) => [
     { id: `lead-${i}`, role: 'lead', x, y: 238, r: 30, label: TEAM_LABEL[i] },

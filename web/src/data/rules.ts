@@ -14,7 +14,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   root: {
     role: 'root',
     title: 'Root agent',
-    pattern: 'hatchery.you.eth',
+    pattern: 'you.hatchery.eth',
     holds: 'The budget, and the keys to every child account.',
     can: [
       'Set each trader’s limit and move budget between teams',
@@ -31,7 +31,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   elder: {
     role: 'elder',
     title: 'Elder',
-    pattern: 'elder.hatchery.you.eth',
+    pattern: 'elder.you.hatchery.eth',
     holds: 'Nothing. No allowance and no budget share to compete for.',
     can: [
       'Read every team’s log, balances and hook events',
@@ -49,7 +49,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   lead: {
     role: 'lead',
     title: 'Team lead',
-    pattern: 'news-desk.hatchery.you.eth',
+    pattern: 'news-desk.you.hatchery.eth',
     holds: 'Nothing. It parents the two agents below it.',
     can: [
       'Validate each utility report against a strict schema',
@@ -65,7 +65,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   utility: {
     role: 'utility',
     title: 'Utility agent',
-    pattern: 'news.news-desk.hatchery.you.eth',
+    pattern: 'news.news-desk.you.hatchery.eth',
     holds: 'No funds. Its Hedera account holds 0 HBAR.',
     can: [
       'Fetch news, prices or any HTTP source you point it at',
@@ -83,7 +83,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   trader: {
     role: 'trader',
     title: 'Trading agent',
-    pattern: 'trader.news-desk.hatchery.you.eth',
+    pattern: 'trader.news-desk.you.hatchery.eth',
     holds: 'An allowance, not a balance. Hedera caps the total it can draw.',
     can: [
       'Act only on briefs and commands from its own team lead',
@@ -100,70 +100,70 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
     ],
   },
   warden: {
-    role: 'warden', title: 'Warden', pattern: 'warden.hatchery.eth',
+    role: 'warden', title: 'Warden', pattern: 'warden.you.hatchery.eth',
     holds: 'Nothing. It never spends.',
     can: ['Enforce every trader’s stop-loss and take-profit', 'Close a stopped trader: positions first, then funds and access', 'Lower the whole tree’s risk factor after a stop-out'],
     cannot: ['Open positions or move money for profit', 'Skip the order: positions are closed before anything else'],
     enforced: [{ chain: 'Hedera', how: 'Allowance set to 0 and the venue registry entry deactivated.' }, { chain: 'ENS', how: 'Status record set to stopped.' }],
   },
   notary: {
-    role: 'notary', title: 'Notary', pattern: 'notary.hatchery.eth',
+    role: 'notary', title: 'Notary', pattern: 'notary.you.hatchery.eth',
     holds: 'Nothing.',
     can: ['Hash every decision of an epoch into a Merkle tree', 'Anchor the root on Hedera and in ENS (hatchery.merkle)'],
     cannot: ['Change or delete a journal entry', 'Act on any decision it records'],
     enforced: [{ chain: 'Hedera', how: 'The sealed root is a message on the root log topic.' }, { chain: 'ENS', how: 'The latest epoch and root sit in the hatchery.merkle record.' }],
   },
   embassy: {
-    role: 'embassy', title: 'Embassy', pattern: 'embassy.hatchery.eth',
+    role: 'embassy', title: 'Embassy', pattern: 'embassy.you.hatchery.eth',
     holds: 'Nothing. Its gate, scout and purse each have one narrow job.',
     can: ['Be the only door to other agents', 'Publish how to reach us (A2A, MCP, HCS-10, payment preferences)'],
     cannot: ['Pass outside text to an agent that holds money', 'Give outside agents any control over the tree'],
     enforced: [{ chain: 'ENS', how: 'Discovery records on the embassy name.' }, { chain: 'Hedera', how: 'Inbound and outbound topics with submit keys.' }],
   },
   gate: {
-    role: 'gate', title: 'Gate', pattern: 'gate.embassy.hatchery.eth',
+    role: 'gate', title: 'Gate', pattern: 'gate.embassy.you.hatchery.eth',
     holds: 'Nothing.',
     can: ['Answer a fixed list of requests: signals, order list, quotes', 'Check payments before it answers'],
     cannot: ['Act on free text', 'Reach research or trading agents'],
     enforced: [{ chain: 'Hedera', how: 'Payments verified on the mirror node before any answer.' }],
   },
   scout: {
-    role: 'scout', title: 'Scout', pattern: 'scout.embassy.hatchery.eth',
+    role: 'scout', title: 'Scout', pattern: 'scout.embassy.you.hatchery.eth',
     holds: 'Nothing.',
     can: ['Find other agents and read their offers'],
     cannot: ['Pay anyone', 'Trade'],
     enforced: [{ chain: 'ENS', how: 'Reads other agents’ records and registry entries.' }],
   },
   purse: {
-    role: 'purse', title: 'Purse', pattern: 'purse.embassy.hatchery.eth',
+    role: 'purse', title: 'Purse', pattern: 'purse.embassy.you.hatchery.eth',
     holds: 'A small allowance for outside invoices.',
     can: ['Pay fixed-price invoices from allowlisted sellers'],
     cannot: ['Read outside text', 'Spend above its allowance'],
     enforced: [{ chain: 'Hedera', how: 'HBAR allowance from the root.' }],
   },
   desk: {
-    role: 'desk', title: 'Desk', pattern: 'hbar-desk.hatchery.eth',
+    role: 'desk', title: 'Desk', pattern: 'hbar-desk.you.hatchery.eth',
     holds: 'Nothing. Its traders hold the capital.',
     can: ['Turn the research brief into commands for its traders', 'Split its capital among traders by reputation'],
     cannot: ['Trade itself', 'Pass unchecked research to a trader: only schema-valid forecasts become briefs'],
     enforced: [{ chain: 'Hedera', how: 'Commands topic only the desk may write; traders obey nothing else.' }],
   },
   intel: {
-    role: 'intel', title: 'Intel', pattern: 'intel.hbar-desk.hatchery.eth',
+    role: 'intel', title: 'Intel', pattern: 'intel.hbar-desk.you.hatchery.eth',
     holds: 'Nothing. It spends model calls, not money.',
     can: ['Merge its researchers’ forecasts weighted by reputation', 'Let news and social compare notes on the peers topic'],
     cannot: ['Command a trader', 'Hold or move money'],
     enforced: [{ chain: 'Hedera', how: 'Reports and peers topics with submit keys held by its researchers.' }],
   },
   researcher: {
-    role: 'researcher', title: 'Researcher', pattern: 'news.intel.hbar-desk.hatchery.eth',
+    role: 'researcher', title: 'Researcher', pattern: 'news.intel.hbar-desk.you.hatchery.eth',
     holds: 'Nothing. A budget of model calls, split by reputation.',
     can: ['Read one source (news or social)', 'Split a topic into sub-researchers, within the depth and fan-out limits', 'Open a debate between a bull and a bear'],
     cannot: ['Hold money', 'Send raw text anywhere: only a numeric forecast and hashes leave'],
     enforced: [{ chain: 'ENS', how: 'Reputation published in hatchery.rep.' }],
   },
   debater: {
-    role: 'debater', title: 'Debater', pattern: 'bull-….news.intel.hbar-desk.hatchery.eth',
+    role: 'debater', title: 'Debater', pattern: 'bull-….news.intel.hbar-desk.you.hatchery.eth',
     holds: 'Nothing. It lives inside its researcher for one question.',
     can: ['Argue one side of one question'],
     cannot: ['Speak outside its host', 'Decide: the host judges'],

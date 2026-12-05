@@ -11,7 +11,8 @@ export type Role =
 export type Status = 'active' | 'paused' | 'pruned' | 'stopped';
 export type Venue = 'hedera' | 'sepolia';
 
-export const ROOT_NAME = 'hatchery.you.eth';
+/** The demo user's root agent. `hatchery.eth` is the platform's name; each user's root is `<username>.hatchery.eth`. */
+export const ROOT_NAME = 'you.hatchery.eth';
 export const ACCOUNT_PLACEHOLDER = '0.0.·······';
 
 export interface Team {
@@ -210,14 +211,14 @@ export function findAgent(fullName: string): { agent: AgentRow; team: Team } | n
     return {
       agent: {
         name: ROOT_NAME,
-        label: 'hatchery',
+        label: 'you',
         role: 'root',
         team: null,
         status: 'active',
         holds: `Budget ${BUDGET.total} ${BUDGET.unit}`,
         records: {
           role: 'root',
-          parent: 'you.eth',
+          parent: 'hatchery.eth (platform)',
           generation: '0',
           status: 'active',
           limit: `${BUDGET.total} ${BUDGET.unit}`,

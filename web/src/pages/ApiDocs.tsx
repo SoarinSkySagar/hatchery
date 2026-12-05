@@ -75,7 +75,7 @@ export default function ApiDocs() {
                   {'\n'}
                   <span className="c-m"># 201</span>
                   {'\n'}
-                  {'{'} <span className="c-k">"team"</span>: <span className="c-s">"newsdesk.hatchery.you.eth"</span> {'}'}
+                  {'{'} <span className="c-k">"team"</span>: <span className="c-s">"newsdesk.you.hatchery.eth"</span> {'}'}
                 </code>
               </pre>
             </div>
