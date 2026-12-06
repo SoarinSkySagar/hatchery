@@ -20,13 +20,14 @@ export default function Overview() {
   const desks = useDesks(owner, funding);
   const feed = ACTIVITY.filter((l) => isMeaningful(l, (a) => findAgent(a)?.agent.role)).slice(0, 7);
   const live = TEAMS.filter((t) => t.status !== 'pruned');
+  const running = (desks.desks ?? []).filter((d) => d.status === 'active').length;
   const hbar = live.filter((t) => t.unit === 'HBAR').reduce((s, t) => s + t.limit, 0);
   const tusd = live.filter((t) => t.unit === 'tUSD').reduce((s, t) => s + t.limit, 0);
   const open = FINDINGS.filter((f) => f.decision === 'open');
 
   return (
     <>
-      <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`} />
+      <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${running} ${running === 1 ? 'desk' : 'desks'} running.`} />
       {funding && <GettingStarted desks={desks.desks} />}
       <ScheduleNote />
 
