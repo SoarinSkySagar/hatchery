@@ -275,6 +275,10 @@ function SignupForm() {
               {busy ? 'Claiming…' : 'Claim this name'} {!busy && <Arrow />}
             </button>
           </div>
+          <p className="muted">
+            Setting up takes a few minutes: your name is written to ENS on Sepolia and your root agent is created on Hedera, one
+            testnet transaction at a time. You can leave the page while it runs.
+          </p>
         </div>
       </form>
     </>
@@ -297,6 +301,30 @@ const STEPS = [
 
 /** Index of the step in progress for a status (steps before it are done). */
 const currentStep = (s: UserStatus | undefined) => (s === 'spawning' ? 2 : s === 'ready' ? 3 : 0);
+
+/** Setup takes minutes on the testnets; say so up front, with a running timer so a slow block does not look like a hang. */
+function WaitNote() {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.floor((now - start) / 1000);
+  const elapsed = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return (
+    <div className="signin__msg" role="note">
+      <p>
+        <strong>Please wait, this takes a while.</strong> Setting up usually takes a few minutes: every step is a testnet
+        transaction, and Sepolia confirms one block about every 12 seconds.
+      </p>
+      <p>
+        You can close this page; the setup carries on, and signing in again brings you back here. Waiting for{' '}
+        <span className="mono">{elapsed}</span>.
+      </p>
+    </div>
+  );
+}
 
 function Progress({ username }: { username: string }) {
   const { session, signup, setStatus } = useSession();
@@ -365,6 +393,7 @@ function Progress({ username }: { username: string }) {
           <span className={`chip ${failed ? 'chip--high' : 'chip--plain'}`}>{failed ? 'Failed' : status === 'spawning' ? 'Spawning' : 'Claiming'}</span>
         </div>
         <div className="panel__body detail-stack">
+          {!failed && <WaitNote />}
           <ol className="steps">
             {STEPS.map((s, i) => {
               const state = i < at ? 'done' : i === at ? (failed ? 'failed' : 'active') : 'pending';
