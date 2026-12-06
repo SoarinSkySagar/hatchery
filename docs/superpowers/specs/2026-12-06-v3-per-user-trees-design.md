@@ -34,15 +34,36 @@ to be"); decisions below marked *(builder call)* were made to keep moving and ar
      long-zero address; the mock tUSD has a public `mint` for test money) and HBAR (native value to the same address).
    - The root's **free** tUSD (its balance minus the allowances it has outstanding to its traders, never below 0) joins
      the money split at the next epoch: the pool is `sum of desk values + free`, and the existing allowance step hands
-     it to the traders. Money moved in this way is a flow, not P&L. User trees hold Hedera desks only, so the root's
-     Hedera tUSD is never split onto a Sepolia desk.
+     it to the traders. Money moved in this way is a flow, not P&L. **Per network** (2026-12-06, desks from the
+     dashboard): Hedera desks share the Hedera root's free tUSD plus their traders' value, Sepolia desks the user's
+     Sepolia root's; money never crosses chains.
    - Trader fee HBAR comes from the user's root (root key signs, `topUpFrom`): a trader under 1 HBAR is topped up to 2.
      The operator no longer tops up the root. A root that would fall under its 1 HBAR reserve skips the top-up and
      logs a `finding` (`fee-top-up-skipped`); the tree waits for an HBAR deposit.
    - The owner can withdraw the root's free tUSD and HBAR (above a 1 HBAR reserve) to their own wallet.
-5. **Desks at signup** *(builder call)*: one Hedera desk (`hbar-desk` template).
-   - Sepolia desks need Sepolia ETH per user and share one platform wallet that allows one transaction in flight, so
-     they are not offered at signup yet.
+   - **Sepolia (eth-desk)**: the first ETH desk start generates the user's own **Sepolia root wallet** (an EOA; its key
+     is stored with the user's keys as `<rootName>#sepolia`, encrypted in database mode; its address is
+     `User.sepoliaRoot`). It signs the Sepolia root writes (`sepoliaIO(env, root)`: tUSD approvals to traders; traders
+     draw from and refund to it). FleetGuard registry `setAgent` stays a platform-wallet write (`onlyOwner`). The user
+     deposits Sepolia tUSD (the mock token of `config/sepolia.json`, public `mint`) and Sepolia ETH (gas) to it. Trader
+     gas comes from it (`sepoliaFuel`: a trader under 0.0003 ETH is topped up to 0.0008); a root that would fall under
+     its 0.0005 ETH reserve skips the top-up with a `finding` (`gas-top-up-skipped`) and the desk waits.
+5. **Desks from the dashboard** (the user's decision, 2026-12-06; replaces one Hedera desk at signup): signup builds
+   no desk. The owner starts, pauses and resumes two desks from the dashboard: `hbar-desk` (Hedera Testnet: HatchAMM
+   spot, HatchPerp perps, HatchBoard orders) and `eth-desk` (Ethereum Sepolia: the tETH/tUSD Uniswap v4 pool through
+   the FleetGuard hook). Each at most once per user; neither starts by itself.
+   - **Start**: a background job like signup's (status, failed step, retry), one desk job at a time for the platform
+     (each spends operator HBAR and platform Sepolia gas, and the platform wallet sends one Sepolia transaction at a
+     time). It spawns the desk under the user's root on the user's venue with capital 0 (no allowances; caps 25 USD;
+     2 HBAR per Hedera trader), through the user's running engine (one writer per data directory), journals an
+     `intervention` `{ action: 'desk-start', desk }`, and the engine starts ticking it without a restart
+     (`Runner.addTeam`). A start interrupted by a restart is marked failed at the next start.
+   - **Pause**: the desk node and its agents (intel, researchers, task nodes, traders) that are `active` become
+     `paused` (stopped and pruned ones stay as they are). The runner does not tick a paused node (no research, no
+     trading). The epoch leaves a paused desk out of the money split, the evolution cuts and the allowances, but values
+     its paused traders for the warden: the stop-loss still closes a losing position (safety first). **Resume** makes
+     them `active` again. Both are journaled (`desk-pause`, `desk-resume`). An owner's pause or resume made while an
+     epoch runs is kept (the epoch's saves take the owner's status).
 6. **Existing v2 tree** *(builder call)*: stays untouched in `data/` as the legacy tree (its proof stays valid).
    v3 trees live in `data/users/<username>/`. The old root agent `hatchery.eth` is not used by v3.
 7. **One platform process** runs the API, the keeper and every user's engine (runner, epochs, seals), so each
@@ -54,8 +75,10 @@ to be"); decisions below marked *(builder call)* were made to keep moving and ar
   ```
   { users: { [username]: User }, byOwner: { [ownerKey]: username } }
   User = { username, rootName, owner: { kind: 'evm' | 'hedera', address, accountId? }, status: 'claiming' | 'spawning'
-           | 'ready' | 'failed', error?, rootAccountId?, desks: string[], createdAt, visibility?: 'public' | 'private' }
+           | 'ready' | 'failed', error?, rootAccountId?, desks: string[], createdAt, visibility?: 'public' | 'private',
+           sepoliaRoot?: 0x…, deskJobs?: { [template]: { status: 'starting' | 'failed', error? } } }
   // visibility: default (and records without the field) public
+  // desks: templates started; deskJobs: desk starts running or failed (a started desk's status is its tree node's)
   signups?: number[]   // unix seconds of new signups in the last 24 h (daily cap)
   ownerKey = `${kind}:${address lowercase}`
   ```
@@ -86,7 +109,11 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 | GET | `/api/u/:username/epochs/:n/leaves` | | same as today's `/api/epochs/:n/leaves` |
 | GET | `/api/u/:username/proofs/:leafId` | | same as today's `/api/proofs/:leafId` |
 | GET | `/api/u/:username/funds` | | `{ rootAccountId, rootEvmAddress, tusd: { free, allocated, inTraders }, hbar: { root }, tokenAddress, chainId: 296 }`; 404 unknown user or no root account yet; 502 `{ error }` balances could not be read |
-| POST | `/api/withdraw` (auth, owner only) | `{ asset: 'tusd' \| 'hbar', amount, username? }` | 200 `{ asset, amount, to, txId }`; 400 `{ error }` bad asset/amount or above the free amount (the message says the maximum); 401 no token; 403 `username` is not the caller's tree, or the wallet has no tree; 409 no root account yet; 429 per-IP limit; 502 balance read or transfer failed (nothing sent) |
+| POST | `/api/withdraw` (auth, owner only) | `{ asset: 'tusd' \| 'hbar' \| 'eth', network?: 'hedera' \| 'sepolia', amount, username? }` (HBAR is on Hedera and ETH on Sepolia; tUSD needs `network`) | 200 `{ asset, network, amount, to, txId }`; 400 `{ error }` bad asset/network/amount or above the free amount (the message says the maximum); 401 no token; 403 `username` is not the caller's tree, or the wallet has no tree; 409 no root account yet, or (Sepolia) no Sepolia root yet; 429 per-IP limit; 502 balance read or transfer failed (nothing sent) |
+| GET | `/api/u/:username/desks` (auth optional) | | `{ username, desks: Desk[] }`, both templates in this order; 404 unknown, private (to others) or not-ready user |
+| POST | `/api/desks/start` (auth, owner) | `{ template: 'hbar-desk' \| 'eth-desk' }` | 202 `{ template, status: 'starting' }` (a background job; poll the desks list); 400 bad template; 401 no token; 403 the wallet has no tree; 409 tree not ready, desk already started or starting; 429 another desk job is running (never queued) or the per-IP limit |
+| POST | `/api/desks/pause` (auth, owner) | `{ template }` | 200 `{ template, status: 'paused' }` (also when already paused); 400; 401; 403; 409 not started or still starting; 429; 502 the user's engine could not be reached |
+| POST | `/api/desks/resume` (auth, owner) | `{ template }` | 200 `{ template, status: 'active' }`; same errors as pause |
 
 - **Sign-in message** (EIP-4361, Sign-In with Ethereum; exact):
   `${domain} wants you to sign in with your Ethereum account:\n${checksumAddress}\n\nSign in to Hatchery\n\nURI: ${uri}\nVersion: 1\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${iso}\nExpiration Time: ${iso + 10 min}`.
@@ -105,23 +132,35 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
   traders (never below 0): handed to the traders at the next epoch, or withdrawable. `tusd.allocated` = those
   allowances; `tusd.inTraders` = tUSD the traders hold. `hbar.root` from the mirror node. tUSD reads go through the
   Hedera JSON-RPC relay. Cached 10 s per user.
+- **Desk**: `{ template, title: 'HBAR desk' | 'ETH desk', venue: 'hedera' | 'sepolia', network: 'Hedera Testnet' |
+  'Ethereum Sepolia', chainId: 296 | 11155111, trades: 'HatchAMM spot, HatchPerp perps and HatchBoard orders' |
+  'Uniswap v4 pool (tETH/tUSD) through the FleetGuard hook', status: 'not started' | 'starting' | 'active' | 'paused'
+  | 'failed', error?, funding: { address, tokens: [{ symbol: 'tUSD', address, purpose: 'trading capital' }, { symbol:
+  'HBAR' | 'ETH', purpose: 'fees/gas' }], balances: { tusdFree, tusdAllocated, gas } | null } }`. `funding.address`
+  is where to send the desk's money on its network: the Hedera root's long-zero address, or the user's Sepolia root
+  (null until the first ETH desk start). `tokens[0].address` is that network's mock tUSD. `balances` are the network
+  root's (shared by that network's desks; cached 10 s; null when unreadable or no root yet). Desk errors are the
+  failed step only: `creating the Sepolia root wallet failed`, `spawning the desk failed`, or `starting the desk was
+  interrupted by a restart; start it again`.
 - **Withdraw**: from the caller's own root (signed by the root key) to the owner's own wallet only: tUSD (an ERC-20
   on Hedera EVM) to the owner's EVM address for both kinds (for a `hedera` owner that is the address MetaMask signs
   with, the account's alias); HBAR to the `hedera` owner's account id, or to the `evm` owner's address (Hedera takes
   an EVM address as an alias). Limits: tUSD up to `tusd.free` (read fresh, never cached), HBAR up to the root's HBAR
-  minus a 1 HBAR reserve for its fees. Each withdrawal is logged to the user's tree (`intervention`,
-  `{ action: 'withdraw', asset, amount, to, txId }`, with the tx id) through the user's engine, or to its journal
-  while the engine is not running.
+  minus a 1 HBAR reserve for its fees. On Sepolia, from the user's Sepolia root (signed by its key) to the owner's EVM
+  address (for both kinds): tUSD up to its free balance (its balance minus its allowances to the Sepolia traders), ETH
+  above a 0.0005 ETH reserve. Each withdrawal is logged to the user's tree (`intervention`,
+  `{ action: 'withdraw', asset, network, amount, to, txId }`, with the tx id) through the user's engine, or to its
+  journal while the engine is not running.
 - **Rate limits** (per client IP, fixed window, in memory): nonce 20/min, verify 10/min, signup 3/hour, withdraw
-  10/hour, ENS search and name lookups 60/min (shared); 429
+  10/hour, desk start/pause/resume 20/hour (shared), ENS search and name lookups 60/min (shared); 429
   `{ error }` past them. The IP is the socket's, or `X-Forwarded-For` when `TRUST_PROXY=1` (only behind a proxy).
-- **CORS**: public reads (including `/api/ens/*`) allow any origin; `/api/auth/*`, `/api/me`, `/api/me/visibility`,
-  `/api/signup` and `/api/withdraw` grant only
+- **CORS**: public reads (including `/api/ens/*` and `/api/u/:username/desks`) allow any origin; `/api/auth/*`,
+  `/api/me`, `/api/me/visibility`, `/api/signup`, `/api/withdraw` and `/api/desks/*` grant only
   `PLATFORM_ORIGINS`.
 - **Signup errors** (`error` in `/api/users/:username` and `/api/me`) are generic and name the failed step only:
-  `setting up the ENS name failed`, `creating the root account failed`, `building the root agent failed` or
-  `spawning the first desk failed` (chain errors can carry the RPC URL and its API key; records from before the
-  deposit model may say `minting the test capital failed`). The full error goes to the platform's console only; any URL in an older stored error is served as `[url]`.
+  `setting up the ENS name failed`, `creating the root account failed` or `building the root agent failed` (chain
+  errors can carry the RPC URL and its API key; older records may say `spawning the first desk failed` or, from before
+  the deposit model, `minting the test capital failed`). The full error goes to the platform's console only; any URL in an older stored error is served as `[url]`.
 - **Token**: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(payload, PLATFORM_SECRET))`, payload
   `{ a: address, k: kind, h?: accountId, exp }`, valid 7 days.
 - **Hedera sign-in**: the signature is checked like EVM; the account id comes from the Hedera mirror node
@@ -165,9 +204,7 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
    Record `spawning`.
 4. `initUserRoot(ctx, 0)`: root topics, elder, root ENS records on `<username>.hatchery.eth` (no new subname: step 2
    made it).
-5. `spawnDesk(hbar-desk, { capital: 0, traderHbar: 2 })` under the user's root with the user's Hedera venue (root =
-   the user's root account): no allowances yet, caps at 25 USD. The site says "your own root agent is created; fund it
-   from your dashboard".
+5. No desk (decision 5): the owner starts desks from the dashboard once the tree is ready.
 6. Record `ready`. The platform loop starts the user's engine. Any failure → `failed` with a generic error naming the
    step; the name stays reserved for that owner, who can retry by calling signup again with the same name.
 7. Stop: the platform halts the runners, waits (up to 2 min) for running epochs, seals and the signup job, then
@@ -177,13 +214,20 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 
 - `buildLiveCtx(env, dataDir, root?)`: `root = { name, accountId, key }` overrides the operator root.
 - `hederaIO(env, root?)`: root writes and the root address from the user's root account (Hedera SDK, long-zero address).
+- `sepoliaIO(env, root?, low?)`: root writes (approvals) and the root address (draws, refunds, allowance reads) from the
+  user's Sepolia root (`root = { key }`); registry caps through the platform wallet; with a user root, `register`
+  sends no gas (the epoch's `sepoliaFuel` does, from the user's root). `low` (SepoliaLow) is injectable for tests.
+- `platform/desks.ts`: `desksService` (list, start, pause, resume, one job at a time), `recoverDeskJobs`,
+  `setDeskStatus`, `sepoliaKeyName`. `Runner.addTeam(team)`; the runner skips `paused` nodes.
 - `initUserRoot(ctx, budget)`: like `initRoot`, without creating the root's ENS subname.
 - `scripts/platform.ts`: API + keeper + per-user runner/epoch/seal loops (epoch minutes, report minutes from flags).
-  Each user epoch passes `rootFreeUsd` (deposits join the split), `fuel: userFuel(...)` (trader fee HBAR from the
-  user's root) and `feeHbar: 2`; the operator no longer tops up any user root.
+  Each user epoch passes `rootFreeUsd: { hedera, sepolia? }` (deposits join their own network's split),
+  `fuel: userFuel(...)` (trader fee HBAR from the user's root), `sepoliaFuel` (trader gas from the user's Sepolia root,
+  once it exists) and `feeHbar: 2`; the operator no longer tops up any user root.
 - `spawnDesk(spec, ctx, venue, { capital?, traderHbar? })`: capital 0 means no allowances and caps at 25 USD.
-- `runEpochV2(..., { rootFreeUsd? })`: the money pool is `sum of desk values + rootFreeUsd()` (0 and a `finding`
-  `root-free-balance` when it cannot be read).
+- `runEpochV2(..., { rootFreeUsd?, sepoliaFuel? })`: per network with an active desk, the money pool is `sum of that
+  network's desk values + rootFreeUsd[network]()` (0 and a `finding` `root-free-balance` when it cannot be read; a
+  bare function is the Hedera root's). Paused desks: see decision 5.
 - `platform/funds.ts`: `topUpFrom(port, from, fromKey, to, min, target, reserve)`, `userFuel`, `readFunds`,
   `rootFreeUsd`, `fundsService` (the API's funds and withdraw logic); the live adapters are in `platform/live.ts`.
 - Docker: the image's default command stays the read-only API; `platform.ts` runs with the data dir mounted
@@ -196,6 +240,6 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 
 ## Not in v3 (follow-ups)
 
-- Users adding more desks or Sepolia desks from the dashboard; HashPack; actions per user.
+- More desk templates, or a second desk of a template; HashPack; actions per user.
 - Withdrawing money a trader holds (only the root's free balance can be withdrawn; a trader's share comes back to the
   root as reputation moves it).
