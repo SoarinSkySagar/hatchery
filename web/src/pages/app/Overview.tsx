@@ -68,58 +68,6 @@ export default function Overview() {
         </div>
       </section>
 
-      <div className="grid-2">
-        <section className="panel" aria-labelledby="ov-teams">
-          <div className="panel__head">
-            <h2 className="panel__title" id="ov-teams">
-              Teams
-            </h2>
-            <Link to="/app/desks" className="link-arrow">
-              All desks
-            </Link>
-          </div>
-          <div className="table-wrap">
-            <table className="table table--hover">
-              <thead>
-                <tr>
-                  <th>Team</th>
-                  <th>Status</th>
-                  <th>Allowance</th>
-                  <th className="num">Fitness</th>
-                </tr>
-              </thead>
-              <tbody>
-                {TEAMS.map((t) => (
-                  <tr key={t.label}>
-                    <td>
-                      <Link to="/app/desks">{t.label}</Link>
-                    </td>
-                    <td>
-                      <StatusChip status={t.status} />
-                    </td>
-                    <td>
-                      <Allowance drawn={t.drawn} limit={t.limit} unit={t.unit} />
-                    </td>
-                    <td className="num">{t.fitness > 0 ? '+' : ''}{t.fitness.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="ov-board">
-          <div className="panel__head">
-            <h2 className="panel__title" id="ov-board">
-              Fitness this epoch
-            </h2>
-          </div>
-          <div className="panel__body panel__body--flush">
-            <EpochBoard teams={TEAMS} />
-          </div>
-        </section>
-      </div>
-
       <section className="panel" aria-labelledby="ov-feed">
         <div className="panel__head">
           <h2 className="panel__title" id="ov-feed">
