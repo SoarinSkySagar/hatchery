@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createPublicClient, createWalletClient, encodeFunctionData, http, nonceManager, toHex, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, encodeFunctionData, http, nonceManager, toHex, type Hex, type Transport } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { packetToBytes } from 'viem/ens';
 import { withTxRetry } from '../evm/retry';
@@ -18,6 +18,18 @@ const ROLES_ALL = BigInt('0x' + '1'.repeat(20)) | (BigInt('0x' + '1'.repeat(20))
 export interface Records {
   text?: Record<string, string>;
   addr?: Record<number, `0x${string}`>;
+}
+
+/**
+ * Read-only ENS records on Sepolia (no key): the API's ENS search reads a name's records through it. Unlike the
+ * adapter's getText/getAddr it does not swallow failures: an unreachable RPC throws, a name without the record is null.
+ */
+export function createEnsReader(opts: { rpcUrl: string; transport?: Transport }) {
+  const pub = createPublicClient({ chain: sepolia, transport: opts.transport ?? http(opts.rpcUrl) });
+  return {
+    getText: async (name: string, key: string): Promise<string | null> => (await pub.getEnsText({ name, key })) ?? null,
+    getAddr: async (name: string, coinType: number): Promise<string | null> => (await pub.getEnsAddress({ name, coinType: BigInt(coinType) })) ?? null,
+  };
 }
 
 export interface EnsAdapterOptions {

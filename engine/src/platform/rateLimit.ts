@@ -39,5 +39,7 @@ export interface RateLimits {
   verify: [number, number];
   signup: [number, number];
   withdraw: [number, number];
+  /** ENS search and name lookups (shared). */
+  search: [number, number];
 }
-export const DEFAULT_RATE_LIMITS: RateLimits = { nonce: [20, 60_000], verify: [10, 60_000], signup: [3, 3_600_000], withdraw: [10, 3_600_000] };
+export const DEFAULT_RATE_LIMITS: RateLimits = { nonce: [20, 60_000], verify: [10, 60_000], signup: [3, 3_600_000], withdraw: [10, 3_600_000], search: [60, 60_000] };

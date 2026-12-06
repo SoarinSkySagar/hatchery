@@ -13,6 +13,8 @@ export interface Owner {
   accountId?: string;
 }
 export type UserStatus = 'claiming' | 'spawning' | 'ready' | 'failed';
+/** Who sees a tree on Hatchery. Private hides it from search and every read except its owner's (ENS stays public). */
+export type Visibility = 'public' | 'private';
 export interface User {
   username: string;
   rootName: string;
@@ -24,6 +26,8 @@ export interface User {
   createdAt: number;
   /** Written by older builds, which minted the root's tUSD at signup (the user deposits it now). Unused. */
   funded?: boolean;
+  /** Default (and records without the field): public. */
+  visibility?: Visibility;
 }
 export interface Registry {
   users: Record<string, User>;
@@ -123,6 +127,14 @@ export function unreserve(dir: string, username: string): void {
   if (reg.byOwner[ownerKey(u.owner)] === username) delete reg.byOwner[ownerKey(u.owner)];
   saveRegistry(dir, reg);
 }
+
+export const visibilityOf = (u: Pick<User, 'visibility'>): Visibility => (u.visibility === 'private' ? 'private' : 'public');
+
+/** True when `who` (a signed-in wallet, or null) owns the user's tree. */
+export const isOwner = (u: Pick<User, 'owner'>, who: Pick<Owner, 'kind' | 'address'> | null | undefined): boolean => !!who && ownerKey(u.owner) === ownerKey(who);
+
+/** A public tree, or a private one asked for by its owner. */
+export const visibleTo = (u: User, who: Pick<Owner, 'kind' | 'address'> | null | undefined): boolean => visibilityOf(u) === 'public' || isOwner(u, who);
 
 /** Any URL in a text replaced by `[url]` (an RPC URL can carry an API key). */
 export const stripUrls = (text: string): string => text.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]*/gi, '[url]');

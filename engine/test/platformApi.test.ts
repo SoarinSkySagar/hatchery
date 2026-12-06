@@ -150,7 +150,7 @@ test('signup needs a token, passes the signed-in owner, and me then shows the us
   expect(r.statusCode).toBe(202);
   expect(r.json()).toEqual({ username: 'alice', status: 'claiming' });
   expect(signups).toEqual([{ owner: { kind: 'hedera', address: addr, accountId: '0.0.8008' }, username: 'alice' }]);
-  expect((await app.inject({ url: '/api/me', headers: bearer(token) })).json()).toEqual({ address: addr, kind: 'hedera', accountId: '0.0.8008', username: 'alice', status: 'claiming' });
+  expect((await app.inject({ url: '/api/me', headers: bearer(token) })).json()).toEqual({ address: addr, kind: 'hedera', accountId: '0.0.8008', username: 'alice', status: 'claiming', visibility: 'public' });
   // the next sign-in already knows the username
   expect((await signIn('hedera')).json().username).toBe('alice');
   updateUser(dir, 'alice', { status: 'failed', error: 'boom' });

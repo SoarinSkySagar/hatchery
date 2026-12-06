@@ -5,6 +5,7 @@ import { Runner } from '../src/agents/runner';
 import { registerPlatform } from '../src/api/platform';
 import { createApi } from '../src/api/server';
 import { defaultRegistry } from '../src/blocks/registry';
+import { createEnsReader } from '../src/ens/ensAdapter';
 import { readEnv } from '../src/env';
 import { hederaIO, makeVenue, sepoliaIO, type VenuePort } from '../src/evm/venues';
 import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputation';
@@ -193,6 +194,9 @@ registerPlatform(app, {
   },
   venuesFor: (u) => venuesOf(rootOf(u)),
   sepoliaRpc: env.SEPOLIA_RPC_URL,
+  // ENS search: read-only records of the searched names (cached 60 s per name), no key
+  platformName: env.ENS_PARENT_NAME,
+  ensReader: createEnsReader({ rpcUrl: env.SEPOLIA_RPC_URL! }),
   // deposits and withdrawals; a withdrawal is logged to the user's tree through its engine (one writer per data
   // directory), or straight to its journal while the engine is not running
   funds: liveFunds(env, dataDir, {
