@@ -59,7 +59,7 @@ describe('the ordered write queue', () => {
     expect(out).toEqual([1, 2, 3, 4]);
   });
 
-  test('a waiting write of the same key at the tail is replaced by the newer one (never reordered)', async () => {
+  test('a newer write of the same row supersedes a waiting one and goes to the tail (a row only ever moves later)', async () => {
     const out: string[] = [];
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
@@ -73,7 +73,7 @@ describe('the ordered write queue', () => {
     ];
     release();
     await Promise.all([first, ...ps]);
-    expect(out).toEqual(['a1', 'a3', 'b1', 'a4']); // a2 was superseded by a3 while both waited; a4 stays after b1
+    expect(out).toEqual(['a1', 'b1', 'a4']); // a2 and a3 superseded while waiting; a4 after b1, which was queued first
   });
 
   test('transient errors retry with growing backoff; permanent errors are logged, surfaced and the queue moves on', async () => {

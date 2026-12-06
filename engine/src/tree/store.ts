@@ -64,7 +64,10 @@ function dbStore(state: DbState, scope: string): TreeStore {
       const text = state.getDoc(scope, 'tree');
       return text ? (JSON.parse(text, dec) as Tree) : null;
     },
-    save: (t) => state.setDoc(scope, 'tree', JSON.stringify(t, enc)),
+    save: (t) => {
+      state.setDoc(scope, 'tree', JSON.stringify(t, enc));
+      state.noteEpoch(scope, t.epoch);
+    },
     keys: {
       has: (n) => state.hasSecret(scope, n),
       get: (n) => {

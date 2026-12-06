@@ -1,4 +1,8 @@
-/** One database write. `key` lets a newer write of the same row replace a waiting one at the tail of the queue. */
+/**
+ * One database write. `key` names the row a whole-row write replaces (a document, a key): a newer write of the same row
+ * supersedes a waiting one, so an outage queues at most one copy of each document. Writes without a key (journal
+ * entries, seals) all run.
+ */
 export interface QueuedWrite {
   desc: string;
   key?: string;
@@ -66,14 +70,12 @@ export class WriteQueue {
   push(w: QueuedWrite): Promise<boolean> {
     if (this.closed) return Promise.resolve(this.fail(`${this.opts.name}: ${w.desc} not written: the store is closed`));
     return new Promise<boolean>((resolve) => {
-      const last = this.items[this.items.length - 1];
-      if (w.key !== undefined && last && !last.started && last.key === w.key) {
-        last.run = w.run; // the newer value of the same row; the older one would be overwritten anyway
-        last.desc = w.desc;
-        last.done.push(resolve);
-      } else {
-        this.items.push({ ...w, started: false, done: [resolve] });
-      }
+      const done: Array<(ok: boolean) => void> = [resolve];
+      // The newer value of a row supersedes a waiting older one and takes its place at the tail: a row's write only
+      // ever moves later, so whatever was queued before it (e.g. a key the tree refers to) still lands first.
+      const older = w.key === undefined ? -1 : this.items.findIndex((it) => !it.started && it.key === w.key);
+      if (older >= 0) done.unshift(...this.items.splice(older, 1)[0]!.done);
+      this.items.push({ ...w, started: false, done });
       void this.drain();
     });
   }

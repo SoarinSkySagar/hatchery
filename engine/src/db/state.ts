@@ -187,7 +187,6 @@ export class DbState {
   setDoc(scope: string, key: string, text: string): void {
     const m = this.mem(scope);
     m.docs.set(key, text);
-    if (key === 'tree') this.noteEpoch(scope, m, Number((JSON.parse(text) as { epoch?: number }).epoch ?? 0));
     void m.queue.push({
       desc: `save ${key}`, key: `doc:${key}`,
       run: async () => { await this.pool.query('INSERT INTO documents (scope, key, value, updated_at) VALUES ($1, $2, $3::jsonb, now()) ON CONFLICT (scope, key) DO UPDATE SET value = excluded.value, updated_at = now()', [scope, key, text]); },
@@ -272,7 +271,9 @@ export class DbState {
     };
   }
 
-  private noteEpoch(scope: string, m: ScopeMem, epoch: number) {
+  /** The tree's current epoch (on every tree save): past epochs can leave memory once sealed and written. */
+  noteEpoch(scope: string, epoch: number) {
+    const m = this.mem(scope);
     if (epoch === m.current) return;
     m.current = epoch;
     this.evict(scope, m);
