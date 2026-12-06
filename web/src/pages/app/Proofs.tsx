@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PageHead } from '../../components/bits';
 import { API_URL, useData } from '../../data/live';
 import { leafHash, verifyPath } from '../../lib/merkle';
+import { localClock } from '../../data/time';
 
 interface Leaf { id: string; agent: string; kind: string; ts: number; txId: string | null }
 interface Proof {
@@ -9,7 +10,7 @@ interface Proof {
 }
 
 const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
-const time = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 19);
+const time = (ts: number) => localClock(ts * 1000); // your local time, like every other page
 
 export default function Proofs() {
   const { epochs, source, owner } = useData();
