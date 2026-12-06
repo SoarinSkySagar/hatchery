@@ -54,7 +54,8 @@ to be"); decisions below marked *(builder call)* were made to keep moving and ar
   ```
   { users: { [username]: User }, byOwner: { [ownerKey]: username } }
   User = { username, rootName, owner: { kind: 'evm' | 'hedera', address, accountId? }, status: 'claiming' | 'spawning'
-           | 'ready' | 'failed', error?, rootAccountId?, desks: string[], createdAt }
+           | 'ready' | 'failed', error?, rootAccountId?, desks: string[], createdAt, visibility?: 'public' | 'private' }
+  // visibility: default (and records without the field) public
   signups?: number[]   // unix seconds of new signups in the last 24 h (daily cap)
   ownerKey = `${kind}:${address lowercase}`
   ```
@@ -68,7 +69,10 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 |---|---|---|---|
 | GET | `/api/auth/nonce?address=0x…&kind=evm\|hedera` | `Origin` header in `PLATFORM_ORIGINS` | `{ nonce, message }` (message is what the wallet signs; single use, 10 min); 403 when the Origin is missing or not allowed; 400 bad address or kind |
 | POST | `/api/auth/verify` | `{ message, signature }` (the message exactly as issued) | `{ token, address, kind, accountId?, username: string \| null }`; 400 not a sign-in message; 401 bad signature, unknown/used/expired nonce, a message that is not the one issued, or an `Origin` other than the message's URI; for `hedera` 400 when the address has no Hedera account |
-| GET | `/api/me` (auth) | | `{ address, kind, accountId?, username: string \| null, status?: User['status'], error? }` |
+| GET | `/api/me` (auth) | | `{ address, kind, accountId?, username: string \| null, status?: User['status'], visibility?: 'public' \| 'private', error? }` |
+| POST | `/api/me/visibility` (auth, owner) | `{ visibility: 'public' \| 'private' }` | `{ username, visibility }`; 400 bad value; 401 no token; 403 the wallet has no tree |
+| GET | `/api/ens/search?q=<text>` (auth optional) | `q`: 2-100 chars of `[a-z0-9.-]` (case-insensitive) | `{ results: [{ name, username, role, label, status, depth }], truncated }`; 400 bad `q`; 429 per-IP limit |
+| GET | `/api/ens/name/:name` (auth optional) | a name ending in `.<platform name>` | `{ name, username, rootName, node, subtree, truncated, ens: { records, addr60? } \| null, ensError?, ensAppUrl }`; 400 not under the platform name; 404 unknown or private user, or no such agent; 429 per-IP limit |
 | POST | `/api/signup` (auth) | `{ username }` | 202 `{ username, status: 'claiming' }`; 400 `{ error }` invalid name; 403 `{ error }` the wallet holds too little testnet funds (says how much and which faucet); 409 `{ error }` taken or this wallet already has a username; 429 `{ error }` platform full, daily cap reached, another signup is being set up, or the per-IP limit; 502 `{ error }` a balance or ENS check could not be made |
 | GET | `/api/users/:username` | | `{ username, rootName, status, owner, createdAt, error? }` or 404 |
 | GET | `/api/u/:username/snapshot` | | same shape as today's `/api/snapshot`, for that user's tree (404 until ready) |
@@ -102,9 +106,10 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
   `{ action: 'withdraw', asset, amount, to, txId }`, with the tx id) through the user's engine, or to its journal
   while the engine is not running.
 - **Rate limits** (per client IP, fixed window, in memory): nonce 20/min, verify 10/min, signup 3/hour, withdraw
-  10/hour; 429
+  10/hour, ENS search and name lookups 60/min (shared); 429
   `{ error }` past them. The IP is the socket's, or `X-Forwarded-For` when `TRUST_PROXY=1` (only behind a proxy).
-- **CORS**: public reads allow any origin; `/api/auth/*`, `/api/me`, `/api/signup` and `/api/withdraw` grant only
+- **CORS**: public reads (including `/api/ens/*`) allow any origin; `/api/auth/*`, `/api/me`, `/api/me/visibility`,
+  `/api/signup` and `/api/withdraw` grant only
   `PLATFORM_ORIGINS`.
 - **Signup errors** (`error` in `/api/users/:username` and `/api/me`) are generic and name the failed step only:
   `setting up the ENS name failed`, `creating the root account failed`, `building the root agent failed` or
@@ -116,7 +121,24 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
   (`/api/v1/accounts/<evm address>`).
 - **Username rules**: `^[a-z][a-z0-9-]{1,18}[a-z0-9]$` (3-20 chars); reserved names refused (`hatchery`, `www`, `api`,
   `app`, `admin`, `root`, `platform`, `elder`, `warden`, `notary`, `embassy`, `gate`, `scout`, `purse`).
-- **Reads are public** (anyone can view any user's tree by username); only signup needs a token. Engine actions (run
+- **Visibility**: a tree is public by default. A private tree answers every `/api/u/:username/*` read,
+  `/api/users/:username`, the ENS search and `/api/ens/name/:name` exactly as an unknown user does (404, same body), to
+  everyone but its owner; the owner's own reads send `Authorization: Bearer` (the site does so only to its built-in
+  API). Private only hides the tree on Hatchery: its ENS names and records stay public on chain.
+- **ENS search**: the index is every agent name of every ready, visible tree plus each root name
+  `<username>.hatchery.eth`, any status (retired agents too). Order: exact name, then names starting with `q`, then
+  labels (the first DNS label) starting with `q`, then substrings; ties by depth (labels below the user's root, root = 0)
+  then name; at most 50 (`truncated` when more matched). Tree files are cached 30 s per user; visibility is read from
+  the registry on every request, so a tree made private disappears at once.
+- **ENS name**: the username is the label right before the platform name (`ENS_PARENT_NAME`). `node` and each `subtree`
+  entry are `{ name, label, role, status, rep, depth, parent, instrument?, venue?, topic?, generation? }`; `subtree` is
+  the node then every node whose name ends with `.` + name, by depth then name, active and retired, capped at 300
+  (`truncated`). `ens.records` holds whichever of `hatchery.kind`, `role`, `parent`, `hatchery.rep`, `hatchery.desk`,
+  `status`, `limit`, `description` are set on chain, `addr60` the name's ETH address when set; read read-only through
+  the Universal Resolver (`createEnsReader`), cached 60 s per name. A failed or slow (8 s) read gives `ens: null` and
+  `ensError: 'could not read ENS right now'` (never the raw error). `ensAppUrl` is
+  `https://sepolia.app.ens.domains/<name>`.
+- **Reads are public** for public trees (anyone can view them by username); only signup needs a token. Engine actions (run
   epoch, prune) are not exposed in v3: each user's tree runs on the platform's schedule.
 
 ## Signup flow (server, as a background job)
