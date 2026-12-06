@@ -1,0 +1,260 @@
+/* ───────── Guidance: action notes, live status, getting started, empty states, dialogs ───────── */
+.action-note {
+  margin: 0;
+  max-width: 46rem;
+  font-size: var(--t-xs);
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.action-note strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.vis__what {
+  flex-basis: 100%;
+}
+.acct__hint {
+  margin: var(--s-2) var(--s-3) 0;
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+/* Live status line in the dashboard header */
+.live-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  flex-basis: 100%;
+  order: 3;
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
+.live-status strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+.live-status__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.live-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.live-status__dot--on {
+  background: var(--ok);
+  animation: live-pulse 2s ease-out infinite;
+}
+@keyframes live-pulse {
+  from {
+    box-shadow: 0 0 0 0 oklch(0.5 0.13 155 / 0.5);
+  }
+  to {
+    box-shadow: 0 0 0 7px oklch(0.5 0.13 155 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-status__dot--on {
+    animation: none;
+  }
+}
+
+/* Getting started checklist */
+.gs__steps {
+  display: grid;
+  gap: var(--s-4);
+  margin: 0;
+  list-style: none;
+}
+.gs__steps[hidden] {
+  display: none;
+}
+.gs__step {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+}
+.gs__num {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--line);
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  background: var(--tile);
+}
+.gs__step[data-state='done'] .gs__num {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.gs__step[data-state='now'] .gs__num,
+.gs__step[data-state='waiting'] .gs__num {
+  background: var(--tag);
+}
+.gs__text {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  min-width: 0;
+}
+.gs__text p {
+  margin: 0;
+  max-width: 52rem;
+}
+.gs__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+.gs__step[data-state='done'] .gs__text p {
+  color: var(--ink-3);
+}
+.gs__addr {
+  overflow-wrap: anywhere;
+  font-size: 0.85em;
+}
+
+/* Empty states */
+.empty-state {
+  display: grid;
+  gap: var(--s-2);
+}
+.empty-state p {
+  margin: 0;
+  max-width: 46rem;
+}
+.empty-state__title {
+  font-weight: 700;
+}
+
+/* Modal dialog (native <dialog>) */
+.dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: var(--line);
+  border-radius: var(--r-md);
+  background: var(--tile);
+  color: var(--ink);
+}
+.dialog::backdrop {
+  background: oklch(0.22 0.045 245 / 0.55);
+}
+.dialog__box {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+}
+.dialog__head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.dialog__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.dialog__x {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--hair);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.dialog__x:focus-visible {
+  outline: 3px solid var(--tag-deep);
+  outline-offset: 2px;
+}
+.dialog__body {
+  display: grid;
+  gap: var(--s-3);
+  font-size: var(--t-sm);
+}
+.dialog__body p {
+  margin: 0;
+}
+.dialog__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.dialog__next {
+  padding: var(--s-3);
+  border-left: 4px solid var(--tag);
+  background: var(--tile-2);
+}
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+@media (max-width: 480px) {
+  .dialog__box {
+    padding: var(--s-4);
+  }
+}
+
+/* Agent tree: paused label and legend */
+.tree__paused {
+  fill: oklch(0.45 0.12 60);
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tree__swatch--active,
+.tree__swatch--paused {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--water);
+  opacity: 1;
+}
+.tree__swatch--paused {
+  border-style: dashed;
+  background: var(--water-pale);
+}
+.tree__glyph {
+  font-size: 1rem;
+  color: var(--ink);
+}
+.tree__glyph--tag {
+  color: var(--tag-deep);
+}
+.desk-card__fund {
+  scroll-margin-top: 7rem;
+}
+.desk-card__fund:focus {
+  outline: none;
+}
+.desk-card__fund:focus-visible {
+  outline: 3px solid var(--tag-deep);
+  outline-offset: 4px;
+  border-radius: var(--r-sm);
+}

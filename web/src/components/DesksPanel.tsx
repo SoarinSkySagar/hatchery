@@ -1,28 +1,21 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { API_URL, ApiError, api, apiErrorText, readHeaders } from '../data/api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ApiError, api, apiErrorText } from '../data/api';
+import { DESK_AGENTS, goToFunding, lowGas, lowGasText, type Desk, type DesksState } from '../data/desks';
+import { useData } from '../data/live';
+import { ROLE_INFO } from '../data/rules';
+import Dialog from './Dialog';
 import { encodeCall, parseAmount, toQuantity } from '../data/erc20';
 import { useSession } from '../data/session';
 import { NETWORKS, WalletError, findMetaMask, requestAccount, sendTransaction, switchNetwork, waitForReceipt, walletError } from '../data/wallet';
 
-/** One entry of `GET /api/u/:username/desks`. */
-interface Desk {
-  template: 'hbar-desk' | 'eth-desk';
-  title: string;
-  venue: 'hedera' | 'sepolia';
-  network: string;
-  chainId: number;
-  trades: string;
-  status: 'not started' | 'starting' | 'active' | 'paused' | 'failed';
-  error?: string;
-  funding: {
-    address: string | null;
-    tokens: { symbol: 'tUSD' | 'HBAR' | 'ETH'; address?: string; purpose: string }[];
-    balances: { tusdFree: number; tusdAllocated: number; gas: number } | null;
-  };
-}
+/**
+ * Sepolia fee suggestion: 0.1 gwei tip, 0.5 gwei max. Sepolia's base fee is near zero, so a real (non-zero) tip is what
+ * gets a transaction mined; a modest max keeps the balance MetaMask reserves (gas limit x max fee) small.
+ */
+const SEPOLIA_TIP = '0x5f5e100';
+const SEPOLIA_MAX_FEE = '0x1dcd6500';
 
-const REFRESH_MS = 15_000;
-const STARTING_REFRESH_MS = 4_000;
 const TEST_MINT = 300n * 10n ** 18n;
 const fmt = (n: number, max = 2) => n.toLocaleString('en-US', { maximumFractionDigits: max });
 
@@ -103,9 +96,14 @@ function FundingActions({ desk, onDone }: { desk: Desk; onDone: () => void }) {
     try {
       const p = await findMetaMask();
       if (!p) throw new WalletError('MetaMask is not installed in this browser.');
-      const from = await requestAccount(p);
+      // Network first, then the account: MetaMask grants a site per network, so an account approved on another network
+      // is "not authorized" for a transaction on the one just switched to.
       await switchNetwork(p, net);
-      const hash = await sendTransaction(p, { from, ...build(from) }, label.toLowerCase());
+      const from = await requestAccount(p);
+      // Sepolia's base fee is near zero, so a wallet's own estimate can carry no tip; such a transaction is never mined
+      // and blocks the next one ("replacement transaction underpriced"). Suggest a real tip on Sepolia.
+      const fees = desk.venue === 'sepolia' ? { maxPriorityFeePerGas: SEPOLIA_TIP, maxFeePerGas: SEPOLIA_MAX_FEE } : {};
+      const hash = await sendTransaction(p, { from, ...build(from), ...fees }, label.toLowerCase());
       setTx({ label, hash, state: 'pending' });
       const ok = await waitForReceipt(p, hash);
       setTx({ label, hash, state: ok === null ? 'unknown' : ok ? 'ok' : 'failed' });
@@ -161,11 +159,17 @@ function FundingActions({ desk, onDone }: { desk: Desk; onDone: () => void }) {
         </a>
         .
       </p>
+      <p className="action-note">
+        <strong>Get 300 test tUSD</strong> mints 300 tUSD of test money (no real value) into your own wallet on {desk.network}. Costs a small fee in {gas} from your wallet.
+      </p>
       <div className="row-actions">
         <button type="button" className="btn btn--ghost btn--sm" disabled={!ready} onClick={() => void send('Get 300 test tUSD', (from) => ({ to: token!, data: encodeCall('mint', from, TEST_MINT) }))}>
           {busy === 'Get 300 test tUSD' ? 'Waiting for MetaMask…' : 'Get 300 test tUSD'}
         </button>
       </div>
+      <p className="action-note">
+        <strong>Deposit tUSD</strong> sends tUSD from your wallet to this desk’s address on {desk.network}. It reaches your traders at the next epoch (every 30 minutes). Costs a small fee in {gas}.
+      </p>
       <div className="fund__row">
         <div className="field">
           <label className="field__label" htmlFor={`${id}-tusd`}>
@@ -177,6 +181,9 @@ function FundingActions({ desk, onDone }: { desk: Desk; onDone: () => void }) {
           {busy === 'Deposit tUSD' ? 'Waiting…' : 'Deposit tUSD'}
         </button>
       </div>
+      <p className="action-note">
+        <strong>Deposit {gas}</strong> sends {gas} from your wallet to this desk’s address on {desk.network}; it pays your agents’ {desk.venue === 'hedera' ? 'transaction fees' : 'gas'}. Costs the amount plus a small fee.
+      </p>
       <div className="fund__row">
         <div className="field">
           <label className="field__label" htmlFor={`${id}-gas`}>
@@ -204,6 +211,9 @@ function FundingActions({ desk, onDone }: { desk: Desk; onDone: () => void }) {
       </div>
 
       <h4 className="fund__sub">Withdraw</h4>
+      <p className="action-note">
+        <strong>Withdraw</strong> sends free {wAsset === 'tusd' ? 'tUSD' : gas} from this desk’s address back to the wallet you signed in with, on {desk.network}. No wallet prompt: the desk’s root signs and pays the fee.
+      </p>
       <form className="detail-stack" onSubmit={(e) => void withdraw(e)} noValidate>
         <div className="seg" role="group" aria-label={`Asset to withdraw from the ${desk.title}'s root`}>
           {(['tusd', 'gas'] as const).map((a) => (
@@ -243,7 +253,12 @@ function FundingActions({ desk, onDone }: { desk: Desk; onDone: () => void }) {
   );
 }
 
-function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onChange: (d?: Partial<Desk>) => void }) {
+const START_NOTE: Record<Desk['template'], string> = {
+  'hbar-desk': 'creates 8 agents (desk, intel, 3 researchers, spot, perps and buyer traders) on Hedera Testnet and starts them at once.',
+  'eth-desk': 'creates 7 agents (desk, intel, 3 researchers, spot and buyer traders on the Uniswap v4 pool) and your own Sepolia wallet, and starts them at once.',
+};
+
+function DeskCard({ desk, owner, onChange, onDone }: { desk: Desk; owner: boolean; onChange: (d?: Partial<Desk>) => void; onDone: (action: 'pause' | 'resume') => void }) {
   const { session, signOut } = useSession();
   const [busy, setBusy] = useState<'start' | 'pause' | 'resume' | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -261,6 +276,7 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
       const r = await api<{ status: Desk['status'] }>(`/api/desks/${action}`, { token: session.token, body: { template: desk.template } });
       setConfirming(false);
       onChange({ status: r.status, error: undefined });
+      if (action !== 'start') onDone(action);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         signOut();
@@ -289,6 +305,11 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
 
       {owner && (
         <div className="desk-card__control" aria-live="polite">
+          {(desk.status === 'not started' || desk.status === 'failed') && (
+            <p className="action-note">
+              <strong>Start</strong> {START_NOTE[desk.template]} Free: the platform pays the setup, which takes a few minutes. Nothing trades until you fund it and the next epoch runs.
+            </p>
+          )}
           {desk.status === 'not started' && (
             <button type="button" className="btn btn--sm" disabled={busy !== null} onClick={() => void act('start')}>
               {busy === 'start' ? 'Starting…' : `Start the ${desk.title}`}
@@ -299,7 +320,7 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
               <div className="bar desk-card__bar" aria-hidden="true">
                 <span className="bar__fill" />
               </div>
-              <p className="field__hint">Starting: its agents, topics, ENS names and registry caps are being set up. This takes a few minutes; you can leave the page.</p>
+              <p className="field__hint">Starting: its agents, topics, ENS names and registry caps are being set up. This takes a few minutes; you can leave the page. When it is done, this page tells you what is running and what to do next.</p>
             </div>
           )}
           {desk.status === 'failed' && (
@@ -309,6 +330,11 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
                 {busy === 'start' ? 'Retrying…' : 'Retry'}
               </button>
             </>
+          )}
+          {desk.status === 'active' && !confirming && (
+            <p className="action-note">
+              <strong>Pause</strong> stops this desk’s agents from researching and trading; open positions stay guarded by the stop-loss. Free, no wallet needed.
+            </p>
           )}
           {desk.status === 'active' && !confirming && (
             <button type="button" className="btn btn--ghost btn--sm" disabled={busy !== null} onClick={() => setConfirming(true)}>
@@ -329,6 +355,11 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
             </div>
           )}
           {desk.status === 'paused' && (
+            <p className="action-note">
+              <strong>Resume</strong> starts this desk’s agents again: research, briefs and trading pick up at once. Free, no wallet needed.
+            </p>
+          )}
+          {desk.status === 'paused' && (
             <button type="button" className="btn btn--sm" disabled={busy !== null} onClick={() => void act('resume')}>
               {busy === 'resume' ? 'Resuming…' : 'Resume'}
             </button>
@@ -338,7 +369,7 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
       )}
       {!owner && desk.status === 'failed' && desk.error && <p className="field__hint">{desk.error}</p>}
 
-      <section className="desk-card__fund detail-stack" aria-label={`Funding of the ${desk.title}`}>
+      <section className="desk-card__fund detail-stack" aria-label={`Funding of the ${desk.title}`} id={`fund-${desk.template}`} tabIndex={-1}>
         <h4 className="fund__sub">Funding</h4>
         <p className="desk-card__needs">
           Needs <strong>tUSD</strong> (trading capital) + <strong>{gas}</strong> (fees/gas) on {desk.network}.
@@ -375,6 +406,11 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
             </div>
           </dl>
         )}
+        {balances && lowGas(desk, balances.gas) && (
+          <p className="signin__msg signin__msg--bad" role="alert">
+            {lowGasText(desk, balances.gas)}
+          </p>
+        )}
         {address && !balances && <p className="field__hint">Balances could not be read just now.</p>}
         {owner && address && <FundingActions desk={desk} onDone={() => onChange()} />}
       </section>
@@ -382,52 +418,118 @@ function DeskCard({ desk, owner, onChange }: { desk: Desk; owner: boolean; onCha
   );
 }
 
+/** The agents of a desk running now, from the live tree (empty until the snapshot lists them). */
+function useDeskAgents(desk: Desk | null) {
+  const { desks, agents } = useData();
+  if (!desk) return [];
+  const node = desks.find((d) => d.venue === desk.venue);
+  if (!node) return [];
+  return agents.filter((a) => a.status === 'active' && (a.name === node.name || a.name.endsWith(`.${node.name}`)));
+}
+
+/** "Your HBAR desk is live": what runs now, what it does, and what to do next. */
+function LiveDialog({ desk, onClose }: { desk: Desk | null; onClose: () => void }) {
+  const running = useDeskAgents(desk);
+  const last = useRef(desk);
+  if (desk) last.current = desk;
+  const d = desk ?? last.current;
+  if (!d) return null;
+  const gas = d.venue === 'hedera' ? 'HBAR' : 'ETH';
+  const funded = !!d.funding.balances && d.funding.balances.tusdFree + d.funding.balances.tusdAllocated > 0;
+  return (
+    <Dialog
+      open={!!desk}
+      onClose={onClose}
+      title={`Your ${gas} desk is live`}
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => {
+              onClose();
+              // after the dialog has closed and handed focus back, move to the funding block
+              setTimeout(() => goToFunding(d.template), 0);
+            }}
+          >
+            {funded ? 'See its funding' : 'Fund it now'}
+          </button>
+          <Link to="/app/tree" className="btn btn--ghost btn--sm" onClick={onClose}>
+            Agent tree
+          </Link>
+          <Link to="/app/activity" className="btn btn--ghost btn--sm" onClick={onClose}>
+            Activity
+          </Link>
+        </>
+      }
+    >
+      <p>
+        {running.length > 0 ? `${running.length} agents are running now on ${d.network}:` : `Its agents are running now on ${d.network}:`}
+      </p>
+      {running.length > 0 ? (
+        <ul className="dialog__list">
+          {running.map((a) => (
+            <li key={a.name}>
+              <span className="mono">{a.label}</span> <span className="muted">· {ROLE_INFO[a.role].title}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="dialog__list">
+          {DESK_AGENTS[d.template].map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      )}
+      <p>
+        Researchers read the news and smart money every few minutes and post forecasts; the intel turns them into a plan and the desk briefs the traders, who trade only
+        when they are confident. Every 30 minutes an epoch scores every agent and moves money by reputation.
+      </p>
+      <p className="dialog__next">
+        <strong>Next:</strong>{' '}
+        {funded
+          ? 'it has tUSD, so the next epoch hands it to your traders.'
+          : `nothing trades until you fund it: send tUSD (trading capital) and ${gas} (fees) on ${d.network}. Your traders get the tUSD at the next epoch.`}
+      </p>
+    </Dialog>
+  );
+}
+
+const NOTICE = {
+  pause: { title: (t: string) => `The ${t} is paused`, body: 'Its agents stopped researching and trading, and it gets no new money at the epochs. Open positions stay guarded by the stop-loss. Resume it any time.' },
+  resume: { title: (t: string) => `The ${t} is running again`, body: 'Its agents are researching and briefing again, and its traders trade when they are confident. It joins the money split at the next epoch.' },
+};
+
 /**
  * "Desks" on the Overview: the HBAR desk (Hedera) and the ETH desk (Uniswap on Sepolia), their status and where their
  * money goes. The signed-in owner starts, pauses and resumes them and funds each on its own network with MetaMask;
- * anyone else sees a public tree's desks read only. The owner's reads (and so the deposit addresses) come from the
- * built-in API only, never a `?api=` override: an address is where money is sent.
+ * anyone else sees a public tree's desks read only. A start that finishes while the page polls (starting → active)
+ * opens a dialog that says what now runs and what to do next; a pause or resume says what it did.
  */
-export default function DesksPanel({ username, owner }: { username: string; owner: boolean }) {
-  const { session } = useSession();
-  const [desks, setDesks] = useState<Desk[] | null>(null);
-  const [readError, setReadError] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
-  const refresh = useCallback(() => setRound((r) => r + 1), []);
-  const token = owner ? session?.token ?? null : null;
-  const starting = desks?.some((d) => d.status === 'starting') ?? false;
+export default function DesksPanel({ username, owner, state }: { username: string; owner: boolean; state: DesksState }) {
+  const { desks, readError, patch } = state;
+  const [live, setLive] = useState<Desk['template'] | null>(null);
+  const [notice, setNotice] = useState<{ action: 'pause' | 'resume'; title: string } | null>(null);
+  const prev = useRef<Map<string, Desk['status']>>(new Map());
 
+  // starting → active, seen by this page: the start finished
   useEffect(() => {
-    let alive = true;
-    const path = `/api/u/${encodeURIComponent(username)}/desks`;
-    const load = async () => {
-      try {
-        let body: { desks: Desk[] };
-        if (owner) body = await api<{ desks: Desk[] }>(path, { token, timeoutMs: 15000 });
-        else {
-          const r = await fetch(`${API_URL}${path}`, { headers: readHeaders(null), signal: AbortSignal.timeout(15000) });
-          if (!r.ok) throw new ApiError(r.status, r.status === 404 ? 'no desks to show for this tree' : `the API answered ${r.status}`);
-          body = (await r.json()) as { desks: Desk[] };
-        }
-        if (!alive) return;
-        setDesks(body.desks);
-        setReadError(null);
-      } catch (e) {
-        if (alive) setReadError(`The desks could not be read: ${apiErrorText(e)}.`);
-      }
-    };
-    void load();
-    const timer = setInterval(() => void load(), starting ? STARTING_REFRESH_MS : REFRESH_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [username, owner, token, round, starting]);
+    if (!desks) return;
+    for (const d of desks) {
+      if (owner && prev.current.get(d.template) === 'starting' && d.status === 'active') setLive(d.template);
+      prev.current.set(d.template, d.status);
+    }
+  }, [desks, owner]);
 
-  const patch = (template: Desk['template']) => (d?: Partial<Desk>) => {
-    if (d) setDesks((cur) => cur?.map((x) => (x.template === template ? { ...x, ...d } : x)) ?? cur);
-    refresh();
-  };
+  // `/app#desk-<template>` (the Desks page's start and pause links): bring that desk's card into view once listed
+  const { hash } = useLocation();
+  const listed = !!desks;
+  useEffect(() => {
+    if (!listed || !hash.startsWith('#desk-')) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [listed, hash]);
+
+  const liveDesk = desks?.find((d) => d.template === live) ?? null;
 
   return (
     <section className="panel desks" aria-labelledby="desks-title">
@@ -440,7 +542,7 @@ export default function DesksPanel({ username, owner }: { username: string; owne
       <div className="panel__body detail-stack">
         <p className="desks__intro">
           {owner
-            ? 'Start a desk when you want it to trade, and pause it when you don’t; nothing starts by itself. Each desk trades on its own network and is funded there: tUSD is its trading capital (a test token anyone can mint) and HBAR or ETH pays its agents’ fees. At the next epoch the root hands its free tUSD to that desk’s traders, split by reputation. Money never crosses networks.'
+            ? 'A desk is a team of agents that trades one market. Starting it creates its agents and they begin working at once; nothing starts by itself. Each desk is funded on its own network: tUSD is its trading capital (a test token anyone can mint) and HBAR or ETH pays its agents’ fees. At the next epoch the root hands its free tUSD to that desk’s traders, split by reputation. Money never crosses networks.'
             : `${username}’s desks and where their money goes. Only the owner can start, pause or fund them.`}
         </p>
         {!desks && (
@@ -452,11 +554,27 @@ export default function DesksPanel({ username, owner }: { username: string; owne
         {desks && (
           <div className="desks__grid">
             {desks.map((d) => (
-              <DeskCard key={d.template} desk={d} owner={owner} onChange={patch(d.template)} />
+              <DeskCard key={d.template} desk={d} owner={owner} onChange={patch(d.template)} onDone={(action) => setNotice({ action, title: d.title })} />
             ))}
           </div>
         )}
       </div>
+      {owner && <LiveDialog desk={liveDesk} onClose={() => setLive(null)} />}
+      {owner && (
+        <Dialog
+          open={!!notice}
+          onClose={() => setNotice(null)}
+          title={notice ? NOTICE[notice.action].title(notice.title) : ''}
+          actions={
+            <button type="button" className="btn btn--sm" onClick={() => setNotice(null)}>
+              OK
+            </button>
+          }
+        >
+          <p>{notice ? NOTICE[notice.action].body : ''}</p>
+        </Dialog>
+      )}
     </section>
   );
 }
+

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { readFileSync as read } from 'node:fs';
 import { beforeEach, expect, test } from 'vitest';
 import { runEpochV2 } from '../src/agents/epochV2';
-import { ensureRaterKey, feedbackArgs, type FeedbackPort } from '../src/identity/reputation';
+import { ensureRaterKey, feedbackArgs, keepFunded, type FeedbackPort } from '../src/identity/reputation';
 import type { VenuePort } from '../src/evm/venues';
 import { loadDesk } from '../src/stack/desk';
 import { initRoot } from '../src/tree/spawn';
@@ -77,4 +77,29 @@ test('stopped traders are not rated again and traders without an identity are sk
   env.ctx.store.save(t);
   await runEpochV2(env.ctx, deps());
   expect(given.map((g) => g.name).sort()).toEqual([`perps.${D}`, `spot.${D}`]);
+});
+
+test('the rater is topped up before ratings while running, once per interval even for concurrent ratings', async () => {
+  let t = 0;
+  let funds = 0;
+  const given: string[] = [];
+  const port: FeedbackPort = { give: async (_id, name) => { given.push(name); return '0xtx'; } };
+  const kept = keepFunded(port, async () => { funds++; await new Promise((r) => setTimeout(r, 5)); return true; }, { everyMs: 60_000, now: () => t });
+  await Promise.all([kept.give(1n, 'a', 0, 1), kept.give(2n, 'b', 0, 1), kept.give(3n, 'c', 0, 1)]);
+  expect(funds).toBe(1); // one check for the whole epoch's batch
+  expect(given.sort()).toEqual(['a', 'b', 'c']);
+  t = 30_000;
+  await kept.give(4n, 'd', 0, 2);
+  expect(funds).toBe(1); // within the interval: no new check
+  t = 61_000;
+  await kept.give(5n, 'e', 0, 3);
+  expect(funds).toBe(2);
+});
+
+test('a failed top-up is logged and the rating is still attempted', async () => {
+  const given: string[] = [];
+  const port: FeedbackPort = { give: async (_id, name) => { given.push(name); return '0xtx'; } };
+  const kept = keepFunded(port, async () => { throw new Error('gas required exceeds allowance'); }, { everyMs: 60_000, now: () => 0 });
+  await expect(kept.give(1n, 'a', 0, 1)).resolves.toBe('0xtx');
+  expect(given).toEqual(['a']);
 });

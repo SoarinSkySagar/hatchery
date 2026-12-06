@@ -66,14 +66,46 @@ export function createRater(opts: { rpcUrl: string; raterKey: Hex; apiUrl: strin
   };
 }
 
-/** Send the rater a little Sepolia ETH for gas the first time (and whenever it runs low). */
+/**
+ * Keep the rater funded while the process runs: before a rating, at most once every `everyMs`, run `fund` (one at a
+ * time; concurrent ratings share the same check). The rater pays gas for every trader of every tree each epoch, so a
+ * top-up only at start ran it dry within an epoch or two and every later rating failed. A failed top-up is logged and
+ * the rating is still tried.
+ */
+export function keepFunded(port: FeedbackPort, fund: () => Promise<unknown>, opts: { everyMs?: number; now?: () => number } = {}): FeedbackPort {
+  const everyMs = opts.everyMs ?? 60_000;
+  const now = opts.now ?? Date.now;
+  let last = -Infinity;
+  let pending: Promise<void> | null = null;
+  const check = () => {
+    if (pending) return pending;
+    if (now() - last < everyMs) return Promise.resolve();
+    last = now();
+    pending = fund()
+      .then(() => undefined, (e) => console.error('[rater] top-up failed:', String((e as Error)?.message ?? e).slice(0, 160)))
+      .finally(() => { pending = null; });
+    return pending;
+  };
+  return {
+    async give(agentId, name, ret, epoch) {
+      await check();
+      return port.give(agentId, name, ret, epoch);
+    },
+  };
+}
+
+/** Rater gas: top up when under RATER_MIN_WEI, by RATER_TOP_UP_WEI (each rating costs about 0.0001-0.0002 ETH). */
+export const RATER_MIN_WEI = 2_000_000_000_000_000n; // 0.002 ETH
+export const RATER_TOP_UP_WEI = 5_000_000_000_000_000n; // 0.005 ETH
+
+/** Send the rater some Sepolia ETH for gas when it runs low. */
 export async function fundRater(opts: { rpcUrl: string; rootKey: Hex; rater: Hex; minWei?: bigint; topUpWei?: bigint }): Promise<boolean> {
   const transport = http(opts.rpcUrl);
   const pub = createPublicClient({ chain: sepolia, transport });
-  if ((await pub.getBalance({ address: opts.rater })) >= (opts.minWei ?? 300_000_000_000_000n)) return false;
+  if ((await pub.getBalance({ address: opts.rater })) >= (opts.minWei ?? RATER_MIN_WEI)) return false;
   const root = privateKeyToAccount(opts.rootKey, { nonceManager });
   const wallet = createWalletClient({ account: root, chain: sepolia, transport });
-  const hash = await withTxRetry(root.address, (o) => wallet.sendTransaction({ to: opts.rater, value: opts.topUpWei ?? 1_000_000_000_000_000n, account: root, chain: sepolia, ...o }));
+  const hash = await withTxRetry(root.address, (o) => wallet.sendTransaction({ to: opts.rater, value: opts.topUpWei ?? RATER_TOP_UP_WEI, account: root, chain: sepolia, ...o }));
   await pub.waitForTransactionReceipt({ hash });
   return true;
 }

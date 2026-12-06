@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
 import Arrow from '../components/Arrow';
+import AppLink from '../components/AppLink';
 
 const ENDPOINTS = [
   { method: 'GET', path: '/tree', desc: 'The whole agent tree: nodes, roles, limits, status, topics.' },
@@ -127,12 +127,12 @@ export default function ApiDocs() {
             </p>
           </header>
           <div className="split__cta">
-            <Link to="/app/settings" className="btn">
+            <AppLink to="/app/settings" className="btn">
               Open settings <Arrow />
-            </Link>
-            <Link to="/app" className="btn btn--ghost">
+            </AppLink>
+            <AppLink to="/app" className="btn btn--ghost">
               Open the dashboard
-            </Link>
+            </AppLink>
           </div>
         </div>
       </section>

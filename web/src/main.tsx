@@ -15,6 +15,7 @@ import './styles/components.css';
 import './styles/landing.css';
 import './styles/pages.css';
 import './styles/app.css';
+import './styles/guide.css';
 import App from './App';
 import { SessionProvider } from './data/session';
 

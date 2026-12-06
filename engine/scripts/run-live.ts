@@ -6,12 +6,12 @@ import { Runner } from '../src/agents/runner';
 import { defaultRegistry } from '../src/blocks/registry';
 import { readEnv } from '../src/env';
 import { hederaIO, makeVenue, sepoliaIO } from '../src/evm/venues';
-import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputation';
+import { createRater, ensureRaterKey, fundRater, keepFunded } from '../src/identity/reputation';
 import { topUpHbar } from '../src/hedera/accounts';
 import { createOperator } from '../src/hedera/client';
 import { MAX_LEVERAGE } from '../src/traders/common';
 import { createLlm } from '../src/llm/client';
-import { Keeper } from '../src/market/keeper';
+import { Keeper, keeperMinutes } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';
 import { buildLiveCtx } from '../src/tree/ctx';
 import { EnsQueue } from '../src/tree/ensQueue';
@@ -30,7 +30,10 @@ const cooldownSec = arg('--cooldown-sec', 600);
 const slowEvery = arg('--slow-writes-every', 1);
 let epochCount = 0;
 const reportMin = arg('--report-min', 10);
-const keeperMin = arg('--keeper-min', 3);
+// capped below the price staleness limit: a 15-minute keeper left every price stale at the moment it was due
+const keeperAsked = arg('--keeper-min', 3);
+const { minutes: keeperMin, capped: keeperCapped } = keeperMinutes(keeperAsked);
+if (keeperCapped) console.error(`[keeper] --keeper-min ${keeperAsked} would let prices go stale between rounds; using ${keeperMin}`);
 // tree evolution: no cut before this trial (and 3 epochs); a trader with nothing held and no trade this long is cut
 const evolve = { probationSec: arg('--probation-min', 60) * 60, idleSec: arg('--idle-min', 120) * 60 };
 
@@ -47,7 +50,11 @@ const venues = { hedera: makeVenue('hedera', hederaIO(env)), sepolia: makeVenue(
 const ensQueue = new EnsQueue(`${dataDir}/ens-queue.json`);
 const rater = ensureRaterKey(`${dataDir}/rater.key`);
 await fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address });
-const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl: env.API_URL ?? 'http://localhost:8787' });
+// topped up before ratings while running (at most once a minute), not only at start
+const feedback = keepFunded(
+  createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl: env.API_URL ?? 'http://localhost:8787' }),
+  () => fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address }),
+);
 const feeClient = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!).client; // pays top-ups for trader fee HBAR
 const keeper = new Keeper(liveKeeperChains(env));
 const runner = new Runner(ctx, llm, defaultRegistry(), venues, ensQueue);

@@ -26,6 +26,9 @@ export default function VisibilityControl() {
     <section className="panel vis" aria-labelledby="vis-label">
       <div className="panel__body vis__body">
         <h2 className="fund__sub vis__label" id="vis-label">Visibility</h2>
+        <p className="action-note vis__what">
+          <strong>Public / Private</strong> sets who can view your tree on Hatchery. Takes effect at once; free, no wallet needed.
+        </p>
         <div className="seg" role="group" aria-labelledby="vis-label">
           {(['public', 'private'] as const).map((v) => (
             <button key={v} type="button" className="seg__btn" aria-pressed={current === v} disabled={!!busy} onClick={() => void choose(v)}>

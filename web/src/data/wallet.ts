@@ -165,11 +165,23 @@ export async function signMessage(p: Eip1193, address: string, message: string):
 }
 
 /** `eth_sendTransaction` through MetaMask; resolves to the transaction hash. */
-export async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data?: string; value?: string }, doing: string): Promise<string> {
-  try {
+export async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data?: string; value?: string; maxPriorityFeePerGas?: string; maxFeePerGas?: string }, doing: string): Promise<string> {
+  const send = async () => {
     const hash = await p.request({ method: 'eth_sendTransaction', params: [tx] });
     if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new WalletError('MetaMask returned no transaction hash.');
     return hash;
+  };
+  try {
+    try {
+      return await send();
+    } catch (e) {
+      // 4100 "not authorized": MetaMask grants a site per network, and a network switched to inside MetaMask itself was
+      // never granted to this site. Ask MetaMask to re-grant the site (its connect dialog lets the user include this
+      // network), then try once more.
+      if ((e as { code?: number })?.code !== 4100) throw e;
+      await p.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+      return await send();
+    }
   } catch (e) {
     throw walletError(e, doing);
   }

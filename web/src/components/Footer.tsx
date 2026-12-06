@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
+import AppLink from './AppLink';
 
 export default function Footer() {
   return (
@@ -19,15 +20,15 @@ export default function Footer() {
           <h2 className="footer__head">Product</h2>
           <Link to="/how-it-works">How it works</Link>
           <Link to="/templates">Templates</Link>
-          <Link to="/app/builder">Build a stack</Link>
+          <AppLink to="/app">Start a desk</AppLink>
           <Link to="/api">API and MCP</Link>
         </nav>
         <nav className="footer__col" aria-label="Dashboard">
           <h2 className="footer__head">Dashboard</h2>
-          <Link to="/app">Overview</Link>
-          <Link to="/app/teams">Teams</Link>
-          <Link to="/app/activity">Activity</Link>
-          <Link to="/app/interventions">Interventions</Link>
+          <AppLink to="/app">Overview</AppLink>
+          <AppLink to="/app/desks">Desks</AppLink>
+          <AppLink to="/app/activity">Activity</AppLink>
+          <AppLink to="/app/interventions">Interventions</AppLink>
         </nav>
         <nav className="footer__col" aria-label="Chains">
           <h2 className="footer__head">Chains</h2>

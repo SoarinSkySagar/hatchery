@@ -9,15 +9,13 @@ import ApiDocs from './pages/ApiDocs';
 import SignIn from './pages/SignIn';
 import NotFound from './pages/NotFound';
 import Overview from './pages/app/Overview';
-import Teams from './pages/app/Teams';
+import Desks from './pages/app/Desks';
 import Tree from './pages/app/Tree';
 import Risk from './pages/app/Risk';
 import Proofs from './pages/app/Proofs';
-import TeamDetail from './pages/app/TeamDetail';
 import AgentProfile from './pages/app/AgentProfile';
 import Activity from './pages/app/Activity';
 import Interventions from './pages/app/Interventions';
-import Builder from './pages/app/Builder';
 import Settings from './pages/app/Settings';
 import Search from './pages/app/Search';
 
@@ -28,14 +26,13 @@ const TITLES: Record<string, string> = {
   '/api': 'API and MCP',
   '/signin': 'Sign in',
   '/app': 'Overview',
-  '/app/teams': 'Teams',
+  '/app/desks': 'Desks',
   '/app/tree': 'Agent tree',
   '/app/search': 'ENS search',
   '/app/risk': 'Risk',
   '/app/proofs': 'Proofs',
   '/app/activity': 'Activity',
   '/app/interventions': 'Interventions',
-  '/app/builder': 'Builder',
   '/app/settings': 'Settings',
 };
 
@@ -43,7 +40,7 @@ function RouteEffects() {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
-    const t = TITLES[pathname] ?? (pathname.startsWith('/app/teams/') ? 'Team' : pathname.startsWith('/app/agents/') ? 'Agent' : 'Not found');
+    const t = TITLES[pathname] ?? (pathname.startsWith('/app/agents/') ? 'Agent' : 'Not found');
     document.title = pathname === '/' ? t : `${t} · Hatchery`;
   }, [pathname]);
   return null;
@@ -64,16 +61,17 @@ export default function App() {
         </Route>
         <Route path="app" element={<AppLayout />}>
           <Route index element={<Overview />} />
-          <Route path="teams" element={<Teams />} />
+          <Route path="desks" element={<Desks />} />
+          <Route path="teams" element={<Navigate to="/app/desks" replace />} />
+          <Route path="teams/:label" element={<Navigate to="/app/desks" replace />} />
           <Route path="tree" element={<Tree />} />
           <Route path="search" element={<Search />} />
           <Route path="risk" element={<Risk />} />
           <Route path="proofs" element={<Proofs />} />
-          <Route path="teams/:label" element={<TeamDetail />} />
           <Route path="agents/:name" element={<AgentProfile />} />
           <Route path="activity" element={<Activity />} />
           <Route path="interventions" element={<Interventions />} />
-          <Route path="builder" element={<Builder />} />
+          <Route path="builder" element={<Navigate to="/app" replace />} />
           <Route path="settings" element={<Settings />} />
         </Route>
         <Route element={<PublicLayout />}>

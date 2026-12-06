@@ -1,14 +1,13 @@
-import { TEAMS } from '../data/demo';
-import type { Team } from '../data/demo';
+import type { Team } from '../data/types';
 
 const THRESHOLD = -0.3;
 
 /** Fitness board: each team's score on a −1…+1 axis with the cull line marked. */
-export default function EpochBoard({ teams = TEAMS }: { teams?: Team[] }) {
+export default function EpochBoard({ teams }: { teams: Team[] }) {
   const rows = [...teams].sort((a, b) => b.fitness - a.fitness);
   const pos = (v: number) => `${((v + 1) / 2) * 100}%`;
   return (
-    <div className="board" role="img" aria-label="Fitness scores per team from minus one to plus one with the cull line at minus 0.3. Synthetic data.">
+    <div className="board" role="img" aria-label="Fitness scores per team from minus one to plus one with the cull line at minus 0.3.">
       <div className="board__axis" aria-hidden="true">
         <span>−1</span>
         <span>0</span>

@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
 import TankPlan from '../components/TankPlan';
 import Arrow from '../components/Arrow';
 import { RULES, TOPICS } from '../data/rules';
+import AppLink from '../components/AppLink';
 
 const LOOP = [
   { step: 'Spawn', text: 'A stack file becomes three ENS names, three Hedera accounts, the team’s topics and a trader allowance. The trader is registered on Uniswap’s fleet registry if it trades on Sepolia.' },
@@ -148,12 +148,12 @@ export default function HowItWorks() {
         <div className="container close__inner">
           <h2>Try the tree</h2>
           <div className="close__actions">
-            <Link to="/app" className="btn btn--ink">
-              Open the demo dashboard <Arrow />
-            </Link>
-            <Link to="/app/builder" className="btn btn--ghost">
-              Spawn a team
-            </Link>
+            <AppLink to="/app" className="btn btn--ink">
+              Open your dashboard <Arrow />
+            </AppLink>
+            <AppLink to="/app" className="btn btn--ghost">
+              Start a desk
+            </AppLink>
           </div>
         </div>
       </section>

@@ -18,6 +18,9 @@ const Q96 = 2 ** 96;
 export const assetId = (a: Asset): Hex => keccak256(toHex(a));
 
 /** Wire the keeper to Sepolia (Uniswap v4 mirror pool + oracle) and Hedera EVM (HatchAMM + oracle). */
+/** How long a keeper send waits for its receipt; without a timeout a dropped transaction waits forever. */
+const RECEIPT_TIMEOUT_MS = 120_000;
+
 export function liveKeeperChains(env: Record<string, string>): KeeperChains {
   const scfg = loadFleetConfig() as ReturnType<typeof loadFleetConfig> & { oracle: Hex; poolManager: Hex };
   const hcfg = loadHederaConfig();
@@ -34,6 +37,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
 
   const uniswap: PoolPort = {
     name: 'uniswap-v4 tETH/tUSD',
+    chain: 'sepolia',
     asset: 'ETH',
     async read() {
       return readUniswapPool(sPub, scfg.poolManager, fleet.poolKey, usdIs0);
@@ -48,6 +52,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
 
   const hatchAmm: PoolPort = {
     name: 'HatchAMM HBAR/tUSD',
+    chain: 'hedera',
     asset: 'HBAR',
     async read() {
       const [rH, rU] = await Promise.all([
@@ -70,7 +75,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
       const allowance = (await hPub.readContract({ address: hcfg.tUSD, abi: ERC20_ABI, functionName: 'allowance', args: [hAcct.address, hcfg.amm] })) as bigint;
       if (allowance < amt) {
         const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.tUSD, abi: ERC20_ABI, functionName: 'approve', args: [hcfg.amm, 2n ** 255n], account: hAcct, chain: hederaTestnet }), 8, false);
-        await hPub.waitForTransactionReceipt({ hash: h });
+        await hPub.waitForTransactionReceipt({ hash: h, timeout: RECEIPT_TIMEOUT_MS });
       }
       return withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.amm, abi: AMM_ABI, functionName: 'swapUsdForHbar', args: [amt, 0n], account: hAcct, chain: hederaTestnet }), 8, false);
     },
@@ -81,10 +86,10 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
       const p = BigInt(Math.round(price * 1e8));
       if (chain === 'sepolia') {
         const h = await withTxRetry(sAcct.address, (o) => sWallet.writeContract({ address: scfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: sAcct, chain: sepolia, ...o }));
-        return sPub.waitForTransactionReceipt({ hash: h });
+        return sPub.waitForTransactionReceipt({ hash: h, timeout: RECEIPT_TIMEOUT_MS });
       }
       const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: hAcct, chain: hederaTestnet }), 8, false);
-      return hPub.waitForTransactionReceipt({ hash: h });
+      return hPub.waitForTransactionReceipt({ hash: h, timeout: RECEIPT_TIMEOUT_MS });
     },
     pools: [uniswap, hatchAmm],
   };

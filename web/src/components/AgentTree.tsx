@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ROLE_INFO } from '../data/rules';
-import type { AgentRow, Role, Team } from '../data/demo';
+import type { AgentRow, Role, Team } from '../data/types';
 import { StatusChip, agentPath } from './bits';
 
 interface Laid {
@@ -87,7 +87,7 @@ function Mark({ role, r }: { role: Role; r: number }) {
 
 /**
  * The tree drawn as tanks and pipes. `subtree`: draw from `rootName` down (any node, e.g. an ENS search result), with
- * no links into the dashboard's own tree; `caption` replaces the live/sample note.
+ * no links into the dashboard's own tree; `caption` replaces the live note.
  */
 export default function AgentTree({ agents, teams, rootName, live, subtree = false, caption }: { agents: AgentRow[]; teams: Team[]; rootName: string; live: boolean; subtree?: boolean; caption?: string }) {
   const [showPruned, setShowPruned] = useState(false);
@@ -162,12 +162,15 @@ export default function AgentTree({ agents, teams, rootName, live, subtree = fal
                 <circle r={n.r - 7} className="plan__water" />
                 <Mark role={n.agent.role} r={n.r} />
                 <text y={n.r + 22} className="plan__label">{n.agent.role === 'root' ? n.agent.name.split('.')[0] : n.agent.role === 'lead' ? n.agent.label : n.agent.label}</text>
+                {n.agent.status === 'paused' && (
+                  <text y={n.r + 40} className="plan__label tree__paused">paused</text>
+                )}
               </g>
             );
           })}
         </svg>
         <figcaption className="plan__cap tree__cap">
-          <span className="note"><span className="note__dot" /> {caption ?? (live ? 'Live tree from the engine. Select any tank.' : 'Sample tree (engine API not reachable). Select any tank.')}</span>
+          <span className="note"><span className="note__dot" /> {caption ?? (live ? 'Live: redrawn every 10 seconds. Select any tank.' : 'Tree not loaded. Select any tank.')}</span>
           {prunedCount > 0 && (
             <button type="button" className="seg__btn filters__btn" aria-pressed={showPruned} onClick={() => setShowPruned((v) => !v)}>
               {showPruned ? 'Hide' : 'Show'} {prunedCount} pruned
@@ -202,8 +205,7 @@ export default function AgentTree({ agents, teams, rootName, live, subtree = fal
         </div>
         {!subtree && (
           <div className="verify tree__links">
-            <Link to={agentPath(node.agent.name)} className="btn btn--sm">Open profile</Link>
-            {team && node.agent.role === 'lead' && <Link to={`/app/teams/${team.label}`} className="btn btn--ghost btn--sm">Open team</Link>}
+            <Link to={agentPath(node.agent.name, rootName)} className="btn btn--sm">Open profile</Link>
           </div>
         )}
       </aside>

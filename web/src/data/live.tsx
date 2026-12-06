@@ -1,11 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import * as sample from './demo';
-import type { AgentRow, Finding, LogLine, Team } from './demo';
-import { findTeam as sampleFindTeam } from './stack';
+import type { AgentRow, Finding, LogLine, Team } from './types';
 import { API_URL, readHeaders } from './api';
 import { useSession } from './session';
 import { USERNAME_RE, rootNameOf } from './username';
+import { entryTime } from './time';
 
 export { API_URL };
 
@@ -31,22 +30,29 @@ interface Snapshot {
   agents: (AgentRow & { hederaAccountId: string })[];
   activity: LogLine[];
   findings: Finding[];
+  generatedAt?: number;
 }
 
-/** `unavailable`: a user's tree was asked for and the API could not give it (not ready, no such user, API down). */
-export type Source = 'loading' | 'live' | 'sample' | 'unavailable';
+/** How often the dashboard reads the tree again while the tab is visible. */
+export const SNAPSHOT_REFRESH_MS = 10_000;
 
 /**
- * Whose tree the dashboard shows: `demo` (synthetic sample, nobody signed in or no username yet), `own` (the
- * signed-in user's tree) or `public` (any user's tree, from `?u=<username>`; reads are public).
+ * `unavailable`: the API answered but has no tree to show (not ready, no such user). `offline`: the Hatchery API could
+ * not be reached at all. Neither ever falls back to made-up numbers.
  */
-export type Mode = 'demo' | 'own' | 'public';
+export type Source = 'loading' | 'live' | 'unavailable' | 'offline';
+
+/**
+ * Whose tree the dashboard shows: `own` (the signed-in user's tree) or `public` (any user's tree, from
+ * `?u=<username>`; reads are public). The dashboard is for signed-in users with a username only.
+ */
+export type Mode = 'own' | 'public';
 
 export interface Data {
   source: Source;
   mode: Mode;
-  /** The username whose tree this is; null in demo mode. */
-  owner: string | null;
+  /** The username whose tree this is. */
+  owner: string;
   /** Why the tree is not shown, when source is `unavailable`. */
   problem: string | null;
   rootName: string;
@@ -58,36 +64,19 @@ export interface Data {
   epochs: EpochView[];
   activity: LogLine[];
   findings: Finding[];
+  /** When the shown snapshot was read (unix ms), 0 before the first read. */
+  readAt: number;
   agentsForTeam: (team: Team) => AgentRow[];
   findAgent: (name: string) => { agent: AgentRow; team: Team | null; hederaAccountId?: string } | null;
-  findTeam: (label: string) => Team;
-  /** Stop viewing another user's public tree (back to your own, or to the demo). */
+  findTeam: (label: string) => Team | null;
+  /** Stop viewing another user's public tree (back to your own). */
   leave: () => void;
 }
 
 type TreeData = Omit<Data, 'mode' | 'leave'>;
 
-const sampleData: TreeData = {
-  source: 'sample',
-  owner: null,
-  problem: null,
-  rootName: sample.ROOT_NAME,
-  budget: sample.BUDGET,
-  teams: sample.TEAMS,
-  agents: [sample.findAgent(sample.ROOT_NAME)!.agent, sample.findAgent(`elder.${sample.ROOT_NAME}`)!.agent, ...sample.TEAMS.flatMap(sample.agentsForTeam)],
-  risk: { rho: 1, cleanEpochs: 0 },
-  desks: [],
-  epochs: [],
-  activity: sample.ACTIVITY,
-  findings: sample.FINDINGS,
-  agentsForTeam: sample.agentsForTeam,
-  findAgent: (n) => sample.findAgent(n),
-  findTeam: sampleFindTeam,
-};
-
-/** A user's tree that is not loaded: no sample numbers are shown under a real user's name. */
+/** A tree that is not loaded: empty, never sample numbers. */
 const emptyTree = (owner: string, source: Source, problem: string | null): TreeData => ({
-  ...sampleData,
   source,
   owner,
   problem,
@@ -95,16 +84,40 @@ const emptyTree = (owner: string, source: Source, problem: string | null): TreeD
   budget: { total: 0, unit: 'HBAR', epoch: 0 },
   teams: [],
   agents: [],
+  risk: { rho: 1, cleanEpochs: 0 },
+  desks: [],
+  epochs: [],
   activity: [],
   findings: [],
+  readAt: 0,
   agentsForTeam: () => [],
   findAgent: () => null,
+  findTeam: () => null,
 });
 
-const Ctx = createContext<Data>({ ...sampleData, source: 'loading', mode: 'demo', leave: () => undefined });
+const Ctx = createContext<Data | null>(null);
+
+/**
+ * The network of an agent's line, from the desk it belongs to (its venue in the snapshot), not from the API's text
+ * label: a desk's agents log to Hedera topics even when the desk trades on Sepolia. Desk interventions (start, pause,
+ * resume) name their desk template. Agents outside a desk keep the API's label.
+ */
+function networkOf(l: LogLine, desks: DeskView[], byName: Map<string, AgentRow>): LogLine['chain'] {
+  const venue = (v: string): LogLine['chain'] => (v === 'sepolia' ? 'Sepolia' : 'Hedera');
+  const team = byName.get(l.agent)?.team;
+  const desk = desks.find((d) => l.agent === d.name || l.agent.endsWith(`.${d.name}`) || (team && team === d.label));
+  if (desk) return venue(desk.venue);
+  if (l.kind === 'intervention') {
+    if (/eth-desk/.test(l.text) || /"network":"sepolia"/.test(l.text)) return 'Sepolia';
+    if (/hbar-desk/.test(l.text) || /"network":"hedera"/.test(l.text)) return 'Hedera';
+  }
+  return l.chain;
+}
 
 function fromSnapshot(s: Snapshot, owner: string): TreeData {
   const byName = new Map(s.agents.map((a) => [a.name, a]));
+  const now = Date.now();
+  const desks = s.desks ?? [];
   return {
     source: 'live',
     owner,
@@ -114,21 +127,18 @@ function fromSnapshot(s: Snapshot, owner: string): TreeData {
     teams: s.teams,
     agents: s.agents,
     risk: s.risk ?? { rho: 1, cleanEpochs: 0 },
-    desks: s.desks ?? [],
+    desks,
     epochs: s.epochs ?? [],
-    activity: s.activity,
-    findings: s.findings,
-    agentsForTeam: (team) => {
-      const rows = s.agents.filter((a) => a.team === team.label);
-      return rows.length ? rows : sample.agentsForTeam(team);
-    },
+    activity: s.activity.map((l) => ({ ...l, at: entryTime(l, now), chain: networkOf(l, desks, byName) })),
+    findings: s.findings.map((f) => ({ ...f, at: entryTime(f, now) })),
+    readAt: now,
+    agentsForTeam: (team) => s.agents.filter((a) => a.team === team.label),
     findAgent: (name) => {
       const a = byName.get(name);
       if (!a) return null;
       return { agent: a, team: s.teams.find((t) => t.label === a.team) ?? null, hederaAccountId: a.hederaAccountId };
     },
-    // A label the engine does not know keeps the sample page (the builder links to the team it drafts)
-    findTeam: (label) => s.teams.find((t) => t.label === label) ?? sampleFindTeam(label),
+    findTeam: (label) => s.teams.find((t) => t.label === label) ?? null,
   };
 }
 
@@ -152,10 +162,11 @@ const queryUser = (search: string) => {
 };
 
 /**
- * Fetches the snapshot of the tree being viewed: `?u=<username>` (any user, public), else the signed-in user's tree,
- * else the synthetic sample (demo mode, no request). A `?u` view sticks while moving between dashboard pages.
+ * Fetches the snapshot of the tree being viewed: `?u=<username>` (any user, public), else the signed-in user's tree
+ * (`own`, the signed-in username; the dashboard's guard only renders this for a session with a username). A `?u` view
+ * sticks while moving between dashboard pages.
  */
-export function DataProvider({ children }: { children: ReactNode }) {
+export function DataProvider({ own, children }: { own: string; children: ReactNode }) {
   const { session } = useSession();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
@@ -173,18 +184,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [search, pathname, viewing, navigate]);
 
-  const own = session?.username ?? null;
   const owner = viewing ?? own;
   // a private tree is served to its owner only: the owner's own reads carry the session token
-  const ownToken = owner && owner === own ? session?.token ?? null : null;
-  const mode: Mode = !owner ? 'demo' : owner === own ? 'own' : 'public';
-  const [tree, setTree] = useState<TreeData>(() => (owner ? emptyTree(owner, 'loading', null) : sampleData));
+  const ownToken = owner === own ? session?.token ?? null : null;
+  const mode: Mode = owner === own ? 'own' : 'public';
+  const [tree, setTree] = useState<TreeData>(() => emptyTree(owner, 'loading', null));
 
   useEffect(() => {
-    if (!owner) {
-      setTree(sampleData);
-      return;
-    }
     let alive = true;
     setTree(emptyTree(owner, 'loading', null));
     const load = async () => {
@@ -200,14 +206,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (alive) setTree(fromSnapshot(s, owner));
       } catch {
         // Keep the last good snapshot through a hiccup; with none, say the API is not answering
-        if (alive) setTree((t) => (t.source === 'live' && t.owner === owner ? t : emptyTree(owner, 'unavailable', `The Hatchery API at ${API_URL} is not reachable.`)));
+        if (alive) setTree((t) => (t.source === 'live' && t.owner === owner ? t : emptyTree(owner, 'offline', `The Hatchery API at ${API_URL} is not reachable.`)));
+      }
+    };
+    // Live: read again every 10 s while the tab is visible; a hidden tab stops reading and catches up when shown
+    let id: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (id === null) id = setInterval(() => void load(), SNAPSHOT_REFRESH_MS);
+    };
+    const stop = () => {
+      if (id !== null) clearInterval(id);
+      id = null;
+    };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else {
+        void load();
+        start();
       }
     };
     void load();
-    const id = setInterval(() => void load(), 20000);
+    if (!document.hidden) start();
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [owner, own, ownToken]);
 
@@ -220,16 +244,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-export const useData = () => useContext(Ctx);
+export function useData(): Data {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useData outside DataProvider');
+  return c;
+}
 
-/** The small status note in the top bar: says whether the numbers are real or sample. */
+/** The small status note in the top bar: says whether the numbers are live. */
 export function SourceNote() {
   const { source } = useData();
   const text =
     source === 'live' ? 'Live testnet data'
     : source === 'loading' ? 'Loading…'
-    : source === 'unavailable' ? 'Not available'
-    : 'Sample data (demo mode)';
+    : source === 'offline' ? 'API not reachable'
+    : 'Not available';
   return (
     <span className="note shell__synthetic" title={`Hatchery API: ${API_URL}`}>
       <span className="note__dot" /> {text}

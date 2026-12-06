@@ -64,12 +64,25 @@ const short = (v: unknown, n = 90) => String(typeof v === 'string' ? v : JSON.st
 
 export function formatLog(e: { agent: string; kind: string; data: unknown; txId?: string }): Pick<LogView, 'text' | 'chain' | 'tone'> {
   const d = (e.data ?? {}) as Record<string, unknown>;
+  const dir = (x: unknown) => (x === 1 ? 'up' : x === -1 ? 'down' : String(x));
+  const conf = (x: unknown) => (typeof x === 'number' ? x.toFixed(2) : String(x));
   switch (e.kind) {
-    case 'report': return { text: `kind=${d.kind} subject=${d.subject} value=${d.value}`, chain: 'Hedera' };
-    case 'brief': return { text: `schema ok, forwarded as brief (${d.kind} ${d.subject})`, chain: 'Hedera', tone: 'ok' };
+    // v2: an intel plan (with its reasoning) or a researcher's forecast
+    case 'report':
+      if ('relation' in d) return { text: `plan: ${dir(d.direction)} ${conf(d.confidence)} (${d.relation}).${d.reasoning ? ` ${String(d.reasoning).slice(0, 240)}` : ''}`, chain: 'Hedera' };
+      if ('topic' in d) return { text: `forecast ${dir(d.direction)} ${conf(d.confidence)} on "${d.topic}"${d.sources !== undefined ? ` (${d.sources} sources)` : ''}`, chain: 'Hedera' };
+      return { text: `kind=${d.kind} subject=${d.subject} value=${d.value}`, chain: 'Hedera' };
+    case 'brief':
+      if ('direction' in d) return { text: `brief to traders: ${dir(d.direction)} ${conf(d.confidence)}`, chain: 'Hedera', tone: 'ok' };
+      return { text: `schema ok, forwarded as brief (${d.kind} ${d.subject})`, chain: 'Hedera', tone: 'ok' };
+    case 'cut': return { text: `cut: ${String(d.reason)}`, chain: 'Engine', tone: 'bad' };
+    case 'reborn': return { text: `reborn as generation ${d.generation}`, chain: 'Engine', tone: 'ok' };
+    case 'survived': return { text: `branch survived (rep ${conf(d.rep)}, depth ${d.depth})`, chain: 'Engine', tone: 'ok' };
     case 'report-rejected': return { text: `dropped: ${short(d.issues ?? d.error ?? d.reason)}. The trader never sees it.`, chain: 'Hedera', tone: 'warn' };
     case 'decision': return { text: `${d.action}${Number(d.amount) ? ` ${d.amount}` : ''}: ${short(d.reason, 80)}`, chain: 'Hedera' };
-    case 'action': return { text: `executed ${short((d.decision as Record<string, unknown> | undefined)?.action)} ${short((d.decision as Record<string, unknown> | undefined)?.amount)}`, chain: 'Hedera', tone: 'ok' };
+    case 'action':
+      if ('action' in d) return { text: `executed ${String(d.action)}${d.usd !== undefined ? ` $${d.usd}` : d.margin !== undefined ? ` margin $${d.margin}` : ''}`, chain: 'Hedera', tone: 'ok' };
+      return { text: `executed ${short((d.decision as Record<string, unknown> | undefined)?.action)} ${short((d.decision as Record<string, unknown> | undefined)?.amount)}`, chain: 'Hedera', tone: 'ok' };
     case 'refused': return { text: `refused: ${short(d.reason)}`, chain: 'Hedera', tone: 'bad' };
     case 'spawn': return { text: `team ${d.team} spawned (limit ${d.limit}, ${d.venue})`, chain: 'ENS', tone: 'ok' };
     case 'prune': return { text: `team ${d.team} pruned: allowance 0, subnames removed`, chain: 'ENS', tone: 'bad' };

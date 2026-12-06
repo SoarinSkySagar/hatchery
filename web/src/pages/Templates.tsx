@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Arrow from '../components/Arrow';
-import { TEAMS } from '../data/demo';
+import { TEMPLATES } from '../data/templates';
+import AppLink from '../components/AppLink';
 
 const SHOWS: Record<string, string> = {
   'loan-guardian': 'A utility agent reads a lending position’s health. A trader tops up collateral from its allowance before liquidation. Larger top-ups are refused by Hedera, not by the prompt.',
@@ -8,7 +9,7 @@ const SHOWS: Record<string, string> = {
   'eth-desk': 'The only template on the Ethereum side. Every swap goes through the FleetGuard hook, which rejects over-cap, unregistered or pruned agents on-chain.',
 };
 
-const LIST = TEAMS.filter((t) => ['loan-guardian', 'news-desk', 'eth-desk'].includes(t.label));
+const LIST = TEMPLATES;
 
 export default function Templates() {
   return (
@@ -34,12 +35,9 @@ export default function Templates() {
                   <p className="tpl__job">{t.job}</p>
                   <p className="tpl__shows">{SHOWS[t.label]}</p>
                   <div className="tpl__actions">
-                    <Link to={`/app/builder?template=${t.label}`} className="btn">
-                      Use this template <Arrow />
-                    </Link>
-                    <Link to={`/app/teams/${t.label}`} className="btn btn--ghost">
-                      Preview a running team
-                    </Link>
+                    <AppLink to="/app" className="btn">
+                      Start a desk <Arrow />
+                    </AppLink>
                   </div>
                 </div>
                 <dl className="tpl__spec">
@@ -82,9 +80,9 @@ export default function Templates() {
         <div className="container close__inner">
           <h2>Nothing fits? Build your own</h2>
           <div className="close__actions">
-            <Link to="/app/builder" className="btn btn--ink">
-              Open the builder <Arrow />
-            </Link>
+            <AppLink to="/app" className="btn btn--ink">
+              Open your dashboard <Arrow />
+            </AppLink>
             <Link to="/api" className="btn btn--ghost">
               Use the API
             </Link>

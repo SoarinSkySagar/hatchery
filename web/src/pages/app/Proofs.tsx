@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PageHead } from '../../components/bits';
 import { API_URL, useData } from '../../data/live';
 import { leafHash, verifyPath } from '../../lib/merkle';
+import { localClock } from '../../data/time';
 
 interface Leaf { id: string; agent: string; kind: string; ts: number; txId: string | null }
 interface Proof {
@@ -9,11 +10,11 @@ interface Proof {
 }
 
 const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
-const time = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 19);
+const time = (ts: number) => localClock(ts * 1000); // your local time, like every other page
 
 export default function Proofs() {
   const { epochs, source, owner } = useData();
-  const base = owner ? `${API_URL}/api/u/${encodeURIComponent(owner)}` : null;
+  const base = `${API_URL}/api/u/${encodeURIComponent(owner)}`;
   const [epoch, setEpoch] = useState<number | null>(null);
   const [leaves, setLeaves] = useState<Leaf[]>([]);
   const [leafId, setLeafId] = useState('');
@@ -23,7 +24,7 @@ export default function Proofs() {
     if (epoch === null && epochs[0]) setEpoch(epochs[0].epoch);
   }, [epochs, epoch]);
   useEffect(() => {
-    if (epoch === null || source !== 'live' || !base) return;
+    if (epoch === null || source !== 'live') return;
     fetch(`${base}/epochs/${epoch}/leaves`)
       .then((r) => (r.ok ? r.json() : []))
       .then((l: unknown) => setLeaves(Array.isArray(l) ? (l as Leaf[]) : []))
@@ -32,7 +33,6 @@ export default function Proofs() {
 
   async function check(id: string) {
     setLeafId(id);
-    if (!base) return setResult({ error: 'Demo mode has no journal. Sign in, or open a user’s tree with ?u=<username>, to check real decisions.' });
     try {
       const r = await fetch(`${base}/proofs/${encodeURIComponent(id.trim())}`);
       if (!r.ok) return setResult({ error: ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'not found' });

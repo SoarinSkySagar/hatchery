@@ -10,11 +10,12 @@ import { DbState } from '../src/db/state';
 import { createEnsReader } from '../src/ens/ensAdapter';
 import { readEnv } from '../src/env';
 import { hederaIO, makeVenue, sepoliaIO, type VenuePort } from '../src/evm/venues';
-import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputation';
+import { createRater, ensureRaterKey, fundRater, keepFunded } from '../src/identity/reputation';
 import { createLlm } from '../src/llm/client';
-import { Keeper } from '../src/market/keeper';
+import { Keeper, keeperMinutes } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';
 import { Auth, originsFromEnv } from '../src/platform/auth';
+import { loadDeskTemplate } from '../src/platform/templates';
 import { makeSmartMoney, type SmartAccount } from '../src/research/smartMoney';
 import { makeWhales } from '../src/research/whales';
 import { readFileSync } from 'node:fs';
@@ -42,7 +43,10 @@ import { fileStore } from '../src/tree/store';
  */
 const arg = (name: string, def: number) => (process.argv.includes(name) ? Number(process.argv[process.argv.indexOf(name) + 1]) : def);
 const epochMin = arg('--epoch-min', 30);
-const keeperMin = arg('--keeper-min', 3);
+// capped below the price staleness limit: a 15-minute keeper left every price stale at the moment it was due
+const keeperAsked = arg('--keeper-min', 3);
+const { minutes: keeperMin, capped: keeperCapped } = keeperMinutes(keeperAsked);
+if (keeperCapped) console.error(`[keeper] --keeper-min ${keeperAsked} would let prices go stale between rounds; using ${keeperMin}`);
 const COOLDOWN_SEC = 600;
 const RESCAN_SEC = 30;
 const evolve = { probationSec: 60 * 60, idleSec: 120 * 60 };
@@ -59,7 +63,29 @@ const FLUSH_WAIT_MS = 60_000; // then how long it waits for the database to take
 // State: with DATABASE_URL everything lives in Postgres (the container keeps nothing on disk; a restart or redeploy
 // loses nothing); without it, the files under the data directory as before. KEY_ENCRYPTION_SECRET (64 hex) encrypts
 // the agent keys in the database; the platform refuses to start without it, or when another platform holds the database.
-const db = env.DATABASE_URL ? await DbState.open({ url: env.DATABASE_URL, secret: env.KEY_ENCRYPTION_SECRET }) : null;
+// A zero-downtime redeploy (Render) starts this instance while the previous one still holds the database lock, and only
+// stops the previous one once this one answers its health check. So: answer /health at once from a placeholder server,
+// wait for the lock (the old instance's graceful stop releases it), then hand the port to the real API.
+let placeholder: import('node:http').Server | null = null;
+if (env.DATABASE_URL) {
+  const { createServer } = await import('node:http');
+  placeholder = createServer((req, res) => {
+    const health = req.url === '/health';
+    res.writeHead(health ? 200 : 503, { 'content-type': 'application/json', 'retry-after': '10' });
+    res.end(JSON.stringify(health ? { ok: true, starting: true } : { error: 'the platform is starting, try again in a few seconds' }));
+  });
+  await new Promise<void>((r) => placeholder!.listen(port, host, r));
+}
+const db = env.DATABASE_URL
+  ? await DbState.open({
+    url: env.DATABASE_URL, secret: env.KEY_ENCRYPTION_SECRET, waitForLockMs: 20 * 60_000,
+    onLockWait: (n) => { if (n === 1 || n % 12 === 0) console.log('[platform] waiting for the previous instance to stop and release the database lock…'); },
+  })
+  : null;
+if (placeholder) {
+  placeholder.closeAllConnections(); // a kept-alive health-check connection would otherwise hold close() open
+  await new Promise<void>((r) => placeholder!.close(() => r()));
+}
 if (db) installDb(dataDir, db);
 console.log(db ? '[platform] state in Postgres (DATABASE_URL); nothing is written to the data directory' : `[platform] state in files under ${dataDir}`);
 
@@ -85,7 +111,11 @@ const llm = createLlm(
 );
 const rater = ensureRaterKey(`${dataDir}/rater.key`);
 await fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address });
-const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl });
+// topped up before ratings while running (at most once a minute), not only at start
+const feedback = keepFunded(
+  createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl }),
+  () => fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address }),
+);
 // Deposit model: each user's root pays its traders' fee HBAR and its free tUSD joins the money split
 const hbarPort = liveHbarPort();
 const fundsChain = liveFundsChain();
@@ -274,8 +304,8 @@ const funds = liveFunds(env, dataDir, {
 const desks = desksService({
   dir: dataDir,
   specs: {
-    'hbar-desk': loadDesk(readFileSync(new URL('../../templates/hbar-desk.yaml', import.meta.url), 'utf8')),
-    'eth-desk': loadDesk(readFileSync(new URL('../../templates/eth-desk.yaml', import.meta.url), 'utf8')),
+    'hbar-desk': loadDeskTemplate('hbar-desk'),
+    'eth-desk': loadDeskTemplate('eth-desk'),
   },
   tokens: { hedera: loadHederaConfig().tUSD, sepolia: loadFleetConfig().tUSD },
   withCtx: withEngineCtx,

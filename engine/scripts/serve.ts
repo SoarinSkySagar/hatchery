@@ -3,7 +3,7 @@ import { createApi } from '../src/api/server';
 import { readEnv } from '../src/env';
 import { buildLiveCtx } from '../src/tree/ctx';
 import { EnsQueue } from '../src/tree/ensQueue';
-import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputation';
+import { createRater, ensureRaterKey, fundRater, keepFunded } from '../src/identity/reputation';
 import { hederaIO, makeVenue, sepoliaIO } from '../src/evm/venues';
 
 const env = readEnv();
@@ -20,7 +20,11 @@ let actions;
 if (liveCtx) {
   const rater = ensureRaterKey(`${dataDir}/rater.key`);
   if (await fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address })) console.log('funded rater', rater.address);
-  const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl: env.API_URL ?? 'http://localhost:8787' });
+  // topped up before ratings while running (at most once a minute), not only at start
+  const feedback = keepFunded(
+    createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl: env.API_URL ?? 'http://localhost:8787' }),
+    () => fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address }),
+  );
   const ensQueue = new EnsQueue(`${dataDir}/ens-queue.json`);
   actions = { ctx: liveCtx, journal: liveCtx.journal, ensQueue, feedback, token: env.ADMIN_TOKEN, venues: { hedera: makeVenue('hedera', hederaIO(env)), sepolia: makeVenue('sepolia', sepoliaIO(env)) } };
 }

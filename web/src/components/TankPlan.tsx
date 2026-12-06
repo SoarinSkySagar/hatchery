@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ROLE_INFO } from '../data/rules';
-import type { Role } from '../data/demo';
+import type { Role } from '../data/types';
 
 interface PlanNode {
   id: string;
@@ -132,7 +132,7 @@ export default function TankPlan() {
         </svg>
         <figcaption className="plan__cap">
           <span className="note">
-            <span className="note__dot" /> Synthetic example tree. Hover or focus any tank.
+            <span className="note__dot" /> How a tree is shaped. Hover or focus any tank.
           </span>
         </figcaption>
       </figure>

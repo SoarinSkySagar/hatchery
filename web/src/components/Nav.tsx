@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import Logo from './Logo';
 import Arrow from './Arrow';
 import Account from './Account';
+import AppLink from './AppLink';
 
 const LINKS = [
   { to: '/how-it-works', label: 'How it works' },
@@ -38,9 +39,9 @@ export default function Nav() {
         </nav>
         <div className="nav__actions">
           <Account />
-          <Link to="/app" className="btn btn--sm">
+          <AppLink to="/app" className="btn btn--sm">
             Open dashboard <Arrow />
-          </Link>
+          </AppLink>
         </div>
         <button
           type="button"
@@ -62,9 +63,9 @@ export default function Nav() {
           ))}
           <div className="nav__sheet-actions">
             <Account inline size="md" />
-            <Link to="/app" className="btn">
+            <AppLink to="/app" className="btn">
               Open dashboard <Arrow />
-            </Link>
+            </AppLink>
           </div>
         </div>
       </div>

@@ -16,8 +16,8 @@ export default function AgentProfile() {
         <PageHead title="Agent not found" sub={decoded} />
         <p>
           That name is not in the tree. It may have been pruned.{' '}
-          <Link to="/app/teams" className="link-arrow">
-            Back to teams
+          <Link to="/app/desks" className="link-arrow">
+            Back to desks
           </Link>
         </p>
       </>
@@ -49,8 +49,8 @@ export default function AgentProfile() {
         <StatusChip status={agent.status} />
         <span className="chip chip--plain">{agent.holds}</span>
         {agent.team && (
-          <Link to={`/app/teams/${agent.team}`} className="chip chip--plain">
-            Team {agent.team}
+          <Link to="/app/desks" className="chip chip--plain">
+            {agent.team}
           </Link>
         )}
       </div>
@@ -61,7 +61,7 @@ export default function AgentProfile() {
             <h2 className="panel__title" id="ap-rec">
               ENS records
             </h2>
-            <span className="chip chip--plain">{source === 'live' ? 'Sepolia · live' : 'Sepolia · synthetic'}</span>
+            <span className="chip chip--plain">{source === 'live' ? 'Sepolia · live' : 'Sepolia'}</span>
           </div>
           <div className="table-wrap">
             <table className="table">
