@@ -1,145 +1,369 @@
 # Hatchery
 
-A money-earning tree of AI agents that divides its own labour and improves itself. You give the engine capital; a root agent splits the job "grow this capital" into smaller and smaller jobs: desks that trade, research agents that read news, follow the traders who are winning right now and watch the oldest whales, debaters that argue a call, and an embassy that talks to other agents. Every epoch the tree cuts the decision makers that keep doing badly, rebirths each one as a mutated experiment, and lets research branches that called the market right live on and grow deeper. Every layer has written rules, every spending limit is enforced by a chain, every agent is named in ENS, and every decision can be proven afterwards with a Merkle root.
+**Your own tree of AI agents that trades, researches, and improves itself, under rules the chain enforces.**
 
-Built for ETHGlobal Agentic Markets with **Hedera**, **ENS** and **Uniswap**. Testnets only (Hedera testnet, Ethereum Sepolia), no real funds.
+Sign in with MetaMask, pick a username, and you get `you.hatchery.eth`: a root agent with its own Hedera account and a
+permanent staff (an elder that watches, a warden for risk, a notary for proofs, an embassy for other agents). Start an
+**HBAR desk** (Hedera) or an **ETH desk** (Uniswap v4 on Sepolia), deposit test money, and the root splits the job
+"grow this capital" into smaller jobs: researchers that read news, follow the traders who are winning right now and
+watch the oldest whales, debaters that argue a call, and traders that act on it. Every epoch the tree pays its agents by
+reputation, cuts the ones that keep doing badly and rebirths each as a mutated experiment, and seals every decision
+into a Merkle root on Hedera.
 
-## The idea in one picture
+Built for ETHGlobal Agentic Markets with **Hedera**, **ENS** and **Uniswap**. Testnets only (Hedera testnet, Ethereum
+Sepolia): no real funds.
+
+| | |
+|---|---|
+| **Site** | <https://hatchery-iota.vercel.app> |
+| **API** | <https://hatchery-platform-v3.onrender.com> ([API.md](docs/API.md)) |
+| **Docker image** | `soarinskysagar/hatchery-platform:latest` |
+| **Result** | perf1: **+$2.38 on $1,296.11 (+0.18 %) in 4.86 h**, 79 on-chain trades, 20 of 20 epoch roots verified on Hedera ([below](#results-the-perf1-run)) |
+
+![The agent tree of a signed-in user, live](docs/screenshots/06-tree.png)
+
+## Contents
+
+- [How it looks](#how-it-looks)
+- [How it works](#how-it-works)
+- [Results: the perf1 run](#results-the-perf1-run)
+- [How money is governed](#how-money-is-governed)
+- [How a desk decides](#how-a-desk-decides)
+- [Where each sponsor's technology is used](#where-each-sponsors-technology-is-used)
+- [Proofs](#proofs)
+- [Talking to other agents](#talking-to-other-agents)
+- [Run it](#run-it)
+- [Repository and docs](#repository-and-docs)
+- [Timeline, stated plainly](#timeline-stated-plainly)
+- [Honest limits](#honest-limits)
+
+## How it looks
+
+A full step-by-step guide with every screen is in **[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)**. In short:
+
+| 1. Sign in with MetaMask (Sepolia or Hedera) | 2. Overview: getting started, desks, funding |
+|---|---|
+| ![Sign in](docs/screenshots/03-signin.png) | ![Overview](docs/screenshots/04-overview.png) |
+| **3. Desks: money free, allocated, and per trader** | **4. Activity: what each agent did, in your time zone** |
+| ![Desks](docs/screenshots/05-desks.png) | ![Activity](docs/screenshots/07-activity.png) |
+| **5. Risk: floors, cushions, the tree's risk factor** | **6. Proofs: verify any decision in your browser** |
+| ![Risk](docs/screenshots/09-risk.png) | ![Proofs](docs/screenshots/10-proofs.png) |
+| **7. ENS search across every public tree** | **8. An agent's live ENS records and limits** |
+| ![ENS search](docs/screenshots/11-ens-search.png) | ![Agent](docs/screenshots/12-agent.png) |
+
+1. **Sign in.** MetaMask signs a one-time Sign-In with Ethereum message bound to the site (no gas).
+2. **Pick a username.** `<username>.hatchery.eth` is registered on Sepolia ENS and recorded against your address; your
+   root gets its own Hedera account and permanent agents (about a minute).
+3. **Start a desk.** HBAR desk or ETH desk; nothing starts by itself. Its agents are created and start working.
+4. **Fund it** with MetaMask: *Get 300 test tUSD* (mock token), *Deposit tUSD* (trading capital) and *Deposit HBAR/ETH*
+   (fees), on the desk's own network.
+5. **The next epoch** (every 30 minutes) hands the deposited tUSD to your traders by reputation.
+6. **Watch** the live tree, activity, risk, interventions and proofs. Pause, resume or withdraw at any time.
+
+## How it works
 
 ```
-hatchery.eth                      ROOT: owns the capital, splits it by reputation, runs epochs
-├── elder                         watches everyone, reports to the root
-├── warden                        risk officer: stop-loss and take-profit, tree-wide risk factor
-├── notary                        hashes each epoch into a Merkle tree and anchors the root
-├── embassy                       the outside world: gate (inbound), scout, purse
-└── <desk>                        a job the user switches on (hbar-desk, eth-desk)
-    ├── intel                     plans the desk's call from smart money and news
-    │   ├── smart                 follows the winning traders in the desk's coin (Hyperliquid)
-    │   ├── news                  reads news and whale moves  ┐ share findings on a peers topic
-    │   │   └── <topic> ...       sub-researchers             │ (branches that call it right survive
-    │   │       └── <topic> ...   ... no depth limit          │  and split again; compute is the only bound)
-    │   │       ├── bull          debaters argue one question; the researcher judges
-    │   │       └── bear
-    │   └── social                reads social (runs, scored, not in the decision) ┘
-    ├── spot                      buy and sell after the news
-    ├── perps                     long and short positions (Hedera EVM)
-    └── buyer                     acquire tokens at set prices: conditional orders and the order board
+hatchery.eth                          the platform's name: not an agent, it does nothing
+└── alice.hatchery.eth                YOUR ROOT: owns your capital, splits it by reputation, runs your epochs
+    ├── elder                         watches everyone, reports findings to the root
+    ├── warden                        risk officer: stop-loss and take-profit, tree-wide risk factor
+    ├── notary                        hashes each epoch into a Merkle tree and anchors the root on Hedera
+    ├── embassy                       the outside world: gate (inbound), scout, purse
+    └── <desk>                        a job you switch on: hbar-desk (Hedera) or eth-desk (Uniswap, Sepolia)
+        ├── intel                     plans the desk's call from smart money and news
+        │   ├── smart                 follows the winning traders in the desk's coin (Hyperliquid)
+        │   ├── news                  reads news and whale moves     ┐ share findings on a peers topic
+        │   │   └── <topic> …         sub-researchers                │ (branches that call it right survive
+        │   │       ├── bull          debaters argue one question;   │  and split again; compute is the
+        │   │       └── bear          the researcher judges          │  only bound on depth)
+        │   └── social                reads social (scored, not in the decision) ┘
+        ├── spot                      buys and sells after the news
+        ├── perps                     long and short positions (Hedera EVM)
+        └── buyer                     acquires tokens at set prices: conditional orders and the order board
 ```
 
-Rules that always hold: parents control children and children never control parents; siblings may share findings but report to their parent, who decides; cousins talk only on a public channel that never triggers a trade; **readers never hold money and holders never read raw text**.
+Rules that always hold: parents control children and children never control parents; siblings may share findings but
+report to their parent, who decides; cousins talk only on a public channel that never triggers a trade; **readers never
+hold money and holders never read raw text**.
+
+One platform process (Docker on Render, state in Postgres) serves the API, runs the price keeper, runs signups and desk
+starts as background jobs, and runs every user's engine: a runner that ticks the agents, an epoch every 30 minutes,
+and the notary's seal. The site (Vite + React on Vercel) talks to it with a session token and sends deposits straight
+from MetaMask. The full design, with sequence diagrams for sign-in, signup, deposits and the epoch, is in
+**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+**An epoch**, per tree: value every trader at the on-chain price → stop-loss and take-profit → trader reputation from
+return → score every forecast against the real price move (Brier) → close weak research, retire task branches →
+cut and rebirth failing traders → split money (root → desks → traders, each root's free deposits included) and the
+model-call budget by reputation, top up fees → restore risk → write reputation to ENS and ERC-8004 → seal the journal's
+Merkle root on Hedera.
+
+## Results: the perf1 run
+
+A 4.86-hour live run on 5 Dec 2026 (12:27 → 17:17 UTC), before tree evolution and smart money were added: 5 desks,
+13 trading agents, real on-chain trades on Hedera testnet and Sepolia with test tokens priced from the real HBAR and
+ETH markets by the keeper. Everything below is reproducible from the data in
+[docs/proofs/perf1/](docs/proofs/perf1) with two scripts; the full proof, with every trade, is in **[proof.md](proof.md)**.
+
+### Result per desk
+
+Profit = value at the end − (value at the start + money the tree moved in). The tree moves money between traders at
+each epoch, so that money is not counted as profit or loss. Start and end values are read straight from the chains at
+fixed blocks.
+
+| Desk | Network | Start (on chain) | Moved in by the tree | Adjusted start | End (on chain) | Profit / loss | Holding the coin instead |
+|---|---|---|---|---|---|---|---|
+| hbar-desk | Hedera | $261.76 | −$43.31 | $218.45 | $218.97 | **+$0.52** (+0.24 %) | +3.81 % |
+| eth-desk | Sepolia | $219.49 | +$29.88 | $249.37 | $247.00 | **−$2.37** (−0.95 %) | −2.19 % |
+| hbar-price | Hedera | $284.39 | −$19.69 | $264.70 | $264.97 | **+$0.27** (+0.10 %) | +3.81 % |
+| hbar-bold | Hedera | $204.01 | +$31.15 | $235.16 | $239.55 | **+$4.39** (+1.87 %) | +3.81 % |
+| eth-price | Sepolia | $349.69 | −$21.26 | $328.43 | $328.00 | **−$0.43** (−0.13 %) | −2.19 % |
+| **Total** | | $1,319.34 | −$23.23 | $1,296.11 | $1,298.49 | **+$2.38** (+0.18 %) | |
+
+`hbar-desk` and `eth-desk` are the standard templates; the other three were experiment variants: `-price` desks'
+researchers also saw the price and its 24-hour move, and `hbar-bold`'s traders acted at a lower confidence (0.45).
+Prices over the run: HBAR $0.04360819 → $0.04527131 (+3.81 %), ETH $1,339.74 → $1,310.36 (−2.19 %).
+
+What it shows: every desk beat simply holding its coin when the coin fell (both ETH desks lost less than ETH), and
+under-performed it when the coin rose (the HBAR desks stayed mostly in cash); the bold HBAR desk did best. The total is
+small and within what a few lucky trades could explain: it is **not** evidence of an edge.
+
+### Over time
+
+Profit and loss per desk through the run (engine reports taken between epochs; 27 reports taken while an epoch was
+moving money are left out because they show false swings):
+
+| Time (UTC) | Hours | Epoch | HBAR | ETH | hbar-desk | eth-desk | hbar-price | hbar-bold | eth-price | Total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 12:32 | 0.11 | 22 | $0.04337 | $1,332.51 | −0.04 % | −0.05 % | +0.00 % | −0.07 % | +0.00 % | **−$0.37** (−0.03 %) |
+| 12:57 | 0.52 | 24 | $0.04290 | $1,308.23 | −0.09 % | −0.82 % | +0.08 % | −0.15 % | +0.00 % | **−$2.31** (−0.18 %) |
+| 13:27 | 1.02 | 26 | $0.04261 | $1,273.97 | −0.17 % | −0.81 % | +0.07 % | −0.11 % | −0.12 % | **−$3.20** (−0.24 %) |
+| 13:57 | 1.52 | 28 | $0.04394 | $1,290.14 | +0.03 % | −0.91 % | +0.09 % | +0.17 % | −0.13 % | **−$2.15** (−0.16 %) |
+| 14:32 | 2.11 | 31 | $0.04526 | $1,334.51 | +0.19 % | −1.10 % | +0.12 % | +0.36 % | −0.15 % | **−$0.94** (−0.07 %) |
+| 14:57 | 2.52 | 33 | $0.04456 | $1,311.86 | +0.13 % | −1.02 % | +0.10 % | +0.27 % | −0.14 % | **−$1.57** (−0.12 %) |
+| 15:27 | 3.02 | 35 | $0.04512 | $1,307.38 | +0.15 % | −1.06 % | +0.10 % | +0.34 % | −0.14 % | **−$1.13** (−0.09 %) |
+| 15:47 | 3.36 | 36 | $0.04465 | $1,302.09 | +0.14 % | −1.20 % | +0.12 % | +0.61 % | −0.17 % | **+$0.41** (+0.03 %) |
+| 16:27 | 4.02 | 38 | $0.04432 | $1,290.33 | +0.08 % | −0.92 % | +0.09 % | +1.05 % | −0.13 % | **−$0.14** (−0.01 %) |
+| 16:57 | 4.52 | 40 | $0.04502 | $1,300.16 | +0.20 % | −0.90 % | +0.09 % | +2.03 % | −0.12 % | **+$1.74** (+0.14 %) |
+| 17:17 | 4.86 | 42 | $0.04527 | $1,310.36 | +0.24 % | −0.95 % | +0.10 % | +1.87 % | −0.13 % | **+$2.39** (+0.19 %) |
+
+(The engine's last line, +$2.39, matches the on-chain +$2.38 to within rounding.)
+
+### Per trader
+
+At 17:17 UTC. *Decisions* are trader ticks (most are "not confident enough": a trader acts only when sure);
+*refused* are trades a guard stopped before money moved; values are read on chain.
+
+| Trader | Chain | Account | Reputation | Decisions | Trades | Refused | Value before | Value after |
+|---|---|---|---|---|---|---|---|---|
+| spot.hbar-desk | Hedera | [0.0.11734946](https://hashscan.io/testnet/account/0.0.11734946) | 0.56 | 881 | 23 | 1 | $59.90 | $51.07 |
+| perps.hbar-desk | Hedera | [0.0.11734947](https://hashscan.io/testnet/account/0.0.11734947) | 0.94 | 881 | 0 | 0 | $86.87 | $72.91 |
+| buyer.hbar-desk | Hedera | [0.0.11734949](https://hashscan.io/testnet/account/0.0.11734949) | 1.28 | 883 | 2 | 5 | $114.99 | $94.99 |
+| spot.eth-desk | Sepolia | [0xf15411…84da](https://sepolia.etherscan.io/address/0xf15411211ff145b911e12742a5854398d2b584da) | 0.82 | 1,034 | 5 | 216 | $101.49 | $111.00 |
+| buyer.eth-desk | Sepolia | [0x813fda…f7cd](https://sepolia.etherscan.io/address/0x813fda48101e5c837741f7f55f42b9b2a729f7cd) | 1.03 | 1,034 | 0 | 0 | $118.00 | $136.00 |
+| spot.hbar-price | Hedera | [0.0.11740497](https://hashscan.io/testnet/account/0.0.11740497) | 1.21 | 635 | 13 | 0 | $106.41 | $98.99 |
+| perps.hbar-price | Hedera | [0.0.11740498](https://hashscan.io/testnet/account/0.0.11740498) | 0.93 | 635 | 0 | 0 | $84.99 | $78.99 |
+| buyer.hbar-price | Hedera | [0.0.11740499](https://hashscan.io/testnet/account/0.0.11740499) | 1.04 | 635 | 0 | 0 | $92.99 | $86.99 |
+| spot.hbar-bold | Hedera | [0.0.11740598](https://hashscan.io/testnet/account/0.0.11740598) | 0.50 | 586 | 23 | 0 | $62.05 | $71.94 |
+| perps.hbar-bold | Hedera | [0.0.11740599](https://hashscan.io/testnet/account/0.0.11740599) | 0.45 | 585 | 6 | 0 | $54.96 | $66.62 |
+| buyer.hbar-bold | Hedera | [0.0.11740600](https://hashscan.io/testnet/account/0.0.11740600) | 0.77 | 589 | 4 | 5 | $87.00 | $100.99 |
+| spot.eth-price | Sepolia | [0xe87a5f…a986](https://sepolia.etherscan.io/address/0xe87a5f309d518abb8448e60f013513188b9aa986) | 1.50 | 798 | 3 | 0 | $171.69 | $160.00 |
+| buyer.eth-price | Sepolia | [0x8e9738…c01b](https://sepolia.etherscan.io/address/0x8e973841163616c4d00e1e1615183d41696ec01b) | 1.56 | 798 | 0 | 0 | $178.00 | $168.00 |
+| **Total** | | | | **9,974** | **79** | **227** | | |
+
+A trader's value = tUSD held + tUSD the root still lets it draw + HBAR above a 2 HBAR gas reserve or tETH, at the oracle
+price + perp equity. "Value before/after" includes the money the tree moved between traders at the epochs, which is
+why the per-desk table above adjusts for it.
+
+- **79 trades, $330.97 traded**: 67 spot (59 on Hedera, 8 on the Sepolia Uniswap pool), 6 perps positions (3 long,
+  3 short, margin $3 to $26), 6 buyer conditional orders. Hedera spot trades are small ($0.13) because the test pool
+  is shallow; Sepolia trades ran $2 to $59.
+- **227 refusals**: 216 are `spot.eth-desk` sells of about $35 that the chain rejected. The swap reverted inside the
+  Uniswap v4 hook call (a v4 `WrappedError` from FleetGuard), so nothing moved. The elder flagged each one as a high
+  `onchain-reject` finding. After perf1, swap sizes were changed to fit FleetGuard's per-day cap.
+- **No trader was cut** (evolution came later); 8 research nodes were pruned under the old reputation rule.
+
+### On chain and sealed
+
+| | Hedera testnet block | Sepolia block |
+|---|---|---|
+| Before (12:27:00 UTC) | [43962234](https://hashscan.io/testnet/block/43962234) | [12275932](https://sepolia.etherscan.io/block/12275932) |
+| After (17:17:29 UTC) | [43970769](https://hashscan.io/testnet/block/43970769) | [12277178](https://sepolia.etherscan.io/block/12277178) |
+
+- **20 epochs sealed** (22 to 41), **13,060 journal entries**, every root posted to the root's Hedera topic
+  [0.0.11718170](https://hashscan.io/testnet/topic/0.0.11718170). All 20 recomputed from the journals match the seal
+  messages read back from the public mirror node. (Epoch 23: one decision was journaled 4 s after its seal was
+  computed and is not covered; epoch 42 was still open when the run stopped.)
+- **Every one of the 79 trades** has a Merkle proof into a sealed root and a successful transaction on HashScan or
+  Etherscan; [proof.md §4](proof.md#4-every-trade-with-its-proof) lists each with its links, and
+  [§ One proof worked through](proof.md#one-proof-worked-through) hashes one by hand.
+- The per-epoch money moves sum exactly to the engine's `fundedUsd` for every desk
+  ([epoch-flows.jsonl](docs/proofs/perf1/epoch-flows.jsonl)).
+
+Check it yourself:
+
+```bash
+cd engine
+npx tsx scripts/proof-snapshot.ts 2026-12-05T12:27:00Z 2026-12-05T17:17:29Z --desks hbar-desk,eth-desk,hbar-price,hbar-bold,eth-price
+ROOT_LOG_TOPIC=0.0.11718170 npx tsx scripts/proof-epochs.ts 22 42 ../docs/proofs/perf1/journal --from-ts 1796473620 --to-ts 1796491049
+```
+
+### After perf1
+
+- **evo2** (0.83 h, 5-minute epochs): 8 research branches survived an epoch, one growing to depth 5 with a bull/bear
+  debate; a low-reputation social researcher and the idle `perps.hbar-price` (0 trades in perf1) were cut and reborn
+  on their own; the reborn trader kept its $74.99 and got a mutated genome `{minConf 0.50, size 0.86, cool 1.00}`.
+- **sm1** (0.5 h): smart-money researchers live (ETH: 20 accounts, net short; HBAR: 3 accounts), intel plans with
+  journaled reasoning, no errors.
+- **v3 platform, live** (Dec 6–7): signup ready in 53 s; both desks started and funded from MetaMask; the first
+  epochs allocated 300 tUSD per desk and sealed on Hedera.
 
 ## How money is governed
 
-- **Capital goes down the tree by reputation.** Every agent has a reputation. Traders gain it from profit, researchers and debaters from forecasts that called the real price move (Brier score). Each epoch a parent splits money, and the model-call budget, among its children in proportion to reputation. See [`engine/src/policy/split.ts`](engine/src/policy/split.ts), [`reputation.ts`](engine/src/policy/reputation.ts) and [`engine/src/agents/epochV2.ts`](engine/src/agents/epochV2.ts).
-- **Risk tiers per trader (CPPI).** Safe on the original capital; only part of a profit is risked, with more leverage; even safer in a loss; a required stop-loss; an optional take-profit. See [`engine/src/policy/cppi.ts`](engine/src/policy/cppi.ts). A stop-loss closes the trader (positions first) and cuts the whole tree's risk factor by 20 %; clean epochs restore 5 % ([`engine/src/agents/warden.ts`](engine/src/agents/warden.ts)).
-- **Limits live on-chain.** Hedera allowances, the Uniswap v4 `FleetGuard` hook, and registry checks inside our Hedera contracts. A prompt can say anything; the chain refuses.
-- **Weak decision makers are cut, and every cut is an experiment.** After a fair trial (1 hour and 3 epochs), a trader is cut when its cut score (`score x exp(30 x return)`, separate from the money rep) stays below 0.2 for two epochs, when it sits idle for 2 hours holding nothing, or when it hits its stop-loss; a researcher is cut after two epochs below the reputation floor. A cut agent is reborn in place (same account, keys and ENS name; generation + 1): a trader closes its positions, keeps its cash and gets a genome (`minConf`, `size`, `cool`) mutated from the best trader of its kind; a researcher gets a new research focus. See [`engine/src/tree/evolve.ts`](engine/src/tree/evolve.ts) and [`engine/src/agents/rebirth.ts`](engine/src/agents/rebirth.ts).
-- **P&L is meaningful.** A keeper posts real ETH and HBAR prices to oracles on both chains and trades our pools back to the real price ([`engine/src/market/keeper.ts`](engine/src/market/keeper.ts)), so a desk only makes money if its reading of the news beats the real market.
+- **Capital goes down the tree by reputation.** Traders gain reputation from profit, researchers and debaters from
+  forecasts that called the real price move (Brier score). Each epoch a parent splits money, and the model-call budget,
+  among its children in proportion to reputation. See [`split.ts`](engine/src/policy/split.ts),
+  [`reputation.ts`](engine/src/policy/reputation.ts), [`epochV2.ts`](engine/src/agents/epochV2.ts).
+- **Users fund their own desks, per network.** Deposits wait in the root as free tUSD and join the split at the next
+  epoch; each root pays its traders' fees; free money can be withdrawn to the owner at any time. Money never crosses
+  chains. See [`funds.ts`](engine/src/platform/funds.ts).
+- **Risk tiers per trader (CPPI).** Safe on the original capital; only part of a profit is risked, with more leverage;
+  even safer in a loss; a required stop-loss; an optional take-profit ([`cppi.ts`](engine/src/policy/cppi.ts)). A
+  stop-loss closes the trader (positions first) and cuts the whole tree's risk factor by 20 %; clean epochs restore 5 %
+  ([`warden.ts`](engine/src/agents/warden.ts)).
+- **Limits live on chain.** Hedera allowances, the Uniswap v4 `FleetGuard` hook, and registry checks inside our Hedera
+  contracts. A prompt can say anything; the chain refuses.
+- **Weak decision makers are cut, and every cut is an experiment.** After a fair trial (1 hour and 3 epochs), a trader
+  is cut when its cut score (`score × exp(30 × return)`) stays below 0.2 for two epochs, when it sits idle for 2 hours
+  holding nothing, or on its stop-loss; a researcher after two epochs below the reputation floor. It is reborn in place
+  (same account, keys and ENS name; generation + 1): a trader closes its positions, keeps its cash and gets a genome
+  (`minConf`, `size`, `cool`) mutated from the best trader of its kind; a researcher gets a new focus
+  ([`evolve.ts`](engine/src/tree/evolve.ts), [`rebirth.ts`](engine/src/agents/rebirth.ts)).
+- **P&L is meaningful.** A keeper posts real ETH and HBAR prices to oracles on both chains and trades our pools back to
+  the real price ([`keeper.ts`](engine/src/market/keeper.ts)), so a desk only makes money if its reading beats the
+  real market.
 
 ## How a desk decides
 
-1. **Smart money** ([`engine/src/research/smartMoney.ts`](engine/src/research/smartMoney.ts), [`smart.ts`](engine/src/research/smart.ts)). From Hyperliquid's public leaderboard (no key): accounts of $100k or more, profitable over the month, with a real weekly return, that are not market makers (volume under 200x their value); the top 200 by weekly return. For the desk's coin it reads what up to 20 of them hold and what they traded in the last 24 h, and turns that into a long/short call weighted by how well each is doing. No model call; scored and evolved like every researcher.
-2. **News with whales** ([`engine/src/research/whales.ts`](engine/src/research/whales.ts)). The news researcher reads headlines for the desk's queries plus up to six whale items: whale news, a watchlist of long-dormant BTC wallets (an item only when one spends) and, for HBAR desks, the largest HBAR holders moving 5M HBAR or more in a day.
-3. **The plan** ([`engine/src/research/plan.ts`](engine/src/research/plan.ts)). Intel makes one model call that relates what the winners are doing to the news topics (which news could explain their moves, do they agree?) and gives the desk's direction and confidence. The engine sets agreement itself: on conflict confidence is capped at 0.5 (below the trading threshold), never above the most confident group, and the model cannot reverse a direction every group agrees on. Any bad reply falls back to the reputation-weighted merge. The reasoning goes into the journal, so it is sealed with the epoch. Only topics and numbers reach this step, never headline text.
+1. **Smart money** ([`smartMoney.ts`](engine/src/research/smartMoney.ts), [`smart.ts`](engine/src/research/smart.ts)).
+   From Hyperliquid's public leaderboard (read-only, no key): accounts of $100k or more, profitable over the month, with
+   a real weekly return, not market makers (volume under 200x their value); the top 200 by weekly return. For the
+   desk's coin it reads what up to 20 of them hold and traded in the last 24 h and turns it into a long/short call
+   weighted by how well each is doing. No model call.
+2. **News with whales** ([`whales.ts`](engine/src/research/whales.ts)). Headlines for the desk's queries plus up to six
+   whale items: whale news, long-dormant BTC wallets that spend, and for HBAR the largest holders moving 5M HBAR or more
+   in a day.
+3. **The plan** ([`plan.ts`](engine/src/research/plan.ts)). Intel makes one model call relating what the winners are
+   doing to the news topics and gives a direction and confidence. The engine enforces agreement: on conflict confidence
+   is capped at 0.5 (below the trading threshold), never above the most confident group, and the model cannot reverse a
+   direction every group agrees on. Any bad reply falls back to the reputation-weighted merge. Only topics and numbers
+   reach this step, never headline text; the reasoning is journaled and sealed.
+4. **Brief and trade.** The desk briefs its traders (`down 0.48`); a trader acts only on its own desk's brief and above
+   its confidence threshold, within its allowance, its CPPI budget and a fresh oracle price, and the chain checks again.
 
 ## Where each sponsor's technology is used
 
 | | What | Where |
 |---|---|---|
-| **Hedera** | Parent-controlled accounts (key list of child and parent), HBAR and tUSD allowances, HCS topics with submit keys (who may post where), an HCS log of every decision and Merkle root, HatchAMM spot pool, **HatchPerp** long/short perps, HatchBoard order board, paid signals checked on the mirror node (x402-style) | [`engine/src/hedera/`](engine/src/hedera), [`contracts/src/HatchAMM.sol`](contracts/src/HatchAMM.sol), [`HatchPerp.sol`](contracts/src/HatchPerp.sol), [`HatchBoard.sol`](contracts/src/HatchBoard.sol), [`engine/src/embassy/`](engine/src/embassy) |
-| **ENS** | ENSv2 on Sepolia: one subname per agent (`perps.hbar-desk.hatchery.eth`) with role, parent, limit, reputation, Hedera address (ENSIP-11), ERC-8004 link (ENSIP-25), agent endpoints; `hatchery.merkle` holds the latest epoch root; the embassy publishes an A2A agent card | [`engine/src/ens/`](engine/src/ens), [`engine/src/tree/spawnV2.ts`](engine/src/tree/spawnV2.ts), [`engine/src/embassy/embassy.ts`](engine/src/embassy/embassy.ts) |
-| **Uniswap** | A v4 hook, `FleetGuard`, that lets only registered, active agents swap, through our router, within per-swap and per-day caps; a keeper-driven full-range pool on the real ETH price. See [`FEEDBACK.md`](FEEDBACK.md) | [`contracts/src/FleetGuard.sol`](contracts/src/FleetGuard.sol) (rule at lines 54 to 76), [`FleetRouter.sol`](contracts/src/FleetRouter.sol), [`contracts/test/FleetGuard.t.sol`](contracts/test/FleetGuard.t.sol), [`config/sepolia.json`](config/sepolia.json) |
+| **Hedera** | Each user's root is its own Hedera account; parent-controlled agent accounts (key list of child and parent), HBAR and tUSD allowances, HCS topics with submit keys (who may post where), an HCS log of every decision and each epoch's Merkle root, HatchAMM spot pool, **HatchPerp** perps, HatchBoard order board, MetaMask sign-in and deposits on Hedera EVM (chain 296), paid signals checked on the mirror node (x402-style), HCS-10 for other agents | [`engine/src/hedera/`](engine/src/hedera), [`HatchAMM.sol`](contracts/src/HatchAMM.sol), [`HatchPerp.sol`](contracts/src/HatchPerp.sol), [`HatchBoard.sol`](contracts/src/HatchBoard.sol), [`engine/src/embassy/`](engine/src/embassy) |
+| **ENS** | ENSv2 on Sepolia: every user is `<username>.hatchery.eth`, recorded against their address; every agent is a subname (`perps.hbar-desk.alice.hatchery.eth`) with role, parent, limit, reputation, generation, Hedera address (ENSIP-11), ERC-8004 link (ENSIP-25) and agent endpoints; `hatchery.merkle` holds the latest epoch root; ENS search across every public tree; written by a background queue | [`engine/src/ens/`](engine/src/ens), [`spawnV2.ts`](engine/src/tree/spawnV2.ts), [`ensQueue.ts`](engine/src/tree/ensQueue.ts), [`ensSearch.ts`](engine/src/api/ensSearch.ts) |
+| **Uniswap** | A v4 hook, `FleetGuard`, that lets only registered, active agents swap, through our router, within per-swap and per-day caps; the ETH desk trades a keeper-driven full-range tETH/tUSD pool on the real ETH price. See [`FEEDBACK.md`](FEEDBACK.md) | [`FleetGuard.sol`](contracts/src/FleetGuard.sol) (rule at lines 54 to 76), [`FleetRouter.sol`](contracts/src/FleetRouter.sol), [`FleetGuard.t.sol`](contracts/test/FleetGuard.t.sol), [`config/sepolia.json`](config/sepolia.json) |
 
-Agent identity also uses ERC-8004 on Sepolia: every trader is registered and linked to its ENS name, and each epoch its return is posted to the ERC-8004 **Reputation Registry** from a separate funded rater key (the registry refuses ratings from an agent's own owner). Short-lived research and debate agents also get real ENS names (`bull-….news.intel.hbar-desk.hatchery.eth`), registered by a background queue so slow Sepolia transactions never stall an agent, and removed when the epoch retires them.
+Agent identity also uses **ERC-8004** on Sepolia: every trader is registered and linked to its ENS name, and each epoch
+its return is posted to the Reputation Registry from a separate rater key (the registry refuses ratings from an agent's
+own owner).
 
 ## Proofs
 
-Every entry that reaches an HCS log also goes into an append-only journal. When an epoch ends the notary hashes the journal into a Merkle tree (keccak256, sorted pairs), posts the root to the root's Hedera log and sets the ENS record `hatchery.merkle`. `GET /api/proofs/:leafId` returns a path; the dashboard's **Proofs** page re-hashes the decision and checks the path **in your browser** ([`web/src/lib/merkle.ts`](web/src/lib/merkle.ts), tested for byte-for-byte parity with the engine). Script: `pnpm -C engine tsx scripts/verify-proof.ts e3-12`.
-
-**A run's result, proven:** [`proof.md`](proof.md) shows the 4.86-hour perf1 run (+$2.38 on $1,296.11, +0.18 %) with every trader's balance read from Hedera and Sepolia at the start and end blocks, the money the tree moved at each epoch, all 20 epoch roots checked against their seal messages on Hedera, and a Merkle proof plus an explorer link for each of the 79 trades. [`scripts/proof-snapshot.ts`](engine/scripts/proof-snapshot.ts) and [`scripts/proof-epochs.ts`](engine/scripts/proof-epochs.ts) reproduce it.
+Every entry that reaches an HCS log also goes into an append-only journal. When an epoch ends the notary hashes the
+journal into a Merkle tree (keccak256, sorted pairs), posts the root to the root's Hedera topic and sets the ENS record
+`hatchery.merkle`. `GET /api/u/<user>/proofs/<leafId>` returns a path, and the site's **Proofs** page re-hashes the
+decision and checks the path **in your browser** ([`web/src/lib/merkle.ts`](web/src/lib/merkle.ts), tested for
+byte-for-byte parity with the engine). Script: `pnpm -C engine tsx scripts/verify-proof.ts e3-12`.
 
 ## Talking to other agents
 
-The embassy has no keys of its own and answers a fixed list of structured requests, so nothing an outside agent sends can reach an agent that moves money.
+The embassy has no keys of its own and answers a fixed list of structured requests, so nothing an outside agent sends
+can reach an agent that moves money.
 
-**Inbound (other agents contact us)**
-- **A2A:** `GET /.well-known/agent-card.json` and `POST /a2a` (`message/send`) with skills `quote`, `list-orders` (free) and `get-signal` (paid).
-- **HCS-10 (OpenConvAI):** the gate has a public inbound topic, an outbound record and a private connection topic per requester, with the topic memos the standard prescribes ([`engine/src/embassy/hcs10.ts`](engine/src/embassy/hcs10.ts)). The inbound topic is published in the ENS record `agent-endpoint[hcs-10]` on `embassy.hatchery.eth`. Free text is refused, never interpreted.
-- **Paid signals:** `GET /signals/:desk` answers `402` with payment requirements (an exact HBAR transfer to the root carrying a one-time nonce as memo); the payment is verified on the Hedera mirror node and the desk's latest forecast comes back with the Merkle leaf id that proves it was published. This follows the x402 flow but verifies payment directly instead of through a facilitator.
-- **Order board:** anyone can post or fill orders on `HatchBoard`; our agents are additionally capped by the registry, and our buyers take a cheaper board order before using the pool.
-
-**Outbound (we buy from other agents)** ([`engine/src/embassy/buy.ts`](engine/src/embassy/buy.ts)). Three embassy children that never talk to each other directly, with the embassy deciding:
-- the **scout** is the only agent that reads outside text, through strict schemas (a 402 offer must be an account id, an amount and a nonce; a signal must be an exact forecast with no extra field);
-- the **purse** is the only agent that pays, from a small HBAR allowance, and re-checks every order itself (allowlisted payee, price cap, allowance);
-- the **embassy** approves and orders, one purchase per peer per epoch.
-
-Bought forecasts are read by intel only, at half the weight of an own researcher scaled by our grade of that peer, and each peer is graded against the real price move every epoch like our own researchers. They never reach a trader directly.
+- **A2A:** `GET /.well-known/agent-card.json` and `POST /a2a` (`message/send`) with skills `quote`, `list-orders`
+  (free) and `get-signal` (paid).
+- **HCS-10 (OpenConvAI):** a public inbound topic, an outbound record and a private connection topic per requester
+  ([`hcs10.ts`](engine/src/embassy/hcs10.ts)), published in the ENS record `agent-endpoint[hcs-10]`. Free text is
+  refused, never interpreted.
+- **Paid signals:** `GET /signals/:desk` answers `402` with payment requirements (an exact HBAR transfer with a
+  one-time nonce memo), verified on the mirror node; the forecast comes back with the Merkle leaf id that proves it was
+  published. The x402 flow, verified directly instead of through a facilitator.
+- **Order board:** anyone can post or fill orders on `HatchBoard`; our buyers take a cheaper board order before the
+  pool.
+- **Buying** ([`buy.ts`](engine/src/embassy/buy.ts)): the scout is the only agent that reads outside text, through
+  strict schemas; the purse is the only one that pays, from a small allowance, re-checking every order; the embassy
+  approves, one purchase per peer per epoch. Bought forecasts reach intel only, at half weight, and each peer is graded
+  every epoch like our own researchers.
 
 ## Run it
 
 ```bash
 pnpm install
-cp .env.example .env            # your own testnet keys (never committed)
-pnpm -C engine exec vitest run  # unit tests, no network
-cd contracts && forge test      # contract tests (see the note on contracts/lib below)
-pnpm -C engine tsx scripts/serve.ts            # API on :8787 (ACTIONS=off for read-only)
-npm --prefix web install && npm --prefix web run dev   # dashboard on :5173
+cp .env.example .env                                   # your own testnet keys (never committed)
+pnpm -C engine exec vitest run                         # 584 unit tests, no network
+cd contracts && forge test                             # 33 contract tests (see DEPLOY.md for contracts/lib)
+pnpm -C engine tsx scripts/platform.ts --epoch-min 30  # the platform: API on :8787, keeper, every user's engine
+npm --prefix web install && npm --prefix web run dev   # the site on :5173
 ```
 
-**Hosted site and the API in Docker.** The site is on Vercel at <https://hatchery-iota.vercel.app> (it reads `http://localhost:8787` by default; add `?api=<url>` to read another backend's public trees, remembered in your browser; sign-in, signup and the session token always go to the API the site was built for, `VITE_API_URL`). Run the read-only API as a container (code only in the image; the data directory is mounted read-only and nothing secret is passed):
+Every environment variable, the Docker image, Render (512 MB), Neon, Vercel, the ENS writer and day-to-day operations
+are in **[docs/DEPLOY.md](docs/DEPLOY.md)**. Only one platform may write a database or data directory at a time;
+never run a local one with the same keys as the deployed one.
 
-```bash
-docker build -t hatchery-api .
-docker run -d --name hatchery-api -p 8787:8787 -v "$PWD/data:/data:ro" \
-  -e HEDERA_OPERATOR_ID=0.0.xxxx -e SEPOLIA_RPC_URL=https://... hatchery-api
-```
-
-Live run: `scripts/run-live.ts --hours 5 --epoch-min 10 [--probation-min 60] [--idle-min 120] --label perf2` (prints REPORT and EPOCH lines with cut, reborn, survived and deepest; results in `data/experiments/<label>.jsonl`). Add a researcher to a live desk: `scripts/add-researcher.ts smart <desk>...`. Other live scripts: `scripts/spawn-desks.ts hbar-desk eth-desk`, `scripts/keeper.ts`, `scripts/demo-v2.ts <desk> [--names]`, `scripts/hcs10-gate.ts` with `scripts/hcs10-client.ts`, `scripts/peer-server.ts` with `scripts/embassy-setup.ts`. One engine process at a time may write the data directory (a lock enforces it).
-
-**Run the platform (v3, one tree per user).** One process serves the API (the legacy read-only routes plus sign-in, signup and `/api/u/<username>/...`), runs the keeper, the signup jobs and every ready user's engine (runner, epochs, seals):
-
-```bash
-pnpm -C engine tsx scripts/platform.ts --epoch-min 30 --keeper-min 3
-```
-
-It needs the usual `HEDERA_OPERATOR_ID`, `HEDERA_OPERATOR_KEY`, `SEPOLIA_RPC_URL`, `SEPOLIA_ROOT_KEY`, `ENS_PARENT_NAME` (the platform name, `hatchery.eth`), the `LLM_*` settings, and `PLATFORM_SECRET` (signs the session tokens; any long random string). `HOST`, `PORT`, `API_URL` and `DATA_DIR` work as for `serve.ts`. `PLATFORM_ORIGINS` lists the sites allowed to sign in (comma-separated; default `http://localhost:5173,http://127.0.0.1:5173,https://hatchery-iota.vercel.app`): the sign-in message is bound to the site's origin, and other origins get 403. Signups cost the operator (a 5 HBAR fee float for the root, Sepolia gas for the ENS name and an engine each; every desk a user starts later costs 2 HBAR per Hedera trader plus Sepolia gas for its agents' ENS names and ERC-8004 entries; users fund their own desks by depositing test tUSD), so they are capped: `PLATFORM_MAX_USERS` (default 25 users), `SIGNUP_DAILY_MAX` (default 20 new signups per rolling 24 h, kept in `platform.json`), one signup in flight at a time, and the wallet must hold its own testnet funds, `SIGNUP_MIN_SEPOLIA_ETH` (default 0.005) for MetaMask on Sepolia or `SIGNUP_MIN_HBAR` (default 5) for Hedera. Set `TRUST_PROXY=1` only when the API runs behind a reverse proxy, so the per-IP rate limits (nonce 20/min, verify 10/min, signup 3/hour, withdraw 10/hour, desk start/pause/resume 20/hour, ENS search 60/min) see the client's address. The registry is `data/platform.json`; each user's tree lives in `data/users/<username>/`. Do not run another engine process on the same data directory.
-
-**Platform state in Postgres (`DATABASE_URL`).** With `DATABASE_URL` set, the platform keeps all its state in Postgres instead of `data/`: the registry, each user's tree, ENS queue and journal (one row per Merkle leaf, so proofs verify exactly as before), the epoch seals, and the agent keys and rater key, encrypted with AES-256-GCM under `KEY_ENCRYPTION_SECRET` (64 hex characters, `openssl rand -hex 32`; required with `DATABASE_URL`, and the platform refuses to start without it or with the wrong one; keep a copy, the keys cannot be read without it). Neon works, including its pooled URL with `?sslmode=require`. The tables are created on start. The platform loads what its engines need at start (the registry, trees, keys, ENS queues, and the journal of the current and recent unsealed epochs) and serves reads from memory; every write goes to memory and is queued to the database in order (retried with backoff; failures are logged and counted at `GET /health/storage`), and a graceful stop flushes the queue. Older epochs and seals are read from the database when the API asks for them, so memory does not grow with history. One platform per database: each scope (`platform`, `user:<name>`) is held by a Postgres advisory lock for the process's life, and a second platform on the same database refuses to start. Without `DATABASE_URL` the files work exactly as before (local development, `run-live.ts`, tests, the read-only API). To move an existing data directory into the database, stop the platform and run `pnpm -C engine tsx scripts/migrate-to-db.ts [--data <dir>]` (idempotent: rows already there are kept; it prints counts only; `--overwrite` replaces documents and keys with the files).
-
-**ENS names in the background, and the ENS writer (`ENS_WRITER_KEY`).** Signup waits for one ENS step only: `<username>.hatchery.eth` and its owner records (sent together), then the Hedera root account, topics and agent accounts, and the user is `ready`. The ENS names of the elder and the permanent agents, and later of each desk's agents, are queued in the user's ENS queue (a document in the database in database mode) and written in the background by the user's engine (at its start, after a desk start and every minute): each name is one `register` and one resolver `multicall` with all its text and addr records (the first child of a name adds the deployment and attachment of its registry); a desk's ERC-8004 identities are still minted at once, and their ENSIP-25 link joins the trader's queued records. Set `ENS_WRITER_KEY` (a plain EOA, no EIP-7702 delegation) to have it sign every ENS write instead of the delegated platform wallet (`SEPOLIA_ROOT_KEY` keeps the keeper, FleetGuard registry and ERC-8004 writes, and still owns every name): ENS writes then no longer wait behind those, and up to 4 go out at once with consecutive nonces. Set it up once with `pnpm -C engine tsx scripts/ens-writer-setup.ts --dry-run` (prints the plan), then without `--dry-run`: it takes `ENS_WRITER_KEY` or generates a key into the data directory (an encrypted database secret in database mode; stop the platform first there), tops it up to `--fund` Sepolia ETH (default 0.05) from the platform wallet, grants it the roles the platform wallet administers on hatchery.eth's registry, every user and agent registry and their resolver (`grantRootRoles`, printing each transaction hash; idempotent), and checks by simulation that the writer can register a name and write records. The platform uses the writer only after checking those roles at start; otherwise the platform wallet writes ENS as before. Every Sepolia send prices at least `SEPOLIA_MIN_PRIORITY_GWEI` (default 1.5) of priority fee and 2x the base fee plus that as max fee (public RPCs report 0 gwei), and a transaction the node dropped is sent again with the same nonce and 25% higher fees, up to 3 times.
-
-**Desks (the owner starts and pauses them).** Signup builds the root agent and its permanent agents (elder, warden, notary, embassy) but no desk. On the dashboard's Overview the owner sees two desks and starts, pauses and resumes them: the **HBAR desk** (`hbar-desk`: HatchAMM spot, HatchPerp perps and HatchBoard orders on Hedera Testnet) and the **ETH desk** (`eth-desk`: the tETH/tUSD Uniswap v4 pool on Ethereum Sepolia, guarded by the FleetGuard hook). A start is a background job (one at a time on the platform, each desk at most once per user); the running engine picks the desk up without a restart. A paused desk does no research and no trading and is left out of the money split and the evolution, while the warden's stop-loss still guards its open positions. `GET /api/u/<username>/desks` (public unless the tree is private) lists both with their status and where their money goes; `POST /api/desks/start|pause|resume { template }` (signed in, owner only).
-
-**Funding a desk (deposit model).** The platform gives no capital: each user funds their own desks, per network, and money never crosses chains. The HBAR desk is funded from the user's Hedera root account (its long-zero EVM address): tUSD on Hedera for trading and HBAR for fees. The first ETH desk start makes the user their own Sepolia root wallet (its key kept with the user's keys, encrypted in database mode): Sepolia tUSD (the mock token of `config/sepolia.json`) for trading and Sepolia ETH for gas go there. The Desks panel uses MetaMask on the right network (Hedera Testnet 296 or Sepolia 11155111) to mint 300 test tUSD (the mock tokens' public `mint`) and send tUSD and HBAR or ETH to that address. At the next epoch each root's free tUSD (its balance minus the allowances it has outstanding) joins its own network's money split and reaches that network's traders as allowances; each root pays its traders' fees (a Hedera trader under 1 HBAR is topped up to 2; a Sepolia trader under 0.0003 ETH to 0.0008; a root that would fall under its reserve of 1 HBAR or 0.0005 ETH waits for a deposit and logs a finding). `GET /api/u/<username>/funds` shows the Hedera balances; `POST /api/withdraw { asset: 'tusd' | 'hbar' | 'eth', network?, amount }` (signed in, owner only; tUSD names its network) sends a root's free tUSD, or its HBAR or ETH above the reserve, back to the owner's own address.
-
-**ENS search and visibility.** Every agent name is a real ENS subname on Sepolia, so the dashboard's "ENS search" tab (`/app/search`, signed in or not) searches the names of every public tree on the platform: `GET /api/ens/search?q=<text>` (2-100 characters of `a-z 0-9 . -`, substring match, best matches first, at most 50 with `truncated`) and `GET /api/ens/name/<name>` (the agent, its subtree, its on-chain ENS records read through the Universal Resolver and a link to the ENS app). A tree is public by default; its owner can make it private from the Overview (`POST /api/me/visibility { visibility }`, signed in). A private tree is hidden from search and from every `/api/u/<username>/...` and `/api/users/<username>` read for everyone but its owner, who gets 404 exactly as for an unknown user; its ENS names and records stay public on chain. Search and name lookups share a per-IP limit of 60/min; trees are cached 30 s and ENS records 60 s.
-
-**Deploy the platform on Render (512 MB).** The `Dockerfile` builds the platform compiled to JavaScript (`pnpm -C engine run build` → `engine/dist/bundle/platform.mjs`, no `tsx` at run time) with production dependencies only, and runs a demo profile by default: heap capped at 300 MB (`NODE_OPTIONS=--max-old-space-size=300`), smart money from the shipped snapshot `config/smart-candidates.json` (`SMART_CANDIDATES`; refresh it with `scripts/snapshot-smart-candidates.ts`) instead of the ~38 MB leaderboard download, and `COMPUTE_POOL=60` model calls per tree per epoch. Measured on Dec 6: 149 MB for a fresh deployment (0 users), 250 MB at most over 12 minutes with two users' trees running epochs, 137 MiB inside Docker with a 512 MB limit; before these changes it took about 494 MB (peaks near 570 MB). `render.yaml` describes the service: the Starter plan (the free plan sleeps after 15 minutes, which stops the agents), the state in Postgres (`DATABASE_URL`, for example a Neon database, and `KEY_ENCRYPTION_SECRET`, both secrets), and the other secrets to fill in on Render's dashboard. Render wipes the container's filesystem on every restart and redeploy, so the container keeps nothing on disk and needs no disk; without `DATABASE_URL` it would need a persistent disk at `/data` (the commented block in `render.yaml`), or users' trees and keys are lost on the next restart. After deploying, set `API_URL` to the service's URL, rebuild the site with `VITE_API_URL` pointing at it, and keep the site's origin in `PLATFORM_ORIGINS`. Never run a second platform (for example a local one) with the same keys while the Render one runs.
-
-`contracts/lib` (Uniswap v4 template dependencies) is not committed. Recreate it from <https://github.com/uniswapfoundation/v4-template>: clone with `--recurse-submodules`, run `git submodule update --init --recursive` inside `lib/uniswap-hooks/lib/v4-periphery` and `lib/uniswap-hooks/lib/v4-core`, then copy `lib/` into `contracts/lib`.
-
-## Layout
+## Repository and docs
 
 ```
-engine/      TypeScript engine, tests (vitest), live scripts
+engine/      TypeScript: the platform, agents, research, policy, chains (Hedera, Sepolia, ENS), proofs, API; vitest
 contracts/   Foundry: FleetGuard hook, registry, router, MirrorOracle, HatchAMM, HatchPerp, HatchBoard
-web/         Vite + React + Three.js site and live dashboard (tree, risk, proofs, activity)
-templates/   Desk templates (hbar-desk, eth-desk, and price-context / bold variants)
-config/      Deployed addresses (Hedera testnet, Sepolia)
-docs/        Design specs (v1, v2, tree evolution, smart money), build plans, verified notes, the perf1 proof data
+web/         Vite + React + Three.js: the site and the live dashboard
+templates/   Desk templates (hbar-desk, eth-desk, and the perf1 experiment variants)
+config/      Deployed addresses (Hedera testnet, Sepolia), the smart-money snapshot
+docs/        Walkthrough, architecture, API, deploy, verified notes, design specs and plans, perf1 proof data
 ```
+
+| Document | What |
+|---|---|
+| [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) | Every screen, from sign-in to proofs, with what happens behind it |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The platform, sign-in, signup, desks, money flow, epoch, risk, evolution, proofs, ENS, storage, contracts, security |
+| [docs/API.md](docs/API.md) | Every HTTP route, auth, errors, rate limits |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Local development, environment variables, Docker, Render, Neon, Vercel, operations |
+| [proof.md](proof.md) | The perf1 proof: balances at blocks, money moved, 20 seals, all 79 trades |
+| [docs/README.md](docs/README.md) | Index of the design specs, build plans and verified notes |
+| [FEEDBACK.md](FEEDBACK.md) | Uniswap v4 developer-experience feedback from building FleetGuard |
+| [AI_USAGE.md](AI_USAGE.md) | How AI was used to build this |
 
 ## Timeline, stated plainly
 
-The first design spec, build plan and the website were drafted on Dec 3 before the hackathon opened (about 5 to 6 pm IST). The engine, contracts, agents and everything in the v2 design (recursive tree, reputation, risk rules, perps, research, proofs, embassy, tree evolution, smart money) were written after it opened. Every commit carries the real time it was made; no date was set by hand. On Dec 5 the first v2 commits (Dec 5, 01:44 to 10:17 IST) were regrouped into one commit per area, so several of those land minutes apart; the original 23 commits are kept on a local `v2-backup` branch. Everything after that was committed as it was built.
+The first design spec, build plan and website were drafted on Dec 3 before the hackathon opened (about 5 to 6 pm IST).
+The engine, contracts, agents and everything in the v2 design (recursive tree, reputation, risk rules, perps, research,
+proofs, embassy, tree evolution, smart money) were written after it opened, and the v3 platform (one tree per user
+under `hatchery.eth`, MetaMask sign-in, deposits, user-controlled desks, Postgres, ENS search, Docker/Render/Vercel) on
+Dec 6–7. Every commit carries the real time it was made; no date was set by hand. On Dec 5 the first v2 commits (Dec 5,
+01:44 to 10:17 IST) were regrouped into one commit per area, so several of those land minutes apart; the original 23
+commits are kept on a local `v2-backup` branch. Everything after that was committed as it was built.
 
 ## Honest limits
 
-- Testnets only; token prices come from a keeper, not a market. Pool depth is small (the Hedera pool holds about $14 of HBAR), so trades must be small.
-- Take-profit raises the trader's baseline (locks the gain in the floor) rather than sweeping funds; a stopped trader's remaining funds stay frozen in its account.
-- Short-lived research and debate agents live inside their durable host's chain identity (they hold no money and sign through their host); their ENS names are registered in the background, so a name can lag its agent by a few minutes.
+- Testnets only; token prices come from a keeper, not a market. Pool depth is small (the Hedera pool holds about $14 of
+  HBAR), so trades must be small.
+- Results so far are small and within noise: perf1 made +0.18 % in 4.86 hours while HBAR rose 3.8 % and ETH fell
+  2.2 %. Tree evolution and smart money came after it and have only had short live checks.
+- The platform's own Sepolia wallet pays for ENS names, desk setup and the keeper; when it runs dry, desk starts and
+  ETH-desk allocations fail until it is refilled. The keeper on Render shares a rate-limited RPC; when it can't post a
+  price, traders refuse to trade on a stale one (`stale-oracle`) rather than guess.
+- Each user's root must hold some HBAR or Sepolia ETH of its own to hand out deposits and pay its traders' fees.
+- Take-profit raises the trader's baseline (locks the gain in the floor) rather than sweeping funds; a stopped trader's
+  remaining funds stay frozen in its account.
+- Short-lived research and debate agents live inside their durable host's chain identity (they hold no money and sign
+  through their host); their ENS names are written in the background, so a name can lag its agent by a few minutes.
 - Payments for signals are verified on the mirror node, not through an x402 facilitator.
 - Free LLM tiers (Gemini, Groq fallback) rate-limit; any model error or invalid output becomes "do nothing".
-- Smart money for HBAR is thin: only 3 to 5 of the top 200 Hyperliquid accounts hold HBAR, so those desks get low-confidence smart-money calls. The data is read from Hyperliquid mainnet; nothing is traded there.
-- Results so far are small and within noise: perf1 made +0.18 % in 4.86 hours while HBAR rose 3.8 % and ETH fell 2.2 %. Tree evolution and smart money were added after it and have only had short live checks.
-- Epochs with slow Sepolia writes (ENS records, ERC-8004 ratings) can take longer than a 5-minute slot; the next one then starts late. Stopping a run with a signal can end it before its final report (a run that ends on its own timer is clean).
+- Smart money for HBAR is thin: only 3 to 5 of the top 200 Hyperliquid accounts hold HBAR. The data is read from
+  Hyperliquid mainnet; nothing is traded there.
+- The Interventions page reads recent activity, so an old desk start can scroll out of it.
