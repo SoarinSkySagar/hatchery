@@ -57,6 +57,10 @@ export interface LogLine {
   text: string;
   chain: 'Hedera' | 'Sepolia' | 'ENS' | 'Engine';
   tone?: 'ok' | 'bad' | 'warn';
+  /** Unix seconds, when the API sends it (preferred over `t`). */
+  ts?: number;
+  /** When it happened (unix ms, from `ts` or the UTC clock time `t`); set by the site, null when unknown. */
+  at?: number | null;
 }
 
 export interface Finding {
@@ -67,4 +71,7 @@ export interface Finding {
   severity: 'high' | 'low';
   detail: string;
   decision: 'open' | 'paused' | 'dismissed';
+  ts?: number;
+  /** When it happened (unix ms); set by the site. */
+  at?: number | null;
 }

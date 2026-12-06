@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import type { LogLine, Status } from '../data/types';
 import { useData } from '../data/live';
+import { localClock } from '../data/time';
+import { detailText, kindLabel } from '../data/activity';
 
 export function StatusChip({ status }: { status: Status }) {
   return <span className={`chip chip--${status}`}>{status[0].toUpperCase() + status.slice(1)}</span>;
@@ -44,14 +46,15 @@ export function PageHead({
 const TONE_CHIP: Record<string, string> = { ok: 'chip--active', bad: 'chip--high', warn: 'chip--low' };
 
 export function LogTable({ lines, compact = false }: { lines: LogLine[]; compact?: boolean }) {
-  const { rootName } = useData();
+  const { rootName, findAgent } = useData();
+  const roleOf = (a: string) => findAgent(a)?.agent.role;
   return (
     <div className="table-wrap">
       <table className={`table table--hover logtable ${compact ? 'logtable--compact' : ''}`}>
         <thead>
           <tr>
             <th>Time</th>
-            <th>Chain</th>
+            <th>Network</th>
             <th>Agent</th>
             <th>Event</th>
             {!compact && <th>Detail</th>}
@@ -60,15 +63,17 @@ export function LogTable({ lines, compact = false }: { lines: LogLine[]; compact
         <tbody>
           {lines.map((l, i) => (
             <tr key={l.t + l.agent + i}>
-              <td className="mono">{l.t}</td>
+              <td className="mono">
+                {l.at != null ? <time dateTime={new Date(l.at).toISOString()} title={new Date(l.at).toLocaleString()}>{localClock(l.at)}</time> : l.t}
+              </td>
               <td>{l.chain}</td>
               <td className="mono logtable__agent">
                 <Link to={agentPath(l.agent, rootName)}>{l.agent}</Link>
               </td>
               <td>
-                <span className={`chip ${TONE_CHIP[l.tone ?? ''] ?? 'chip--plain'}`}>{l.kind}</span>
+                <span className={`chip ${TONE_CHIP[l.tone ?? ''] ?? 'chip--plain'}`}>{kindLabel(l, roleOf)}</span>
               </td>
-              {!compact && <td>{l.text}</td>}
+              {!compact && <td>{detailText(l)}</td>}
             </tr>
           ))}
         </tbody>

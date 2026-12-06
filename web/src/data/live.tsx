@@ -4,6 +4,7 @@ import type { AgentRow, Finding, LogLine, Team } from './types';
 import { API_URL, readHeaders } from './api';
 import { useSession } from './session';
 import { USERNAME_RE, rootNameOf } from './username';
+import { entryTime } from './time';
 
 export { API_URL };
 
@@ -29,7 +30,11 @@ interface Snapshot {
   agents: (AgentRow & { hederaAccountId: string })[];
   activity: LogLine[];
   findings: Finding[];
+  generatedAt?: number;
 }
+
+/** How often the dashboard reads the tree again while the tab is visible. */
+export const SNAPSHOT_REFRESH_MS = 10_000;
 
 /**
  * `unavailable`: the API answered but has no tree to show (not ready, no such user). `offline`: the Hatchery API could
@@ -59,6 +64,8 @@ export interface Data {
   epochs: EpochView[];
   activity: LogLine[];
   findings: Finding[];
+  /** When the shown snapshot was read (unix ms), 0 before the first read. */
+  readAt: number;
   agentsForTeam: (team: Team) => AgentRow[];
   findAgent: (name: string) => { agent: AgentRow; team: Team | null; hederaAccountId?: string } | null;
   findTeam: (label: string) => Team | null;
@@ -82,6 +89,7 @@ const emptyTree = (owner: string, source: Source, problem: string | null): TreeD
   epochs: [],
   activity: [],
   findings: [],
+  readAt: 0,
   agentsForTeam: () => [],
   findAgent: () => null,
   findTeam: () => null,
@@ -89,8 +97,27 @@ const emptyTree = (owner: string, source: Source, problem: string | null): TreeD
 
 const Ctx = createContext<Data | null>(null);
 
+/**
+ * The network of an agent's line, from the desk it belongs to (its venue in the snapshot), not from the API's text
+ * label: a desk's agents log to Hedera topics even when the desk trades on Sepolia. Desk interventions (start, pause,
+ * resume) name their desk template. Agents outside a desk keep the API's label.
+ */
+function networkOf(l: LogLine, desks: DeskView[], byName: Map<string, AgentRow>): LogLine['chain'] {
+  const venue = (v: string): LogLine['chain'] => (v === 'sepolia' ? 'Sepolia' : 'Hedera');
+  const team = byName.get(l.agent)?.team;
+  const desk = desks.find((d) => l.agent === d.name || l.agent.endsWith(`.${d.name}`) || (team && team === d.label));
+  if (desk) return venue(desk.venue);
+  if (l.kind === 'intervention') {
+    if (/eth-desk/.test(l.text) || /"network":"sepolia"/.test(l.text)) return 'Sepolia';
+    if (/hbar-desk/.test(l.text) || /"network":"hedera"/.test(l.text)) return 'Hedera';
+  }
+  return l.chain;
+}
+
 function fromSnapshot(s: Snapshot, owner: string): TreeData {
   const byName = new Map(s.agents.map((a) => [a.name, a]));
+  const now = Date.now();
+  const desks = s.desks ?? [];
   return {
     source: 'live',
     owner,
@@ -100,10 +127,11 @@ function fromSnapshot(s: Snapshot, owner: string): TreeData {
     teams: s.teams,
     agents: s.agents,
     risk: s.risk ?? { rho: 1, cleanEpochs: 0 },
-    desks: s.desks ?? [],
+    desks,
     epochs: s.epochs ?? [],
-    activity: s.activity,
-    findings: s.findings,
+    activity: s.activity.map((l) => ({ ...l, at: entryTime(l, now), chain: networkOf(l, desks, byName) })),
+    findings: s.findings.map((f) => ({ ...f, at: entryTime(f, now) })),
+    readAt: now,
     agentsForTeam: (team) => s.agents.filter((a) => a.team === team.label),
     findAgent: (name) => {
       const a = byName.get(name);
@@ -181,11 +209,29 @@ export function DataProvider({ own, children }: { own: string; children: ReactNo
         if (alive) setTree((t) => (t.source === 'live' && t.owner === owner ? t : emptyTree(owner, 'offline', `The Hatchery API at ${API_URL} is not reachable.`)));
       }
     };
+    // Live: read again every 10 s while the tab is visible; a hidden tab stops reading and catches up when shown
+    let id: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (id === null) id = setInterval(() => void load(), SNAPSHOT_REFRESH_MS);
+    };
+    const stop = () => {
+      if (id !== null) clearInterval(id);
+      id = null;
+    };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else {
+        void load();
+        start();
+      }
+    };
     void load();
-    const id = setInterval(() => void load(), 20000);
+    if (!document.hidden) start();
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [owner, own, ownToken]);
 

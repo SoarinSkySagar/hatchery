@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { PageHead, ScheduleNote, agentPath } from '../../components/bits';
 import { useData } from '../../data/live';
+import { localClock } from '../../data/time';
 
 const CHECK_LABEL: Record<string, string> = {
   'action-without-brief': 'Action with no brief',
@@ -28,7 +29,7 @@ export default function Interventions() {
               <div className="find__top">
                 <span className={`chip chip--${f.severity}`}>{f.severity === 'high' ? 'High' : 'Low'}</span>
                 <span className="find__check">{CHECK_LABEL[f.check]}</span>
-                <span className="mono find__t">{f.t}</span>
+                <span className="mono find__t">{f.at != null ? localClock(f.at) : f.t}</span>
               </div>
               <p className="find__detail">{f.detail}</p>
               <p className="find__agent">
