@@ -1,6 +1,7 @@
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import Logo from './Logo';
 import Account from './Account';
+import LiveStatus from './LiveStatus';
 import { DataProvider, SourceNote, useData } from '../data/live';
 import { useSession } from '../data/session';
 import { PLATFORM_NAME } from '../data/username';
@@ -14,7 +15,6 @@ const ITEMS = [
   { to: '/app/proofs', label: 'Proofs' },
   { to: '/app/activity', label: 'Activity' },
   { to: '/app/interventions', label: 'Interventions' },
-  { to: '/app/builder', label: 'Builder' },
   { to: '/app/settings', label: 'Settings' },
 ];
 
@@ -56,7 +56,7 @@ function Unavailable() {
       </div>
       <div className="panel__body detail-stack">
         <p>{problem}</p>
-        {offline && <p className="muted">Nothing is shown until it answers. This page tries again every 20 seconds.</p>}
+        {offline && <p className="muted">Nothing is shown until it answers. This page tries again every 10 seconds.</p>}
         <div className="row-actions">
           {offline && (
             <button type="button" className="btn btn--sm" onClick={() => window.location.reload()}>
@@ -75,7 +75,7 @@ function Unavailable() {
 }
 
 function Shell() {
-  const { rootName, budget, source, mode, owner, leave } = useData();
+  const { rootName, source, mode, owner, leave } = useData();
   // ENS search reads every public tree, so it works whatever the state of the tree being viewed
   const anyTree = useLocation().pathname === '/app/search';
   const whose = mode === 'own' ? 'Your tree' : `${owner}’s tree`;
@@ -114,10 +114,8 @@ function Shell() {
             <span className="shell__root mono" title={`Root agent of this tree. ${PLATFORM_NAME} is the platform’s name, not an agent.`}>
               {rootName}
             </span>
-            <span className="chip chip--plain">Hedera testnet</span>
-            <span className="chip chip--plain">Sepolia</span>
-            {source === 'live' && <span className="chip chip--plain">Epoch {budget.epoch}</span>}
           </div>
+          <LiveStatus />
           <div className="shell__actions">
             <SourceNote />
             {mode === 'public' && (

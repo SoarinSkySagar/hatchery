@@ -162,12 +162,15 @@ export default function AgentTree({ agents, teams, rootName, live, subtree = fal
                 <circle r={n.r - 7} className="plan__water" />
                 <Mark role={n.agent.role} r={n.r} />
                 <text y={n.r + 22} className="plan__label">{n.agent.role === 'root' ? n.agent.name.split('.')[0] : n.agent.role === 'lead' ? n.agent.label : n.agent.label}</text>
+                {n.agent.status === 'paused' && (
+                  <text y={n.r + 40} className="plan__label tree__paused">paused</text>
+                )}
               </g>
             );
           })}
         </svg>
         <figcaption className="plan__cap tree__cap">
-          <span className="note"><span className="note__dot" /> {caption ?? (live ? 'Live tree from the engine. Select any tank.' : 'Tree not loaded. Select any tank.')}</span>
+          <span className="note"><span className="note__dot" /> {caption ?? (live ? 'Live: redrawn every 10 seconds. Select any tank.' : 'Tree not loaded. Select any tank.')}</span>
           {prunedCount > 0 && (
             <button type="button" className="seg__btn filters__btn" aria-pressed={showPruned} onClick={() => setShowPruned((v) => !v)}>
               {showPruned ? 'Hide' : 'Show'} {prunedCount} pruned
