@@ -749,6 +749,124 @@ button:disabled {
   }
 }
 
+/* ───────── Desks (start, pause, fund per network) ───────── */
+.desks__intro {
+  max-width: 46rem;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+}
+.desks__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+  align-items: start;
+}
+.desk-card {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-4);
+  background: var(--tile-2);
+  border: var(--hair);
+  border-radius: var(--r-md);
+}
+.desk-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.desk-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+.desk-card__trades {
+  margin: 0;
+}
+.desk-card__net {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+.desk-card__control {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.desk-card__confirm {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: var(--line);
+  border-radius: var(--r-sm);
+  background: var(--tile);
+  font-size: var(--t-sm);
+}
+.desk-card__confirm p {
+  margin: 0;
+}
+.desk-card__progress {
+  display: grid;
+  gap: var(--s-2);
+  width: 100%;
+}
+.desk-card__bar .bar__fill {
+  width: 35%;
+  animation: desk-progress 1.6s ease-in-out infinite alternate;
+}
+@keyframes desk-progress {
+  from {
+    transform: translateX(-10%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-card__bar .bar__fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+.desk-card__fund {
+  padding-top: var(--s-3);
+  border-top: var(--hair);
+}
+.desk-card__needs {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.desk-card__fund .fund__kv {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.desk-card__actions {
+  padding-top: var(--s-3);
+  border-top: var(--hair);
+}
+.desk-card .seg {
+  justify-self: start;
+}
+@media (max-width: 1100px) {
+  .desks__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .desk-card {
+    padding: var(--s-3);
+  }
+  .desk-card__fund .fund__kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ───────── ENS search ───────── */
 .ens-results {
   display: grid;

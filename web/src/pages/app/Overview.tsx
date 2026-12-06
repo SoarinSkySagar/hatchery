@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import Arrow from '../../components/Arrow';
 import EpochBoard from '../../components/EpochBoard';
-import FundPanel from '../../components/FundPanel';
+import DesksPanel from '../../components/DesksPanel';
 import VisibilityControl from '../../components/VisibilityControl';
 import { Allowance, LogTable, PageHead, ScheduleNote, StatusChip } from '../../components/bits';
 import { useData } from '../../data/live';
@@ -10,8 +10,9 @@ import { useSession } from '../../data/session';
 export default function Overview() {
   const { teams: TEAMS, activity: ACTIVITY, findings: FINDINGS, budget: BUDGET, mode, owner } = useData();
   const { session } = useSession();
-  // only the signed-in owner, on their own tree, gets the deposit and withdraw panel
+  // only the signed-in owner, on their own tree, starts, pauses and funds the desks; others see a public tree's desks
   const funding = mode === 'own' && !!owner && session?.username === owner && session.status === 'ready';
+  const viewing = mode === 'public' && !!owner;
   const live = TEAMS.filter((t) => t.status !== 'pruned');
   const hbar = live.filter((t) => t.unit === 'HBAR').reduce((s, t) => s + t.limit, 0);
   const tusd = live.filter((t) => t.unit === 'tUSD').reduce((s, t) => s + t.limit, 0);
@@ -36,7 +37,8 @@ export default function Overview() {
       )}
 
       {funding && <VisibilityControl />}
-      {funding && <FundPanel username={owner!} />}
+      {funding && <DesksPanel username={owner!} owner />}
+      {viewing && <DesksPanel username={owner!} owner={false} />}
 
       <section className="panel stock" aria-label="Budget">
         <div className="stock__col">
