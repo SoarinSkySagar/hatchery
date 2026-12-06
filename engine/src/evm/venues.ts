@@ -307,32 +307,78 @@ export function hederaIO(env: Record<string, string>, root?: { accountId: string
 /** The address Hedera contracts see for an account without an EVM alias (our KeyList-controlled traders). */
 export const longZeroAddress = (accountId: string): Hex => `0x${AccountId.fromString(accountId).toSolidityAddress()}` as Hex;
 
-/** Sepolia: Uniswap v4 spot through FleetRouter and FleetGuard; tUSD allowance from the root. */
-export function sepoliaIO(env: Record<string, string>): ChainIO {
+/** Low-level Sepolia access, injectable so tests can check who signs what without a network. */
+export interface SepoliaLow {
+  /** A contract write signed by `key` (0x hex); resolves to the tx hash once mined (throws when it reverted). */
+  write(key: Hex, address: Hex, abi: unknown, functionName: string, args: unknown[]): Promise<string>;
+  read<T>(address: Hex, abi: unknown, functionName: string, args?: unknown[]): Promise<T>;
+  ethBalance(address: Hex): Promise<bigint>;
+  /** Native ETH from `key`'s address to `to`, once mined. */
+  sendEth(key: Hex, to: Hex, wei: bigint): Promise<string>;
+  /** Quote-side (tUSD) liquidity of the Uniswap v4 pool, in wei. */
+  poolDepth(): Promise<bigint>;
+  /** FleetGuard registry writes (the platform wallet owns the registry) and the agent-side swap through FleetRouter. */
+  fleet: {
+    setCaps(agent: Hex, caps: { maxPerSwap: bigint; maxPerDay: bigint }): Promise<unknown>;
+    deactivate(agent: Hex): Promise<unknown>;
+    swapExactIn(agentKey: Hex, zeroForOne: boolean, amountIn: bigint): Promise<Hex>;
+  };
+}
+
+export function liveSepoliaLow(env: Record<string, string>): SepoliaLow {
+  const cfg = loadFleetConfig() as ReturnType<typeof loadFleetConfig> & { poolManager: Hex };
+  const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) });
+  const fleet = createFleet({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: env.SEPOLIA_ROOT_KEY as Hex });
+  const usdIs0 = cfg.currency0.toLowerCase() === cfg.tUSD.toLowerCase();
+  const signer = (key: Hex) => {
+    const account = privateKeyToAccount(key, { nonceManager });
+    return { account, wallet: createWalletClient({ account, chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) }) };
+  };
+  const mined = async (h: Hex) => {
+    const r = await pub.waitForTransactionReceipt({ hash: h });
+    if (r.status !== 'success') throw new Error(`reverted ${h}`);
+    return h;
+  };
+  return {
+    async write(key, address, abi, functionName, args) {
+      const { account, wallet } = signer(key);
+      return mined(await withTxRetry(account.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account, chain: sepolia } as never)));
+    },
+    read: <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []) => pub.readContract({ address, abi: abi as never, functionName, args } as never) as Promise<T>,
+    ethBalance: (address) => pub.getBalance({ address }),
+    async sendEth(key, to, wei) {
+      const { account, wallet } = signer(key);
+      return mined(await withTxRetry(account.address, () => wallet.sendTransaction({ to, value: wei, account, chain: sepolia })));
+    },
+    poolDepth: async () => BigInt(Math.floor((await readUniswapPool(pub, cfg.poolManager, fleet.poolKey, usdIs0)).quote * 1e18)),
+    fleet: {
+      setCaps: (agent, caps) => fleet.setCaps(agent, caps),
+      deactivate: (agent) => fleet.deactivate(agent),
+      swapExactIn: (agentKey, zeroForOne, amountIn) => fleet.swapExactIn(agentKey, zeroForOne, amountIn),
+    },
+  };
+}
+
+/** Gas a new Sepolia agent of the legacy tree gets from the platform wallet (a user tree's comes from the user's root). */
+const LEGACY_GAS_MIN = parseEther('0.0003');
+const LEGACY_GAS_TOP_UP = parseEther('0.0005');
+
+/**
+ * Sepolia: Uniswap v4 spot through FleetRouter and FleetGuard. The root's own money moves (tUSD approvals to traders,
+ * the address traders draw from and refund to) are signed by the root: the platform wallet (SEPOLIA_ROOT_KEY) by
+ * default, or a user's own Sepolia root wallet (`root`, v3). FleetGuard registry writes stay with the platform wallet,
+ * which owns the registry (`onlyOwner`).
+ */
+export function sepoliaIO(env: Record<string, string>, root?: { key: Hex }, low: SepoliaLow = liveSepoliaLow(env)): ChainIO {
   const cfg = loadFleetConfig() as ReturnType<typeof loadFleetConfig> & { oracle: Hex; board?: Hex };
   const board = cfg.board;
-  const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) });
-  const rootKey = env.SEPOLIA_ROOT_KEY as Hex;
-  const root = privateKeyToAccount(rootKey, { nonceManager });
-  const wallet = createWalletClient({ account: root, chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) });
-  const fleet = createFleet({ rpcUrl: env.SEPOLIA_RPC_URL!, privateKey: rootKey });
+  const platformKey = env.SEPOLIA_ROOT_KEY as Hex;
+  const rootKey = root?.key ?? platformKey;
+  const rootAddress = privateKeyToAccount(rootKey).address;
   const usdIs0 = cfg.currency0.toLowerCase() === cfg.tUSD.toLowerCase();
-  const read = <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []) =>
-    pub.readContract({ address, abi: abi as never, functionName, args } as never) as Promise<T>;
-  const rootWrite = async (address: Hex, abi: unknown, functionName: string, args: unknown[]) => {
-    const h = await withTxRetry(root.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account: root, chain: sepolia } as never));
-    const r = await pub.waitForTransactionReceipt({ hash: h });
-    if (r.status !== 'success') throw new Error(`reverted ${h}`);
-    return h;
-  };
-  const traderWrite = async (t: TraderRef, address: Hex, abi: unknown, functionName: string, args: unknown[]) => {
-    const acct = privateKeyToAccount(`0x${t.key.replace(/^0x/, '')}` as Hex, { nonceManager });
-    const w = createWalletClient({ account: acct, chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) });
-    const h = await withTxRetry(acct.address, () => w.writeContract({ address, abi: abi as never, functionName, args, account: acct, chain: sepolia } as never));
-    const r = await pub.waitForTransactionReceipt({ hash: h });
-    if (r.status !== 'success') throw new Error(`reverted ${h}`);
-    return h;
-  };
+  const read = <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []) => low.read<T>(address, abi, functionName, args);
+  const keyOf = (t: TraderRef) => `0x${t.key.replace(/^0x/, '')}` as Hex;
+  const traderWrite = (t: TraderRef, address: Hex, abi: unknown, functionName: string, args: unknown[]) => low.write(keyOf(t), address, abi, functionName, args);
   return {
     now,
     oracle: async (a) => {
@@ -341,10 +387,10 @@ export function sepoliaIO(env: Record<string, string>): ChainIO {
       return { price1e8: p, updatedAt: at };
     },
     nativeWei: async () => 0n,
-    poolDepth: async () => BigInt(Math.floor((await readUniswapPool(pub, (cfg as unknown as { poolManager: Hex }).poolManager, fleet.poolKey, usdIs0)).quote * 1e18)),
+    poolDepth: () => low.poolDepth(),
     usd: (addr) => read<bigint>(cfg.tUSD, ERC20, 'balanceOf', [addr]),
     eth: (addr) => read<bigint>(cfg.tETH, ERC20, 'balanceOf', [addr]),
-    allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [root.address, addr]),
+    allowance: (addr) => read<bigint>(cfg.tUSD, ERC20, 'allowance', [rootAddress, addr]),
     perpEquity: async () => 0n,
     swapDailyLeft: async (addr) => {
       // FleetGuard's day number (block.timestamp / 1 days) and its running total of input amounts
@@ -368,29 +414,25 @@ export function sepoliaIO(env: Record<string, string>): ChainIO {
     write: {
       ...(board ? {
         boardFill: async (t: TraderRef, id: bigint, buyWei: bigint) => {
-          const a = (await read<bigint>(cfg.tUSD, ERC20, 'allowance', [privateKeyToAccount(`0x${t.key.replace(/^0x/, '')}` as Hex).address, board]));
+          const a = await read<bigint>(cfg.tUSD, ERC20, 'allowance', [privateKeyToAccount(keyOf(t)).address, board]);
           if (a < buyWei) await traderWrite(t, cfg.tUSD, ERC20, 'approve', [board, 2n ** 255n]);
           return traderWrite(t, board, BOARD, 'fill', [id, buyWei]);
         },
       } : {}),
-      approveTrader: (addr, amt) => rootWrite(cfg.tUSD, ERC20, 'approve', [addr, amt]),
-      draw: (t, amt) => traderWrite(t, cfg.tUSD, ERC20, 'transferFrom', [root.address, t.address, amt]),
-      refund: (t, amt) => traderWrite(t, cfg.tUSD, ERC20, 'transfer', [root.address, amt]),
+      approveTrader: (addr, amt) => low.write(rootKey, cfg.tUSD, ERC20, 'approve', [addr, amt]),
+      draw: (t, amt) => traderWrite(t, cfg.tUSD, ERC20, 'transferFrom', [rootAddress, t.address, amt]),
+      refund: (t, amt) => traderWrite(t, cfg.tUSD, ERC20, 'transfer', [rootAddress, amt]),
       spot: (t, side, usdWei, ethWei) =>
-        side === 'buy'
-          ? fleet.swapExactIn(`0x${t.key.replace(/^0x/, '')}` as Hex, usdIs0, usdWei)
-          : fleet.swapExactIn(`0x${t.key.replace(/^0x/, '')}` as Hex, !usdIs0, ethWei),
+        side === 'buy' ? low.fleet.swapExactIn(keyOf(t), usdIs0, usdWei) : low.fleet.swapExactIn(keyOf(t), !usdIs0, ethWei),
       perpOpen: async () => { throw new Error('no perps on sepolia'); },
       perpClose: async () => { throw new Error('no perps on sepolia'); },
       async register(addr, perSwap, perDay) {
-        await fleet.setCaps(addr, { maxPerSwap: perSwap, maxPerDay: perDay });
-        const bal = await pub.getBalance({ address: addr });
-        if (bal < parseEther('0.0003')) {
-          const h = await withTxRetry(root.address, () => wallet.sendTransaction({ to: addr, value: parseEther('0.0005'), account: root, chain: sepolia }));
-          await pub.waitForTransactionReceipt({ hash: h });
-        }
+        await low.fleet.setCaps(addr, { maxPerSwap: perSwap, maxPerDay: perDay });
+        // a user tree's trader gets its gas from the user's own Sepolia root at the epoch (sepoliaFuel), never here
+        if (root) return;
+        if ((await low.ethBalance(addr)) < LEGACY_GAS_MIN) await low.sendEth(platformKey, addr, LEGACY_GAS_TOP_UP);
       },
-      deactivate: (addr) => fleet.deactivate(addr).then(() => undefined),
+      deactivate: (addr) => low.fleet.deactivate(addr).then(() => undefined),
     },
   };
 }
