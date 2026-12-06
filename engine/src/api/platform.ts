@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Venues } from '../agents/warden';
 import type { Auth } from '../platform/auth';
+import type { DesksService } from '../platform/desks';
 import type { FundsService } from '../platform/funds';
 import { DEFAULT_RATE_LIMITS, RateLimiter, type RateLimits } from '../platform/rateLimit';
 import { findByOwner, getUser, publicUser, shownError, updateUser, userDir, validUsername, visibilityOf, visibleTo, type Owner, type User } from '../platform/registry';
@@ -30,12 +31,14 @@ export interface PlatformApiOptions {
   platformName?: string;
   /** Reads a name's ENS records for /api/ens/name (live: ensAdapter's createEnsReader); without it `ens` is null. */
   ensReader?: EnsReader;
+  /** The owner's desks: list, start, pause, resume (platform/desks.ts); without it the desk routes answer 503. */
+  desks?: DesksService;
 }
 
 /** Paths of the v3 platform API. */
-const PLATFORM_PATH = /^\/api\/(auth\/|me(\/visibility)?(\?|$)|signup(\?|$)|withdraw(\?|$)|users\/|u\/|ens\/)/;
+const PLATFORM_PATH = /^\/api\/(auth\/|me(\/visibility)?(\?|$)|signup(\?|$)|withdraw(\?|$)|desks\/|users\/|u\/|ens\/)/;
 /** The sign-in and account paths: only the allowed origins (the site) get a CORS grant. */
-const ACCOUNT_PATH = /^\/api\/(auth\/|me(\/visibility)?(\?|$)|signup(\?|$)|withdraw(\?|$))/;
+const ACCOUNT_PATH = /^\/api\/(auth\/|me(\/visibility)?(\?|$)|signup(\?|$)|withdraw(\?|$)|desks\/)/;
 
 /**
  * The v3 platform routes (spec "API contract"): sign-in, me, signup, and each user's tree by username. Registers on an
@@ -45,7 +48,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
   const { auth, dir } = opts;
   const limits = { ...DEFAULT_RATE_LIMITS, ...opts.rateLimits };
   const limiter = (k: keyof RateLimits) => new RateLimiter(limits[k][0], limits[k][1], opts.now);
-  const limited = { nonce: limiter('nonce'), verify: limiter('verify'), signup: limiter('signup'), withdraw: limiter('withdraw'), search: limiter('search') };
+  const limited = { nonce: limiter('nonce'), verify: limiter('verify'), signup: limiter('signup'), withdraw: limiter('withdraw'), search: limiter('search'), desks: limiter('desks') };
   const tooMany = (reply: { code(c: number): { send(b: unknown): unknown } }) => reply.code(429).send({ error: 'too many requests from this address; wait a little and try again' });
 
   // CORS, registered after createApi's hook so it decides for the platform paths. Public reads: any origin. Sign-in,
@@ -62,7 +65,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
     reply.header('vary', 'origin');
   });
   if (!app.hasRoute({ method: 'OPTIONS', url: '/*' })) {
-    for (const path of ['/api/auth/*', '/api/me', '/api/me/visibility', '/api/signup', '/api/withdraw', '/api/users/*', '/api/u/*', '/api/ens/*']) app.options(path, async (_req, reply) => reply.code(204).send());
+    for (const path of ['/api/auth/*', '/api/me', '/api/me/visibility', '/api/signup', '/api/withdraw', '/api/desks/*', '/api/users/*', '/api/u/*', '/api/ens/*']) app.options(path, async (_req, reply) => reply.code(204).send());
   }
 
   const session = (req: { headers: Record<string, string | string[] | undefined> }) => auth.fromHeader(req.headers.authorization);
@@ -189,6 +192,29 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
     const r = await opts.funds.withdraw(mine, { asset: req.body?.asset, amount: req.body?.amount, network: req.body?.network });
     return reply.code(r.code).send(r.body);
   });
+
+  // ---- desks: the owner starts, pauses and resumes them; anyone sees a public tree's desks and addresses ----
+  const noDesks = { error: 'desks are not available on this server' };
+
+  app.get<{ Params: { username: string } }>('/api/u/:username/desks', async (req, reply) => {
+    if (!opts.desks) return reply.code(503).send(noDesks);
+    const u = userOf(req.params.username, req);
+    if (!u || u.status !== 'ready') return reply.code(404).send(notReady);
+    return { username: u.username, desks: await opts.desks.list(u) };
+  });
+
+  for (const action of ['start', 'pause', 'resume'] as const) {
+    app.post<{ Body: { template?: unknown } }>(`/api/desks/${action}`, async (req, reply) => {
+      const s = session(req);
+      if (!s) return reply.code(401).send({ error: 'sign in first' });
+      if (!limited.desks.hit(req.ip)) return tooMany(reply);
+      if (!opts.desks) return reply.code(503).send(noDesks);
+      const mine = findByOwner(dir, { kind: s.k, address: s.a });
+      if (!mine) return reply.code(403).send({ error: 'this wallet has no tree' });
+      const r = await opts.desks[action](mine, req.body?.template);
+      return reply.code(r.code).send(r.body);
+    });
+  }
 
   // ---- ENS search across the public trees ----
   const platformName = opts.platformName ?? 'hatchery.eth';
