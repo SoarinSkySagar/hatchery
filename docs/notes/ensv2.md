@@ -34,6 +34,23 @@ github.com/ensdomains/contracts-v2 at commit 07e55a05 under contracts/deployment
 - GOTCHA: public RPC can lag a block behind; poll after writes before asserting on reads.
 - Deeper names (team.hatchery.eth -> agent.team.hatchery.eth) auto-create a child registry per parent in createSubname (untested beyond depth 1).
 
+## ENS writer (2026-12-06, from the ABIs; NOT yet verified live)
+- Records: PermissionedResolverImpl has `multicall(bytes[])`; the adapter sends every setText/setAddress of a name as
+  ONE multicall (records are keyed by name, so they need not wait for the registration).
+- No registry call creates a name and sets its records together: a name is `register` + resolver `multicall`
+  (2 txs); the first child of a name adds `VerifiableFactory.deployProxy` + `setSubregistry` (2 more).
+- Permissions are EnhancedAccessControl: `roles(resource, account)`, `ROOT_RESOURCE()` (covers every name of the
+  contract), one role per nybble of the low 128 bits, its admin role 128 bits higher. `grantRootRoles(roleBitmap,
+  account)` on a registry (UserRegistryImpl) or on the PermissionedResolver grants contract-wide roles; the resolver's
+  `grantRoles` is `pure` (disabled). `setApprovalForAll` is ERC-1155 transfer approval only, not registry rights.
+- scripts/ens-writer-setup.ts grants the writer, from the platform wallet, the regular roles whose admin the platform
+  holds (`roles(ROOT_RESOURCE, platform)`) on hatchery.eth's registry (0x0AEE...), every user/agent registry and the
+  resolver (0xb597...), then simulates a `register` and a `multicall` from the writer's address.
+- Registries the writer deploys are initialized with ROLES_ALL for the writer AND the platform wallet (co-admin).
+- To verify live: that `register` by a root-role holder does not also require holding the roles it hands the owner
+  (`--with-admin` grants the admin roles too if it does); that the resolver's setters accept contract-wide (root)
+  roles for every name; that 0x77Be holds the admin roles on resolver 0xb597 (the script prints CANNOT otherwise).
+
 ## Task 5: ERC-8004 identity (verified, smoke-erc8004 passes)
 - Sepolia IdentityRegistry: 0x8004A818BFB912233c491871b3d84c89A494BD9e (from github.com/erc-8004/erc-8004-contracts README); ABI in engine/abi/IdentityRegistry.json.
 - `register(string agentURI)` mints an ERC-721; agentId comes from the `Registered(agentId, agentURI, owner)` event.
