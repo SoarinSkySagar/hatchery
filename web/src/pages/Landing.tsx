@@ -43,8 +43,8 @@ export default function Landing() {
               money.
             </p>
             <div className="hero__actions">
-              <AppLink to="/app/builder" className="btn">
-                Spawn a team <Arrow />
+              <AppLink to="/app" className="btn">
+                Start a desk <Arrow />
               </AppLink>
               <Link to="/how-it-works" className="btn btn--ghost">
                 How it works
@@ -170,7 +170,7 @@ export default function Landing() {
           <ul className="sheets">
             {TEMPLATES.map((t) => (
               <li key={t.label}>
-                <AppLink to={`/app/builder?template=${t.label}`} className="sheet">
+                <AppLink to="/app" className="sheet">
                   <span className="tag">{t.venue === 'hedera' ? 'Hedera testnet' : 'Sepolia'}</span>
                   <span className="sheet__name">{t.label.replace(/-/g, ' ')}</span>
                   <span className="sheet__job">{t.job}</span>
@@ -178,7 +178,7 @@ export default function Landing() {
                     limit {t.limit} {t.unit} · score {t.score}
                   </span>
                   <span className="sheet__go">
-                    Use this template <Arrow />
+                    Start a desk <Arrow />
                   </span>
                 </AppLink>
               </li>
@@ -197,8 +197,8 @@ export default function Landing() {
               trading code past the limits.
             </p>
             <div className="build__actions">
-              <AppLink to="/app/builder" className="btn">
-                Open the builder <Arrow />
+              <AppLink to="/app" className="btn">
+                Open your dashboard <Arrow />
               </AppLink>
               <Link to="/api" className="btn btn--ghost">
                 Read the API docs
@@ -238,8 +238,8 @@ export default function Landing() {
         <div className="container close__inner">
           <h2 id="close-title">Give an agent a budget. Keep the leash.</h2>
           <div className="close__actions">
-            <AppLink to="/app/builder" className="btn btn--ink">
-              Spawn a team <Arrow />
+            <AppLink to="/app" className="btn btn--ink">
+              Start a desk <Arrow />
             </AppLink>
             <AppLink to="/app" className="btn btn--ghost">
               Open your dashboard

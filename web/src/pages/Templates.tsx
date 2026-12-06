@@ -35,8 +35,8 @@ export default function Templates() {
                   <p className="tpl__job">{t.job}</p>
                   <p className="tpl__shows">{SHOWS[t.label]}</p>
                   <div className="tpl__actions">
-                    <AppLink to={`/app/builder?template=${t.label}`} className="btn">
-                      Use this template <Arrow />
+                    <AppLink to="/app" className="btn">
+                      Start a desk <Arrow />
                     </AppLink>
                   </div>
                 </div>
@@ -80,8 +80,8 @@ export default function Templates() {
         <div className="container close__inner">
           <h2>Nothing fits? Build your own</h2>
           <div className="close__actions">
-            <AppLink to="/app/builder" className="btn btn--ink">
-              Open the builder <Arrow />
+            <AppLink to="/app" className="btn btn--ink">
+              Open your dashboard <Arrow />
             </AppLink>
             <Link to="/api" className="btn btn--ghost">
               Use the API

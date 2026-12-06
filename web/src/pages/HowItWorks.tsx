@@ -151,8 +151,8 @@ export default function HowItWorks() {
             <AppLink to="/app" className="btn btn--ink">
               Open your dashboard <Arrow />
             </AppLink>
-            <AppLink to="/app/builder" className="btn btn--ghost">
-              Spawn a team
+            <AppLink to="/app" className="btn btn--ghost">
+              Start a desk
             </AppLink>
           </div>
         </div>

@@ -17,7 +17,6 @@ import TeamDetail from './pages/app/TeamDetail';
 import AgentProfile from './pages/app/AgentProfile';
 import Activity from './pages/app/Activity';
 import Interventions from './pages/app/Interventions';
-import Builder from './pages/app/Builder';
 import Settings from './pages/app/Settings';
 import Search from './pages/app/Search';
 
@@ -35,7 +34,6 @@ const TITLES: Record<string, string> = {
   '/app/proofs': 'Proofs',
   '/app/activity': 'Activity',
   '/app/interventions': 'Interventions',
-  '/app/builder': 'Builder',
   '/app/settings': 'Settings',
 };
 
@@ -73,7 +71,7 @@ export default function App() {
           <Route path="agents/:name" element={<AgentProfile />} />
           <Route path="activity" element={<Activity />} />
           <Route path="interventions" element={<Interventions />} />
-          <Route path="builder" element={<Builder />} />
+          <Route path="builder" element={<Navigate to="/app" replace />} />
           <Route path="settings" element={<Settings />} />
         </Route>
         <Route element={<PublicLayout />}>

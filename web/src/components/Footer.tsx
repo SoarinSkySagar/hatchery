@@ -20,7 +20,7 @@ export default function Footer() {
           <h2 className="footer__head">Product</h2>
           <Link to="/how-it-works">How it works</Link>
           <Link to="/templates">Templates</Link>
-          <AppLink to="/app/builder">Build a stack</AppLink>
+          <AppLink to="/app">Start a desk</AppLink>
           <Link to="/api">API and MCP</Link>
         </nav>
         <nav className="footer__col" aria-label="Dashboard">
