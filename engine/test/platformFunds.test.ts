@@ -7,11 +7,12 @@ import { beforeEach, expect, test } from 'vitest';
 import { registerPlatform } from '../src/api/platform';
 import { longZeroAddress } from '../src/evm/venues';
 import { Auth, makeToken } from '../src/platform/auth';
-import { fundsService, hederaTraders, readFunds, rootFreeUsd, topUpFrom, userFuel, type FundsChain, type HbarPort } from '../src/platform/funds';
+import { fundsService, hederaTraders, readFunds, rootFreeUsd, sepoliaFuel, sepoliaRootFreeUsd, sepoliaTraders, topUpFrom, userFuel, type EthPort, type FundsChain, type HbarPort, type SepoliaChain } from '../src/platform/funds';
 import { reserve, updateUser, type Owner, type User } from '../src/platform/registry';
 import type { Tree } from '../src/tree/types';
 
 const TOKEN = '0x13d31D271FC7405e95e0654caF49Fd7e283a07D2' as Hex;
+const SEP_TOKEN = '0x60620890C211EA4dE6c926b2b812746ee9449F0E' as Hex;
 const rootKey = PrivateKey.generateECDSA();
 const ROOT = '0.0.4242';
 const rootAddr = longZeroAddress(ROOT);
@@ -127,6 +128,35 @@ let dir: string;
 let tusdSent: { from: string; to: string; usd: number }[];
 let recorded: { user: string; entry: unknown }[];
 
+// ---- the user's Sepolia root (eth-desk) ----
+const sepKey = PrivateKey.generateECDSA();
+const SEP_ROOT = `0x${sepKey.publicKey.toEvmAddress()}` as Hex;
+const S1 = '0x00000000000000000000000000000000000005e9' as Hex;
+let ethOf: Record<string, number>;
+let sepTusdOf: Record<string, number>;
+let sepAllowed: Record<string, number>;
+let sepSent: { kind: 'eth' | 'tusd'; signer: string; to: string; amount: number }[];
+const sepChain: SepoliaChain = {
+  tusd: async (a) => sepTusdOf[a.toLowerCase()] ?? 0,
+  allowance: async (o, sp) => (o.toLowerCase() === SEP_ROOT.toLowerCase() ? sepAllowed[sp.toLowerCase()] ?? 0 : 0),
+  eth: async (a) => ethOf[a.toLowerCase()] ?? 0,
+};
+const ethPort: EthPort = {
+  balance: async (a) => ethOf[a.toLowerCase()] ?? 0,
+  transfer: async (from, key, to, eth) => {
+    sepSent.push({ kind: 'eth', signer: `0x${key.publicKey.toEvmAddress()}`, to, amount: eth });
+    ethOf[from.toLowerCase()] = (ethOf[from.toLowerCase()] ?? 0) - eth;
+    ethOf[to.toLowerCase()] = (ethOf[to.toLowerCase()] ?? 0) + eth;
+    return '0xeth';
+  },
+};
+beforeEach(() => {
+  ethOf = { [SEP_ROOT.toLowerCase()]: 0.01, [S1.toLowerCase()]: 0.0001 };
+  sepTusdOf = { [SEP_ROOT.toLowerCase()]: 80 };
+  sepAllowed = { [S1.toLowerCase()]: 30 };
+  sepSent = [];
+});
+
 const app = (extra: { now?: () => number } = {}) => {
   const funds = fundsService({
     chain, hbar: port, tokenAddress: TOKEN,
@@ -135,6 +165,13 @@ const app = (extra: { now?: () => number } = {}) => {
     rootKey: () => rootKey,
     record: async (u, entry) => { recorded.push({ user: u.username, entry }); },
     cacheMs: 0,
+    sepolia: {
+      chain: sepChain,
+      eth: ethPort,
+      tokenAddress: SEP_TOKEN,
+      sendTusd: async (key, to, usd) => { sepSent.push({ kind: 'tusd', signer: `0x${key.publicKey.toEvmAddress()}`, to, amount: usd }); return '0xtusd'; },
+      root: (u) => (u.sepoliaRoot ? { address: u.sepoliaRoot as Hex, key: sepKey } : null),
+    },
   });
   return registerPlatform(Fastify(), { dir, auth: new Auth({ secret: SECRET }), signup: async () => ({ code: 500, body: {} }), funds, now: extra.now });
 };
@@ -176,12 +213,12 @@ test('withdraw needs a token; another user\'s tree is 403; a wallet without a tr
   ready(evmOwner, 'alice');
   ready(hederaOwner, 'bob', '0.0.5555');
   const a = app();
-  expect((await withdraw(a, null, { asset: 'tusd', amount: 1 })).statusCode).toBe(401);
-  const other = await withdraw(a, hederaOwner, { asset: 'tusd', amount: 1, username: 'alice' });
+  expect((await withdraw(a, null, { asset: 'tusd', network: 'hedera', amount: 1 })).statusCode).toBe(401);
+  const other = await withdraw(a, hederaOwner, { asset: 'tusd', network: 'hedera', amount: 1, username: 'alice' });
   expect(other.statusCode).toBe(403);
   expect(other.json().error).toMatch(/owner/);
   const stranger: Owner = { kind: 'evm', address: '0x0000000000000000000000000000000000000c0c' };
-  expect((await withdraw(a, stranger, { asset: 'tusd', amount: 1 })).statusCode).toBe(403);
+  expect((await withdraw(a, stranger, { asset: 'tusd', network: 'hedera', amount: 1 })).statusCode).toBe(403);
   expect(tusdSent).toEqual([]);
   expect(sent).toEqual([]);
 });
@@ -189,14 +226,14 @@ test('withdraw needs a token; another user\'s tree is 403; a wallet without a tr
 test('withdraw: bad asset or amount is 400', async () => {
   ready(evmOwner, 'alice');
   const a = app();
-  for (const p of [{ asset: 'eth', amount: 1 }, { asset: 'tusd', amount: 0 }, { asset: 'tusd', amount: -5 }, { asset: 'hbar', amount: 'lots' }, { asset: 'tusd' }]) {
+  for (const p of [{ asset: 'btc', amount: 1 }, { asset: 'tusd', amount: 1 }, { asset: 'tusd', network: 'base', amount: 1 }, { asset: 'hbar', network: 'sepolia', amount: 1 }, { asset: 'eth', network: 'hedera', amount: 1 }, { asset: 'tusd', network: 'hedera', amount: 0 }, { asset: 'tusd', network: 'hedera', amount: -5 }, { asset: 'hbar', amount: 'lots' }, { asset: 'tusd' }]) {
     expect((await withdraw(a, evmOwner, p)).statusCode).toBe(400);
   }
 });
 
 test('withdraw tUSD: only the free balance; above it is 400 with a clear message', async () => {
   ready(evmOwner, 'alice');
-  const r = await withdraw(app(), evmOwner, { asset: 'tusd', amount: 160.01 });
+  const r = await withdraw(app(), evmOwner, { asset: 'tusd', network: 'hedera', amount: 160.01 });
   expect(r.statusCode).toBe(400);
   expect(r.json().error).toMatch(/up to 160 tUSD.*free balance.*90 tUSD is allocated/);
   expect(tusdSent).toEqual([]);
@@ -213,16 +250,16 @@ test('withdraw HBAR keeps a 1 HBAR reserve on the root', async () => {
 test('an evm owner gets tUSD and HBAR at their EVM address, signed by their root; each withdrawal is journaled with its tx id', async () => {
   ready(evmOwner, 'alice');
   const a = app();
-  const t = await withdraw(a, evmOwner, { asset: 'tusd', amount: 100 });
+  const t = await withdraw(a, evmOwner, { asset: 'tusd', network: 'hedera', amount: 100 });
   expect(t.statusCode).toBe(200);
-  expect(t.json()).toEqual({ asset: 'tusd', amount: 100, to: evmOwner.address, txId: '0.0.4242@2.2' });
+  expect(t.json()).toEqual({ asset: 'tusd', network: 'hedera', amount: 100, to: evmOwner.address, txId: '0.0.4242@2.2' });
   expect(tusdSent).toEqual([{ from: ROOT, to: evmOwner.address, usd: 100 }]);
   const h = await withdraw(a, evmOwner, { asset: 'hbar', amount: '2.5' });
   expect(h.statusCode).toBe(200);
   expect(sent).toEqual([{ kind: 'hbar', from: ROOT, signer: rootKey.publicKey.toStringRaw(), to: evmOwner.address, amount: 2.5 }]);
   expect(recorded).toEqual([
-    { user: 'alice', entry: { kind: 'intervention', data: { action: 'withdraw', asset: 'tusd', amount: 100, to: evmOwner.address, txId: '0.0.4242@2.2' }, txId: '0.0.4242@2.2' } },
-    { user: 'alice', entry: { kind: 'intervention', data: { action: 'withdraw', asset: 'hbar', amount: 2.5, to: evmOwner.address, txId: '0.0.4242@1.1' }, txId: '0.0.4242@1.1' } },
+    { user: 'alice', entry: { kind: 'intervention', data: { action: 'withdraw', asset: 'tusd', network: 'hedera', amount: 100, to: evmOwner.address, txId: '0.0.4242@2.2' }, txId: '0.0.4242@2.2' } },
+    { user: 'alice', entry: { kind: 'intervention', data: { action: 'withdraw', asset: 'hbar', network: 'hedera', amount: 2.5, to: evmOwner.address, txId: '0.0.4242@1.1' }, txId: '0.0.4242@1.1' } },
   ]);
 });
 
@@ -231,7 +268,7 @@ test('a hedera owner gets HBAR at their account id and tUSD at their EVM address
   const a = app();
   expect((await withdraw(a, hederaOwner, { asset: 'hbar', amount: 1 })).json().to).toBe('0.0.7007');
   expect(sent[0]!.to).toBe('0.0.7007');
-  expect((await withdraw(a, hederaOwner, { asset: 'tusd', amount: 5, username: 'bob' })).json().to).toBe(hederaOwner.address);
+  expect((await withdraw(a, hederaOwner, { asset: 'tusd', network: 'hedera', amount: 5, username: 'bob' })).json().to).toBe(hederaOwner.address);
   expect(tusdSent[0]!.to).toBe(hederaOwner.address);
 });
 
@@ -239,11 +276,11 @@ test('withdraw is rate limited per IP (10 an hour)', async () => {
   ready(evmOwner, 'alice');
   let clock = 1_000_000;
   const a = app({ now: () => clock });
-  for (let i = 0; i < 10; i++) expect((await withdraw(a, evmOwner, { asset: 'tusd', amount: 0.01 })).statusCode).toBe(200);
-  expect((await withdraw(a, evmOwner, { asset: 'tusd', amount: 0.01 })).statusCode).toBe(429);
-  expect((await withdraw(a, evmOwner, { asset: 'tusd', amount: 0.01 }, '10.0.0.2')).statusCode).toBe(200);
+  for (let i = 0; i < 10; i++) expect((await withdraw(a, evmOwner, { asset: 'tusd', network: 'hedera', amount: 0.01 })).statusCode).toBe(200);
+  expect((await withdraw(a, evmOwner, { asset: 'tusd', network: 'hedera', amount: 0.01 })).statusCode).toBe(429);
+  expect((await withdraw(a, evmOwner, { asset: 'tusd', network: 'hedera', amount: 0.01 }, '10.0.0.2')).statusCode).toBe(200);
   clock += 3_600_000;
-  expect((await withdraw(a, evmOwner, { asset: 'tusd', amount: 0.01 })).statusCode).toBe(200);
+  expect((await withdraw(a, evmOwner, { asset: 'tusd', network: 'hedera', amount: 0.01 })).statusCode).toBe(200);
 });
 
 test('withdraw gets a CORS grant only for the allowed origins', async () => {
@@ -256,4 +293,67 @@ test('withdraw gets a CORS grant only for the allowed origins', async () => {
   expect(evil.headers['access-control-allow-origin']).toBe('null');
   // without a funds service the routes answer 503
   expect((await a.inject('/api/u/alice/funds')).statusCode).toBe(503);
+});
+
+// ---- Sepolia: the user's own Sepolia root wallet (eth-desk) ----
+
+test('sepoliaTraders: the Sepolia traders not pruned; sepoliaRootFreeUsd: the Sepolia root\'s balance minus its allowances', async () => {
+  expect(sepoliaTraders(tree)).toEqual([S1]);
+  expect(await sepoliaRootFreeUsd(sepChain, SEP_ROOT, () => [S1])()).toBe(50);
+});
+
+test('sepoliaFuel: a trader low on gas is topped up from the user\'s Sepolia root; a root low on ETH skips with a finding', async () => {
+  const logs: Record<string, unknown>[] = [];
+  const fuel = sepoliaFuel(ethPort, { address: SEP_ROOT, key: sepKey }, async (d) => { logs.push(d); });
+  expect(await fuel(S1)).toMatchObject({ sent: 0.0007 });
+  expect(sepSent).toEqual([{ kind: 'eth', signer: SEP_ROOT.toLowerCase(), to: S1, amount: 0.0007 }]);
+  ethOf[SEP_ROOT.toLowerCase()] = 0.0006;
+  ethOf[S1.toLowerCase()] = 0;
+  expect(await fuel(S1)).toMatchObject({ skipped: 'sender-low' });
+  expect(logs[0]).toMatchObject({ check: 'gas-top-up-skipped', trader: S1, rootEth: 0.0006 });
+  const broken = sepoliaFuel({ ...ethPort, transfer: async () => { throw new Error('nonce too low'); } }, { address: SEP_ROOT, key: sepKey }, async (d) => { logs.push(d); });
+  ethOf[SEP_ROOT.toLowerCase()] = 1;
+  await expect(broken(S1)).resolves.toBeNull();
+  expect(logs[1]).toMatchObject({ check: 'gas-top-up-failed', trader: S1 });
+});
+
+test('withdraw from Sepolia needs the user\'s Sepolia root (the first ETH desk start creates it)', async () => {
+  ready(evmOwner, 'alice');
+  const r = await withdraw(app(), evmOwner, { asset: 'eth', amount: 0.001 });
+  expect(r.statusCode).toBe(409);
+  expect(r.json().error).toMatch(/ETH desk/);
+});
+
+test('withdraw Sepolia tUSD (free balance only) and ETH (above a reserve) from the user\'s Sepolia root to the owner\'s address', async () => {
+  ready(hederaOwner, 'bob');
+  updateUser(dir, 'bob', { sepoliaRoot: SEP_ROOT });
+  const a = app();
+  const tooMuch = await withdraw(a, hederaOwner, { asset: 'tusd', network: 'sepolia', amount: 50.01 });
+  expect(tooMuch.statusCode).toBe(400);
+  expect(tooMuch.json().error).toMatch(/up to 50 tUSD/);
+  const t = await withdraw(a, hederaOwner, { asset: 'tusd', network: 'sepolia', amount: 50 });
+  expect(t.json()).toEqual({ asset: 'tusd', network: 'sepolia', amount: 50, to: hederaOwner.address, txId: '0xtusd' });
+  const e = await withdraw(a, hederaOwner, { asset: 'eth', amount: 0.0096 });
+  expect(e.statusCode).toBe(400);
+  expect(e.json().error).toMatch(/up to 0\.0095 ETH.*keeps 0\.0005 ETH/);
+  const ok = await withdraw(a, hederaOwner, { asset: 'eth', network: 'sepolia', amount: 0.0095 });
+  expect(ok.json()).toEqual({ asset: 'eth', network: 'sepolia', amount: 0.0095, to: hederaOwner.address, txId: '0xeth' });
+  expect(sepSent).toEqual([
+    { kind: 'tusd', signer: SEP_ROOT.toLowerCase(), to: hederaOwner.address, amount: 50 },
+    { kind: 'eth', signer: SEP_ROOT.toLowerCase(), to: hederaOwner.address, amount: 0.0095 },
+  ]);
+  expect(tusdSent).toEqual([]); // nothing left the Hedera root
+  expect(recorded.map((r) => (r.entry as { data: { network: string; asset: string } }).data)).toMatchObject([{ asset: 'tusd', network: 'sepolia' }, { asset: 'eth', network: 'sepolia' }]);
+});
+
+test('networkBalances: free and allocated tUSD and the gas of each network\'s root; null before the Sepolia root exists', async () => {
+  const u = ready(evmOwner, 'alice');
+  const f = fundsService({
+    chain, hbar: port, tokenAddress: TOKEN, sendTusd: async () => 'x', treeOf: () => tree, rootKey: () => rootKey, cacheMs: 0,
+    sepolia: { chain: sepChain, eth: ethPort, tokenAddress: SEP_TOKEN, sendTusd: async () => 'x', root: (x) => (x.sepoliaRoot ? { address: x.sepoliaRoot as Hex, key: sepKey } : null) },
+  });
+  expect(await f.networkBalances(u, 'hedera')).toEqual({ tusdFree: 160, tusdAllocated: 90, gas: 10 });
+  expect(await f.networkBalances(u, 'sepolia')).toBeNull();
+  const v = updateUser(dir, 'alice', { sepoliaRoot: SEP_ROOT });
+  expect(await f.networkBalances(v, 'sepolia')).toEqual({ tusdFree: 50, tusdAllocated: 30, gas: 0.01 });
 });

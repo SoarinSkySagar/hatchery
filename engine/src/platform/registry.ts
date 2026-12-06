@@ -29,6 +29,10 @@ export interface User {
   funded?: boolean;
   /** Default (and records without the field): public. */
   visibility?: Visibility;
+  /** The user's own Sepolia root wallet (eth-desk money), made at the first ETH desk start; its key is in the user's key store. */
+  sepoliaRoot?: string;
+  /** Desk start jobs that are running or failed (a started desk has no entry: its status is its node's in the tree). */
+  deskJobs?: Record<string, { status: 'starting' | 'failed'; error?: string }>;
 }
 export interface Registry {
   users: Record<string, User>;

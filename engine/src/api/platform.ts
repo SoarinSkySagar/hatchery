@@ -177,7 +177,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
     }
   });
 
-  app.post<{ Body: { asset?: unknown; amount?: unknown; username?: unknown } }>('/api/withdraw', async (req, reply) => {
+  app.post<{ Body: { asset?: unknown; amount?: unknown; network?: unknown; username?: unknown } }>('/api/withdraw', async (req, reply) => {
     const s = session(req);
     if (!s) return reply.code(401).send({ error: 'sign in first' });
     if (!limited.withdraw.hit(req.ip)) return tooMany(reply);
@@ -186,7 +186,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
     const asked = req.body?.username;
     if (asked !== undefined && asked !== mine?.username) return reply.code(403).send({ error: 'only the owner of a tree can withdraw from it' });
     if (!mine) return reply.code(403).send({ error: 'this wallet has no tree to withdraw from' });
-    const r = await opts.funds.withdraw(mine, { asset: req.body?.asset, amount: req.body?.amount });
+    const r = await opts.funds.withdraw(mine, { asset: req.body?.asset, amount: req.body?.amount, network: req.body?.network });
     return reply.code(r.code).send(r.body);
   });
 
