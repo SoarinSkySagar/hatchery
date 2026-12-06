@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Arrow from '../components/Arrow';
+import AppLink from '../components/AppLink';
 
 export default function NotFound() {
   return (
@@ -12,9 +13,9 @@ export default function NotFound() {
           <Link to="/" className="btn">
             Back to the hatchery <Arrow />
           </Link>
-          <Link to="/app" className="btn btn--ghost">
+          <AppLink to="/app" className="btn btn--ghost">
             Open the dashboard
-          </Link>
+          </AppLink>
         </div>
       </div>
     </div>
