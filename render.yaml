@@ -1,6 +1,8 @@
 # Render Blueprint for the Hatchery platform (API + keeper + every user's agent tree).
-# Needs a plan that does not sleep and a persistent disk: the free plan sleeps after 15 minutes without traffic
-# (the agents would stop) and has no disk (users' trees and agent keys would be lost on every restart).
+# Needs a plan that does not sleep: the free plan sleeps after 15 minutes without traffic (the agents would stop).
+# State lives in Postgres (DATABASE_URL, e.g. Neon's pooled URL with sslmode=require): the container's filesystem is
+# wiped on every restart and redeploy, so no disk is needed. Without DATABASE_URL the platform falls back to files under
+# /data, which then needs a persistent disk (see the commented block below) or users' trees and keys are lost.
 # Fill the secrets (sync: false) in the Render dashboard; never commit them.
 services:
   - type: web
@@ -9,11 +11,17 @@ services:
     plan: starter            # 512 MB RAM; the image's demo profile stays well under it
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    disk:
-      name: hatchery-data
-      mountPath: /data
-      sizeGB: 1
+    maxShutdownDelaySeconds: 180   # a stop waits for running epochs, then flushes queued writes to the database
+    # Only without DATABASE_URL (files mode):
+    # disk:
+    #   name: hatchery-data
+    #   mountPath: /data
+    #   sizeGB: 1
     envVars:
+      - key: DATABASE_URL      # Postgres (Neon pooled URL with ?sslmode=require works); all platform state lives here
+        sync: false
+      - key: KEY_ENCRYPTION_SECRET  # 64 hex characters (openssl rand -hex 32); encrypts agent keys in the database. Keep a copy: without it the keys cannot be read
+        sync: false
       - key: TRUST_PROXY       # Render sits in front: rate limits use the real client IP
         value: "1"
       - key: PLATFORM_ORIGINS  # sites allowed to sign in (add your own domain if you use one)

@@ -60,6 +60,13 @@ to be"); decisions below marked *(builder call)* were made to keep moving and ar
   ownerKey = `${kind}:${address lowercase}`
   ```
 - `data/users/<username>/`: `tree.json`, `keys.json`, `journal/`, `ens-queue.json`, `engine.lock` (same files as today).
+- Database mode (`DATABASE_URL`, 2026-12-06): the same state in Postgres instead of files, by scope (`platform` for
+  `data/`, `user:<username>` for `data/users/<username>/`): `documents (scope, key) → jsonb` (`registry`, `tree`,
+  `ens-queue`, `dismissed`), `agent_keys (scope, name)` (AES-256-GCM, `KEY_ENCRYPTION_SECRET`; the rater key is
+  `file:rater.key`), `journal_entries (scope, epoch, idx) → jsonb` and `seals (scope, epoch) → jsonb`. Memory holds the
+  documents, keys and the journal of the current and recent unsealed epochs; writes are queued in order per scope and
+  flushed on stop; a Postgres advisory lock per scope replaces `engine.lock`. `scripts/migrate-to-db.ts` copies a data
+  directory in.
 
 ## API contract (the site and the engine both follow this)
 
