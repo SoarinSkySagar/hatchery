@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Venues } from '../agents/warden';
 import type { Auth } from '../platform/auth';
+import type { FundsService } from '../platform/funds';
 import { DEFAULT_RATE_LIMITS, RateLimiter, type RateLimits } from '../platform/rateLimit';
 import { findByOwner, getUser, publicUser, shownError, userDir, validUsername, type Owner, type User } from '../platform/registry';
 import type { SnapshotDeps } from './snapshot';
@@ -22,12 +23,14 @@ export interface PlatformApiOptions {
   rateLimits?: Partial<RateLimits>;
   /** Milliseconds (rate-limit windows; tests). */
   now?: () => number;
+  /** Deposits and withdrawals (platform/funds.ts); without it the funds routes answer 503. */
+  funds?: FundsService;
 }
 
 /** Paths of the v3 platform API. */
-const PLATFORM_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$)|users\/|u\/)/;
+const PLATFORM_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$)|withdraw(\?|$)|users\/|u\/)/;
 /** The sign-in and account paths: only the allowed origins (the site) get a CORS grant. */
-const ACCOUNT_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$))/;
+const ACCOUNT_PATH = /^\/api\/(auth\/|me(\?|$)|signup(\?|$)|withdraw(\?|$))/;
 
 /**
  * The v3 platform routes (spec "API contract"): sign-in, me, signup, and each user's tree by username. Registers on an
@@ -37,7 +40,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
   const { auth, dir } = opts;
   const limits = { ...DEFAULT_RATE_LIMITS, ...opts.rateLimits };
   const limiter = (k: keyof RateLimits) => new RateLimiter(limits[k][0], limits[k][1], opts.now);
-  const limited = { nonce: limiter('nonce'), verify: limiter('verify'), signup: limiter('signup') };
+  const limited = { nonce: limiter('nonce'), verify: limiter('verify'), signup: limiter('signup'), withdraw: limiter('withdraw') };
   const tooMany = (reply: { code(c: number): { send(b: unknown): unknown } }) => reply.code(429).send({ error: 'too many requests from this address; wait a little and try again' });
 
   // CORS, registered after createApi's hook so it decides for the platform paths. Public reads: any origin. Sign-in,
@@ -54,7 +57,7 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
     reply.header('vary', 'origin');
   });
   if (!app.hasRoute({ method: 'OPTIONS', url: '/*' })) {
-    for (const path of ['/api/auth/*', '/api/me', '/api/signup', '/api/users/*', '/api/u/*']) app.options(path, async (_req, reply) => reply.code(204).send());
+    for (const path of ['/api/auth/*', '/api/me', '/api/signup', '/api/withdraw', '/api/users/*', '/api/u/*']) app.options(path, async (_req, reply) => reply.code(204).send());
   }
 
   const session = (req: { headers: Record<string, string | string[] | undefined> }) => auth.fromHeader(req.headers.authorization);
@@ -131,6 +134,34 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
   app.get<{ Params: { username: string; leafId: string } }>('/api/u/:username/proofs/:leafId', async (req, reply) => {
     const r = readerOf(req.params.username)?.proof(req.params.leafId);
     return r ? reply.code(r.code).send(r.body) : reply.code(404).send(notReady);
+  });
+
+  // ---- deposits and withdrawals (deposit model) ----
+  const noFunds = { error: 'deposits and withdrawals are not available on this server' };
+
+  app.get<{ Params: { username: string } }>('/api/u/:username/funds', async (req, reply) => {
+    if (!opts.funds) return reply.code(503).send(noFunds);
+    const u = userOf(req.params.username);
+    if (!u || !u.rootAccountId) return reply.code(404).send({ error: 'no such user, or their root agent has no account yet' });
+    try {
+      return await opts.funds.funds(u);
+    } catch {
+      // chain errors can carry the RPC URL (and its key): never sent
+      return reply.code(502).send({ error: 'could not read the balances; try again in a minute' });
+    }
+  });
+
+  app.post<{ Body: { asset?: unknown; amount?: unknown; username?: unknown } }>('/api/withdraw', async (req, reply) => {
+    const s = session(req);
+    if (!s) return reply.code(401).send({ error: 'sign in first' });
+    if (!limited.withdraw.hit(req.ip)) return tooMany(reply);
+    if (!opts.funds) return reply.code(503).send(noFunds);
+    const mine = findByOwner(dir, { kind: s.k, address: s.a });
+    const asked = req.body?.username;
+    if (asked !== undefined && asked !== mine?.username) return reply.code(403).send({ error: 'only the owner of a tree can withdraw from it' });
+    if (!mine) return reply.code(403).send({ error: 'this wallet has no tree to withdraw from' });
+    const r = await opts.funds.withdraw(mine, { asset: req.body?.asset, amount: req.body?.amount });
+    return reply.code(r.code).send(r.body);
   });
 
   return app;

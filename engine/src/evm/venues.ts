@@ -191,7 +191,7 @@ export interface HederaLow {
   read<T>(address: Hex, abi: unknown, functionName: string, args?: unknown[]): Promise<T>;
 }
 
-function liveHederaLow(env: Record<string, string>): HederaLow {
+export function liveHederaLow(env: Record<string, string>): HederaLow {
   const pub = hederaPublic();
   const { account: op, wallet } = hederaWallet(env.HEDERA_OPERATOR_KEY as Hex);
   return {

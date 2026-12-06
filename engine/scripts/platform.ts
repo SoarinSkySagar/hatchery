@@ -7,8 +7,6 @@ import { createApi } from '../src/api/server';
 import { defaultRegistry } from '../src/blocks/registry';
 import { readEnv } from '../src/env';
 import { hederaIO, makeVenue, sepoliaIO, type VenuePort } from '../src/evm/venues';
-import { topUpHbar } from '../src/hedera/accounts';
-import { createOperator } from '../src/hedera/client';
 import { createRater, ensureRaterKey, fundRater } from '../src/identity/reputation';
 import { createLlm } from '../src/llm/client';
 import { Keeper } from '../src/market/keeper';
@@ -17,7 +15,10 @@ import { Auth, originsFromEnv } from '../src/platform/auth';
 import { makeSmartMoney, type SmartAccount } from '../src/research/smartMoney';
 import { makeWhales } from '../src/research/whales';
 import { readFileSync } from 'node:fs';
-import { liveSignupDeps, ROOT_HBAR } from '../src/platform/live';
+import { hederaTraders, rootFreeUsd, USER_FEE_TARGET, userFuel } from '../src/platform/funds';
+import { liveFunds, liveFundsChain, liveHbarPort, liveSignupDeps } from '../src/platform/live';
+import { Journal } from '../src/proofs/journal';
+import type { LogEntry } from '../src/messages/schema';
 import { loadRegistry, userDir, type User } from '../src/platform/registry';
 import { recoverInterrupted, signupService } from '../src/platform/signup';
 import { MAX_LEVERAGE } from '../src/traders/common';
@@ -59,7 +60,9 @@ const llm = createLlm(
 const rater = ensureRaterKey(`${dataDir}/rater.key`);
 await fundRater({ rpcUrl: env.SEPOLIA_RPC_URL!, rootKey: env.SEPOLIA_ROOT_KEY as `0x${string}`, rater: rater.address });
 const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key, apiUrl });
-const feeClient = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!).client; // tops up trader fee HBAR
+// Deposit model: each user's root pays its traders' fee HBAR and its free tUSD joins the money split
+const hbarPort = liveHbarPort();
+const fundsChain = liveFundsChain();
 const sepoliaVenue = makeVenue('sepolia', sepoliaIO(env));
 // One smart-money and one whale reader for every user (their caches are shared). SMART_CANDIDATES points to a shipped
 // snapshot of winning accounts (config/smart-candidates.json) so the ~38 MB leaderboard is never downloaded: the demo
@@ -83,6 +86,8 @@ interface Engine {
   idle(): Promise<void>;
   /** Release the context (Hedera client and the data-dir lock). */
   close(): void;
+  /** Log to the user's tree (HCS and the journal), through the engine that owns the data directory. */
+  log(entry: LogEntry): Promise<void>;
 }
 const engines = new Map<string, Engine>();
 const starting = new Set<string>();
@@ -123,9 +128,15 @@ async function startEngine(u: User): Promise<void> {
       if (busy) return void console.log(`[${u.username}] EPOCH-SKIP previous epoch still running`);
       busy = (async () => {
         const ended = tree().epoch;
-        // the user's root pays its own approval fees from its HBAR; keep it able to
-        await topUpHbar(feeClient, u.rootAccountId!, 10, ROOT_HBAR).catch((e) => console.error(`[${u.username}] root top-up`, String(e).slice(0, 120)));
-        const s = await runEpochV2(c, { venues, ensQueue, feedback, computePool, writeEns: true, evolve, fuel: (acct) => topUpHbar(feeClient, acct, 8, 15) });
+        // Deposit model: the root's free tUSD joins the split; its traders' fee HBAR comes from the root (signed by the
+        // root key), never from the operator, and the root itself is funded by the user's HBAR deposits
+        const finding = (data: Record<string, unknown>) => c.log({ agent: root.name, kind: 'finding', ts: Math.floor(Date.now() / 1000), data });
+        const s = await runEpochV2(c, {
+          venues, ensQueue, feedback, computePool, writeEns: true, evolve,
+          fuel: userFuel(hbarPort, root, finding),
+          feeHbar: USER_FEE_TARGET,
+          rootFreeUsd: rootFreeUsd(fundsChain, root.accountId, () => hederaTraders(tree())),
+        });
         // a seal that fails (network) is retried after every later epoch until it lands; it is idempotent
         unsealed.add(ended);
         const seals: string[] = [];
@@ -147,6 +158,7 @@ async function startEngine(u: User): Promise<void> {
       halt: () => { clearInterval(epochTimer); r.stop(); },
       idle: async () => { while (busy) await busy; },
       close: () => c.close(),
+      log: (entry) => c.log(entry),
     });
     console.log(`[platform] engine started for ${u.username} (${u.rootName}, root ${u.rootAccountId}, desks ${desks.join(', ')})`);
   } catch (e) {
@@ -181,6 +193,18 @@ registerPlatform(app, {
   },
   venuesFor: (u) => venuesOf(rootOf(u)),
   sepoliaRpc: env.SEPOLIA_RPC_URL,
+  // deposits and withdrawals; a withdrawal is logged to the user's tree through its engine (one writer per data
+  // directory), or straight to its journal while the engine is not running
+  funds: liveFunds(env, dataDir, {
+    log: (l) => console.log(l),
+    record: async (u, e) => {
+      const entry: LogEntry = { agent: u.rootName, kind: e.kind, data: e.data, txId: e.txId, ts: Math.floor(Date.now() / 1000) };
+      const engine = engines.get(u.username);
+      if (engine) return engine.log(entry);
+      const tree = fileStore(userDir(dataDir, u.username)).load();
+      new Journal(`${userDir(dataDir, u.username)}/journal`).append(tree?.epoch ?? 0, { ...entry, data: e.data });
+    },
+  }),
 });
 await app.listen({ port, host });
 console.log(`Hatchery platform on http://${host}:${port}: epoch every ${epochMin} min, keeper every ${keeperMin} min`);

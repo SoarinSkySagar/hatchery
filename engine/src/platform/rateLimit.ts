@@ -38,5 +38,6 @@ export interface RateLimits {
   nonce: [number, number];
   verify: [number, number];
   signup: [number, number];
+  withdraw: [number, number];
 }
-export const DEFAULT_RATE_LIMITS: RateLimits = { nonce: [20, 60_000], verify: [10, 60_000], signup: [3, 3_600_000] };
+export const DEFAULT_RATE_LIMITS: RateLimits = { nonce: [20, 60_000], verify: [10, 60_000], signup: [3, 3_600_000], withdraw: [10, 3_600_000] };

@@ -74,6 +74,8 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 | GET | `/api/u/:username/snapshot` | | same shape as today's `/api/snapshot`, for that user's tree (404 until ready) |
 | GET | `/api/u/:username/epochs/:n/leaves` | | same as today's `/api/epochs/:n/leaves` |
 | GET | `/api/u/:username/proofs/:leafId` | | same as today's `/api/proofs/:leafId` |
+| GET | `/api/u/:username/funds` | | `{ rootAccountId, rootEvmAddress, tusd: { free, allocated, inTraders }, hbar: { root }, tokenAddress, chainId: 296 }`; 404 unknown user or no root account yet; 502 `{ error }` balances could not be read |
+| POST | `/api/withdraw` (auth, owner only) | `{ asset: 'tusd' \| 'hbar', amount, username? }` | 200 `{ asset, amount, to, txId }`; 400 `{ error }` bad asset/amount or above the free amount (the message says the maximum); 401 no token; 403 `username` is not the caller's tree, or the wallet has no tree; 409 no root account yet; 429 per-IP limit; 502 balance read or transfer failed (nothing sent) |
 
 - **Sign-in message** (EIP-4361, Sign-In with Ethereum; exact):
   `${domain} wants you to sign in with your Ethereum account:\n${checksumAddress}\n\nSign in to Hatchery\n\nURI: ${uri}\nVersion: 1\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${iso}\nExpiration Time: ${iso + 10 min}`.
@@ -86,9 +88,24 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 - **The site** signs only a message whose domain is its own host, whose address is the connected one and whose chain id
   is the selected network's. It sends the token and runs sign-in/signup only against its build-time API
   (`VITE_API_URL`); `?api=` changes where public tree reads go, never where the token goes.
-- **Rate limits** (per client IP, fixed window, in memory): nonce 20/min, verify 10/min, signup 3/hour; 429
+- **Funds** (deposit model): `rootEvmAddress` is the root account's long-zero address, what MetaMask on Hedera sends
+  tUSD (`transfer` on `tokenAddress`, the tUSD contract of `config/hedera.json`) and HBAR (native value, 18 decimals on
+  the JSON-RPC relay) to. `tusd.free` = the root's tUSD balance minus the allowances it has outstanding to its Hedera
+  traders (never below 0): handed to the traders at the next epoch, or withdrawable. `tusd.allocated` = those
+  allowances; `tusd.inTraders` = tUSD the traders hold. `hbar.root` from the mirror node. tUSD reads go through the
+  Hedera JSON-RPC relay. Cached 10 s per user.
+- **Withdraw**: from the caller's own root (signed by the root key) to the owner's own wallet only: tUSD (an ERC-20
+  on Hedera EVM) to the owner's EVM address for both kinds (for a `hedera` owner that is the address MetaMask signs
+  with, the account's alias); HBAR to the `hedera` owner's account id, or to the `evm` owner's address (Hedera takes
+  an EVM address as an alias). Limits: tUSD up to `tusd.free` (read fresh, never cached), HBAR up to the root's HBAR
+  minus a 1 HBAR reserve for its fees. Each withdrawal is logged to the user's tree (`intervention`,
+  `{ action: 'withdraw', asset, amount, to, txId }`, with the tx id) through the user's engine, or to its journal
+  while the engine is not running.
+- **Rate limits** (per client IP, fixed window, in memory): nonce 20/min, verify 10/min, signup 3/hour, withdraw
+  10/hour; 429
   `{ error }` past them. The IP is the socket's, or `X-Forwarded-For` when `TRUST_PROXY=1` (only behind a proxy).
-- **CORS**: public reads allow any origin; `/api/auth/*`, `/api/me` and `/api/signup` grant only `PLATFORM_ORIGINS`.
+- **CORS**: public reads allow any origin; `/api/auth/*`, `/api/me`, `/api/signup` and `/api/withdraw` grant only
+  `PLATFORM_ORIGINS`.
 - **Signup errors** (`error` in `/api/users/:username` and `/api/me`) are generic and name the failed step only:
   `setting up the ENS name failed`, `creating the root account failed`, `building the root agent failed` or
   `spawning the first desk failed` (chain errors can carry the RPC URL and its API key; records from before the
@@ -133,6 +150,13 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 - `hederaIO(env, root?)`: root writes and the root address from the user's root account (Hedera SDK, long-zero address).
 - `initUserRoot(ctx, budget)`: like `initRoot`, without creating the root's ENS subname.
 - `scripts/platform.ts`: API + keeper + per-user runner/epoch/seal loops (epoch minutes, report minutes from flags).
+  Each user epoch passes `rootFreeUsd` (deposits join the split), `fuel: userFuel(...)` (trader fee HBAR from the
+  user's root) and `feeHbar: 2`; the operator no longer tops up any user root.
+- `spawnDesk(spec, ctx, venue, { capital?, traderHbar? })`: capital 0 means no allowances and caps at 25 USD.
+- `runEpochV2(..., { rootFreeUsd? })`: the money pool is `sum of desk values + rootFreeUsd()` (0 and a `finding`
+  `root-free-balance` when it cannot be read).
+- `platform/funds.ts`: `topUpFrom(port, from, fromKey, to, min, target, reserve)`, `userFuel`, `readFunds`,
+  `rootFreeUsd`, `fundsService` (the API's funds and withdraw logic); the live adapters are in `platform/live.ts`.
 - Docker: the image's default command stays the read-only API; `platform.ts` runs with the data dir mounted
   read-write and the secrets passed at run time (never baked).
 
@@ -143,4 +167,6 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 
 ## Not in v3 (follow-ups)
 
-- Users adding more desks or Sepolia desks from the dashboard; withdrawing; HashPack; actions per user.
+- Users adding more desks or Sepolia desks from the dashboard; HashPack; actions per user.
+- Withdrawing money a trader holds (only the root's free balance can be withdrawn; a trader's share comes back to the
+  root as reputation moves it).
