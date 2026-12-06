@@ -1,7 +1,7 @@
 import { AccountId, Hbar, TransferTransaction, type PrivateKey } from '@hashgraph/sdk';
 import { createPublicClient, createWalletClient, formatEther, http, parseEther, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
+import { sepolia } from '../evm/sepoliaFees';
 import { loadFleetConfig } from '../evm/fleet';
 import { hAbi, hederaPublic, loadHederaConfig } from '../evm/hederaEvm';
 import { liveHederaLow } from '../evm/venues';

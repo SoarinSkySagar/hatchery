@@ -4,7 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { packetToBytes } from 'viem/ens';
 import { NoncePipeline } from '../evm/noncePipeline';
 import { withTxRetry } from '../evm/retry';
-import { sepolia } from 'viem/chains';
+import { bumpFees, currentFees, liveReceipts, sepolia } from '../evm/sepoliaFees';
 
 const abi = (n: string) => JSON.parse(readFileSync(new URL(`../../abi/${n}.json`, import.meta.url), 'utf8'));
 
@@ -93,21 +93,16 @@ export function createEnsAdapter(opts: EnsAdapterOptions) {
   if (opts.pipeline && !pipe) {
     pipe = new NoncePipeline<Req>({
       nonce: () => pub.getTransactionCount({ address: account.address, blockTag: 'pending' }),
-      send: (req, nonce) => wallet.writeContract({ ...req, nonce } as Req),
-      async mined(hash) {
-        let replaced: string | undefined;
-        const r = await pub.waitForTransactionReceipt({ hash, timeout: opts.receiptTimeoutMs ?? 180_000, onReplaced: (x) => { replaced = x.reason; } });
-        // a different transaction took this nonce (a stale nonce read): this one never ran
-        if (replaced && replaced !== 'repriced') throw new Error(`transaction ${hash} was ${replaced}`);
-        return r.status === 'success';
-      },
-    });
+      // floored fees (the chain's hook); a re-send of a dropped one outbids it by 25% per bump
+      send: async (req, nonce, bump) => wallet.writeContract({ ...req, nonce, ...(bump ? bumpFees(await currentFees(pub), bump) : {}) } as Req),
+      ...liveReceipts(pub),
+    }, { confirm: { waitMs: opts.receiptTimeoutMs ?? 60_000 } });
     pipelines.set(pipeKey, pipe as NoncePipeline<unknown>);
   }
 
   const send = async (req: Req): Promise<Hex> => {
     if (pipe) return pipe.submit(req);
-    const hash = await withTxRetry(account.address, () => wallet.writeContract(req));
+    const hash = await withTxRetry(account.address, (o) => wallet.writeContract({ ...req, ...o } as Req));
     const r = await pub.waitForTransactionReceipt({ hash });
     if (r.status !== 'success') throw new Error(`transaction reverted: ${hash}`);
     return hash;

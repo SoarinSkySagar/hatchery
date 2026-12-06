@@ -8,7 +8,8 @@ function fakeChain() {
   let mined = 0; // nonces below this are mined
   const pool = new Map<number, { req: string; hash: Hex }>();
   const waiters = new Map<Hex, (ok: boolean) => void>();
-  const sends: { req: string; nonce: number }[] = [];
+  const results = new Map<Hex, boolean>();
+  const sends: { req: string; nonce: number; bump?: number }[] = [];
   const failSend: (string | null)[] = []; // queued errors for the next sends (null = no error)
   let staleNonce: number | null = null;
   let maxPending = 0;
@@ -19,21 +20,26 @@ function fakeChain() {
       while (pool.has(n)) n++;
       return n;
     },
-    async send(req, nonce) {
+    async send(req, nonce, bump) {
       const err = failSend.shift();
       if (err) throw new Error(err);
       if (nonce < mined) throw new Error('nonce too low');
       if (pool.has(nonce)) throw new Error('replacement transaction underpriced');
-      const hash = `0x${req}-${nonce}` as Hex;
+      const hash = `0x${req}-${nonce}${bump ? `-bump${bump}` : ''}` as Hex;
       pool.set(nonce, { req, hash });
-      sends.push({ req, nonce });
+      sends.push(bump ? { req, nonce, bump } : { req, nonce });
       maxPending = Math.max(maxPending, pool.size);
       return hash;
     },
-    mined: (hash) => new Promise<boolean>((resolve, reject) => {
-      waiters.set(hash, resolve);
-      void reject;
-    }),
+    receipt: (hash, ms) => {
+      if (results.has(hash)) return Promise.resolve(results.get(hash)!);
+      if (ms <= 0) return Promise.resolve(null);
+      return new Promise<boolean | null>((resolve) => {
+        const t = setTimeout(() => resolve(null), ms);
+        waiters.set(hash, (ok) => { clearTimeout(t); resolve(ok); });
+      });
+    },
+    known: async (hash) => results.has(hash) || [...pool.values()].some((t) => t.hash === hash),
   };
   /** Mine every contiguous pending transaction (`revert` names requests that revert). */
   const mine = (revert: string[] = []) => {
@@ -41,6 +47,7 @@ function fakeChain() {
       const tx = pool.get(mined)!;
       pool.delete(mined);
       mined++;
+      results.set(tx.hash, !revert.includes(tx.req));
       waiters.get(tx.hash)?.(!revert.includes(tx.req));
     }
   };
@@ -55,7 +62,7 @@ function fakeChain() {
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const settle = async (n = 10) => { for (let i = 0; i < n; i++) await tick(); };
-const noSleep = { sleep: async () => undefined };
+const noSleep = { sleep: async () => undefined, confirm: { waitMs: 20, maxWaits: 1000, maxResends: 3 } };
 
 test('several sends go out with consecutive nonces before the first is mined, at most maxInFlight', async () => {
   const f = fakeChain();
@@ -114,24 +121,42 @@ test('a reverted transaction rejects its own submit only; the others still land'
   expect(await c).toBe('0xc-2');
 });
 
-test('a dropped transaction rejects (the caller retries the job) and the next send refills the gap', async () => {
+test('a dropped transaction (unknown to the node) is sent again with the same nonce and bumped fees', async () => {
   const f = fakeChain();
-  let timeouts = 0;
-  const chain: PipelineChain<string> = {
-    ...f.chain,
-    mined: (hash) => (hash.startsWith('0xgone') ? (timeouts++, Promise.reject(new Error('timed out waiting for receipt'))) : f.chain.mined(hash)),
-  };
-  const p = new NoncePipeline(chain, { maxInFlight: 4, ...noSleep });
-  const gone = expect(p.submit('gone')).rejects.toThrow(/timed out/);
+  const p = new NoncePipeline(f.chain, { maxInFlight: 4, ...noSleep });
+  const gone = p.submit('gone');
   await settle();
-  f.drop(0);
+  f.drop(0); // evicted: the node no longer knows it
+  for (let i = 0; i < 50 && f.sends.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  expect(f.sends).toEqual([{ req: 'gone', nonce: 0 }, { req: 'gone', nonce: 0, bump: 1 }]);
+  f.mine();
+  expect(await gone).toBe('0xgone-0-bump1');
+});
+
+test('a transaction the node still has is waited for, not sent again', async () => {
+  const f = fakeChain();
+  const p = new NoncePipeline(f.chain, { maxInFlight: 4, ...noSleep });
+  const slow = p.submit('slow');
+  await new Promise((r) => setTimeout(r, 100)); // several receipt timeouts
+  expect(f.sends).toEqual([{ req: 'slow', nonce: 0 }]);
+  f.mine();
+  expect(await slow).toBe('0xslow-0');
+});
+
+test('dropped again after every re-send: a clear error, the nonce is re-read for the next send', async () => {
+  const f = fakeChain();
+  const p = new NoncePipeline(f.chain, { maxInFlight: 4, ...noSleep });
+  const gone = expect(p.submit('gone')).rejects.toThrow(/dropped by the node 4 times/);
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 50 && f.sends.length < i + 1; j++) await new Promise((r) => setTimeout(r, 10));
+    f.drop(0);
+  }
   await gone;
   const next = p.submit('next');
   await settle();
-  expect(f.sends.at(-1)).toEqual({ req: 'next', nonce: 0 }); // resynced: the gap at 0 is filled
+  expect(f.sends.at(-1)).toEqual({ req: 'next', nonce: 0 });
   f.mine();
   expect(await next).toBe('0xnext-0');
-  expect(timeouts).toBe(1);
 });
 
 test('a non-transient send error (execution reverted in estimation) is thrown at once and frees its slot', async () => {

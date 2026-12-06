@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, http, nonceManager, parseEther, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
+import { sepolia } from './sepoliaFees';
 import { withTxRetry } from './retry';
 import type { FleetCaps, FleetPort } from '../tree/ports';
 
@@ -30,14 +30,14 @@ export function createFleet(opts: { rpcUrl: string; privateKey: Hex; config?: Fl
   };
 
   const setAgent = (agent: Hex, active: boolean, caps: FleetCaps) =>
-    withTxRetry(account.address, () => wallet.writeContract({ address: cfg.registry, abi: abi('FleetRegistry'), functionName: 'setAgent', args: [agent, active, caps.maxPerSwap, caps.maxPerDay], account, chain: sepolia })).then(wait);
+    withTxRetry(account.address, (o) => wallet.writeContract({ address: cfg.registry, abi: abi('FleetRegistry'), functionName: 'setAgent', args: [agent, active, caps.maxPerSwap, caps.maxPerDay], account, chain: sepolia, ...o })).then(wait);
 
   const port: FleetPort = {
     /** Register the agent, give it tUSD up to its daily cap and a little ETH for gas. */
     async addAgent(agent, caps) {
       await setAgent(agent, true, caps);
-      await wait(await withTxRetry(account.address, () => wallet.writeContract({ address: cfg.tUSD, abi: abi('MockERC20'), functionName: 'mint', args: [agent, caps.maxPerDay], account, chain: sepolia })));
-      await wait(await withTxRetry(account.address, () => wallet.sendTransaction({ to: agent, value: parseEther(opts.gasTopUp ?? '0.0005'), account, chain: sepolia })));
+      await wait(await withTxRetry(account.address, (o) => wallet.writeContract({ address: cfg.tUSD, abi: abi('MockERC20'), functionName: 'mint', args: [agent, caps.maxPerDay], account, chain: sepolia, ...o })));
+      await wait(await withTxRetry(account.address, (o) => wallet.sendTransaction({ to: agent, value: parseEther(opts.gasTopUp ?? '0.0005'), account, chain: sepolia, ...o })));
     },
     async setCaps(agent, caps) {
       await setAgent(agent, true, caps);
@@ -55,7 +55,7 @@ export function createFleet(opts: { rpcUrl: string; privateKey: Hex; config?: Fl
     poolKey,
     /** Mint extra tUSD to an address (test tokens; open mint). */
     async fund(to: Hex, amount: bigint) {
-      return wait(await withTxRetry(account.address, () => wallet.writeContract({ address: cfg.tUSD, abi: abi('MockERC20'), functionName: 'mint', args: [to, amount], account, chain: sepolia })));
+      return wait(await withTxRetry(account.address, (o) => wallet.writeContract({ address: cfg.tUSD, abi: abi('MockERC20'), functionName: 'mint', args: [to, amount], account, chain: sepolia, ...o })));
     },
     isActive: async (agent: Hex) =>
       ((await pub.readContract({ address: cfg.registry, abi: abi('FleetRegistry'), functionName: 'agents', args: [agent] })) as [boolean, bigint, bigint])[0],
@@ -66,8 +66,8 @@ export function createFleet(opts: { rpcUrl: string; privateKey: Hex; config?: Fl
       const tokenIn = zeroForOne ? cfg.currency0 : cfg.currency1;
       const allowance = (await pub.readContract({ address: tokenIn, abi: abi('MockERC20'), functionName: 'allowance', args: [a.address, cfg.router] })) as bigint;
       // the root wallet (keeper) may have only one transaction in flight: retry the transient send errors like every other write
-      if (allowance < amountIn) await wait(await withTxRetry(a.address, () => w.writeContract({ address: tokenIn, abi: abi('MockERC20'), functionName: 'approve', args: [cfg.router, 2n ** 255n], account: a, chain: sepolia })));
-      return wait(await withTxRetry(a.address, () => w.writeContract({ address: cfg.router, abi: abi('FleetRouter'), functionName: 'swapExactIn', args: [poolKey, zeroForOne, amountIn, minOut], account: a, chain: sepolia })));
+      if (allowance < amountIn) await wait(await withTxRetry(a.address, (o) => w.writeContract({ address: tokenIn, abi: abi('MockERC20'), functionName: 'approve', args: [cfg.router, 2n ** 255n], account: a, chain: sepolia, ...o })));
+      return wait(await withTxRetry(a.address, (o) => w.writeContract({ address: cfg.router, abi: abi('FleetRouter'), functionName: 'swapExactIn', args: [poolKey, zeroForOne, amountIn, minOut], account: a, chain: sepolia, ...o })));
     },
   };
 }

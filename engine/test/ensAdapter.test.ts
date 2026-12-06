@@ -15,7 +15,7 @@ const PLATFORM = '0x77be51127025b4247d48ced62dedde357315f79c' as const;
 const ZERO = '0x0000000000000000000000000000000000000000';
 
 interface Label { owner: string; sub: string; resolver: string; expiry: bigint }
-type Tx = { from: string; to: string; fn: string; args: readonly unknown[]; nonce: number; hash: Hex; inner?: string[] };
+type Tx = { from: string; to: string; fn: string; args: readonly unknown[]; nonce: number; hash: Hex; inner?: string[]; priority?: bigint; maxFee?: bigint };
 
 /** A fake Sepolia behind an EIP-1193 transport: the ENSv2 registries, the factory and the resolver, one call per tx. */
 function fakeSepolia(opts: { autoMine?: boolean } = {}) {
@@ -86,10 +86,10 @@ function fakeSepolia(opts: { autoMine?: boolean } = {}) {
     switch (method) {
       case 'eth_chainId': return '0xaa36a7';
       case 'eth_blockNumber': return toHex(block);
-      case 'eth_maxPriorityFeePerGas': return '0x1';
+      case 'eth_maxPriorityFeePerGas': return '0x0'; // as publicnode reports
       case 'eth_gasPrice': return '0x2';
       case 'eth_estimateGas': return '0x100000';
-      case 'eth_getBlockByNumber': return { number: toHex(block), hash: `0x${'1'.repeat(64)}`, parentHash: `0x${'0'.repeat(64)}`, baseFeePerGas: '0x1', timestamp: '0x1', gasLimit: '0x1c9c380', gasUsed: '0x0', transactions: [], logsBloom: `0x${'0'.repeat(512)}`, miner: ZERO, difficulty: '0x0', extraData: '0x', nonce: '0x0000000000000000', sha3Uncles: `0x${'0'.repeat(64)}`, stateRoot: `0x${'0'.repeat(64)}`, receiptsRoot: `0x${'0'.repeat(64)}`, transactionsRoot: `0x${'0'.repeat(64)}`, size: '0x1', uncles: [] };
+      case 'eth_getBlockByNumber': return { number: toHex(block), hash: `0x${'1'.repeat(64)}`, parentHash: `0x${'0'.repeat(64)}`, baseFeePerGas: toHex(10n ** 9n), timestamp: '0x1', gasLimit: '0x1c9c380', gasUsed: '0x0', transactions: [], logsBloom: `0x${'0'.repeat(512)}`, miner: ZERO, difficulty: '0x0', extraData: '0x', nonce: '0x0000000000000000', sha3Uncles: `0x${'0'.repeat(64)}`, stateRoot: `0x${'0'.repeat(64)}`, receiptsRoot: `0x${'0'.repeat(64)}`, transactionsRoot: `0x${'0'.repeat(64)}`, size: '0x1', uncles: [] };
       case 'eth_getTransactionCount': return toHex(txs.filter((t) => t.from === String(p[0]).toLowerCase()).length);
       case 'eth_call': { const c = p[0] as { to: string; data: Hex }; return call(c.to.toLowerCase(), c.data); }
       case 'eth_sendRawTransaction': {
@@ -99,7 +99,7 @@ function fakeSepolia(opts: { autoMine?: boolean } = {}) {
         const to = t.to!.toLowerCase();
         const a = to === FACTORY ? factoryAbi : to === RESOLVER ? resolverAbi : regAbi;
         const d = decodeFunctionData({ abi: a, data: t.data! });
-        const tx: Tx = { from, to, fn: d.functionName, args: d.args ?? [], nonce: t.nonce!, hash: keccak256(raw) };
+        const tx: Tx = { from, to, fn: d.functionName, args: d.args ?? [], nonce: t.nonce!, hash: keccak256(raw), priority: t.maxPriorityFeePerGas, maxFee: t.maxFeePerGas };
         txs.push(tx);
         unmined.push(tx);
         if (opts.autoMine !== false) mine();
@@ -153,6 +153,9 @@ test('setRecords writes every text and addr record of a name in ONE transaction 
   expect(chain.txs.map((t) => `${t.to}:${t.fn}`)).toEqual([`${RESOLVER}:multicall`]);
   expect(chain.txs[0]!.inner).toEqual(['setText', 'setText', 'setText', 'setAddress']);
   expect(chain.txs[0]!.from).toBe(writer()); // signed by the writer, not the platform wallet
+  // the RPC says 0 gwei: the floor (1.5 gwei priority, max fee 2 x base + priority) applies
+  expect(chain.txs[0]!.priority).toBe(1_500_000_000n);
+  expect(chain.txs[0]!.maxFee).toBe(3_500_000_000n);
 });
 
 test('a name under a parent that has a registry costs one transaction: register, owned by the platform wallet', async () => {
