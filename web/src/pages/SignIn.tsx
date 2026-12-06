@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import Arrow from '../components/Arrow';
 import { ApiError, api, apiErrorText } from '../data/api';
 import { useSession, type SignInStep, type UserStatus } from '../data/session';
@@ -171,11 +171,6 @@ function WalletOptions() {
               )}
             </div>
           )}
-          <Link to="/app" className="wallet wallet--demo">
-            <span className="wallet__name">Explore in demo mode</span>
-            <span className="wallet__sub">Synthetic data, nothing to connect</span>
-            <Arrow className="wallet__arrow" />
-          </Link>
         </div>
       </div>
     </>

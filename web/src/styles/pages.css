@@ -373,15 +373,6 @@
   width: 22px;
   height: 22px;
 }
-.wallet--demo {
-  background: var(--water);
-}
-.wallet--demo:hover {
-  background: var(--water);
-}
-.wallet--demo .wallet__sub {
-  color: var(--ink);
-}
 @media (max-width: 900px) {
   .connect {
     grid-template-columns: minmax(0, 1fr);
