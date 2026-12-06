@@ -4,6 +4,10 @@ import { encodeCall, parseAmount, toQuantity } from '../data/erc20';
 import { useSession } from '../data/session';
 import { NETWORKS, WalletError, findMetaMask, requestAccount, sendTransaction, switchNetwork, waitForReceipt, walletError } from '../data/wallet';
 
+/** Sepolia fee suggestion: 1.5 gwei tip, 3 gwei max (Sepolia's base fee is near zero, so this costs a fraction of a cent). */
+const SEPOLIA_TIP = '0x59682f00';
+const SEPOLIA_MAX_FEE = '0xb2d05e00';
+
 /** One entry of `GET /api/u/:username/desks`. */
 interface Desk {
   template: 'hbar-desk' | 'eth-desk';
@@ -103,9 +107,14 @@ function FundingActions({ desk, onDone }: { desk: Desk; onDone: () => void }) {
     try {
       const p = await findMetaMask();
       if (!p) throw new WalletError('MetaMask is not installed in this browser.');
-      const from = await requestAccount(p);
+      // Network first, then the account: MetaMask grants a site per network, so an account approved on another network
+      // is "not authorized" for a transaction on the one just switched to.
       await switchNetwork(p, net);
-      const hash = await sendTransaction(p, { from, ...build(from) }, label.toLowerCase());
+      const from = await requestAccount(p);
+      // Sepolia's base fee is near zero, so a wallet's own estimate can carry no tip; such a transaction is never mined
+      // and blocks the next one ("replacement transaction underpriced"). Suggest a real tip on Sepolia.
+      const fees = desk.venue === 'sepolia' ? { maxPriorityFeePerGas: SEPOLIA_TIP, maxFeePerGas: SEPOLIA_MAX_FEE } : {};
+      const hash = await sendTransaction(p, { from, ...build(from), ...fees }, label.toLowerCase());
       setTx({ label, hash, state: 'pending' });
       const ok = await waitForReceipt(p, hash);
       setTx({ label, hash, state: ok === null ? 'unknown' : ok ? 'ok' : 'failed' });

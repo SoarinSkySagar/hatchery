@@ -165,7 +165,7 @@ export async function signMessage(p: Eip1193, address: string, message: string):
 }
 
 /** `eth_sendTransaction` through MetaMask; resolves to the transaction hash. */
-export async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data?: string; value?: string }, doing: string): Promise<string> {
+export async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data?: string; value?: string; maxPriorityFeePerGas?: string; maxFeePerGas?: string }, doing: string): Promise<string> {
   try {
     const hash = await p.request({ method: 'eth_sendTransaction', params: [tx] });
     if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new WalletError('MetaMask returned no transaction hash.');
