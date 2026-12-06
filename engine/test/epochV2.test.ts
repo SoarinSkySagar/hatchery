@@ -232,7 +232,7 @@ test('the epoch queues removal of the names of this epoch task nodes', async () 
   await q.drain(env.ctx.ens, '0x0000000000000000000000000000000000000abc', 5); // it has a name by now
   await runEpochV2(env.ctx, { ...deps(), ensQueue: q });
   expect(q.size()).toBe(1);
-  expect((q as unknown as { jobs: { op: string; name: string }[] }).jobs[0]).toMatchObject({ op: 'remove', name: task.name });
+  expect(q.jobs()[0]).toMatchObject({ op: 'remove', name: task.name });
 });
 
 test('outside peers are graded like researchers: a call that matched the real move raises their reputation, a wrong one lowers it', async () => {
