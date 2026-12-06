@@ -3,7 +3,7 @@ import { sepolia } from 'viem/chains';
 import { readEnv } from '../env';
 
 // "Missing or invalid parameters" (-32602): publicnode rejects a send now and then and accepts the same call seconds later
-const TRANSIENT = /in-flight transaction limit|gapped-nonce|nonce too low|nonce has already been used|replacement transaction underpriced|already known|Missing or invalid parameters/i;
+export const TRANSIENT = /in-flight transaction limit|gapped-nonce|nonce too low|nonce has already been used|replacement transaction underpriced|already known|Missing or invalid parameters/i;
 
 /**
  * Run a transaction send, retrying transient mempool errors. Some accounts (for example ones MetaMask upgraded with an
