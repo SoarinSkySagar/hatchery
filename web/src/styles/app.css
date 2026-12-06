@@ -368,9 +368,6 @@ button:disabled {
 .logtable td:last-child {
   min-width: 16rem;
 }
-.teams-table td {
-  vertical-align: middle;
-}
 
 /* ───────── Activity filters ───────── */
 .filters {
@@ -864,6 +861,27 @@ button:disabled {
   }
   .desk-card__fund .fund__kv {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ───────── Desks page (money and traders per desk) ───────── */
+.dk__facts dd {
+  font-weight: 500;
+}
+.dk__money {
+  padding-top: var(--s-3);
+  border-top: var(--hair);
+}
+.dk__money p {
+  margin: 0;
+}
+.dk__kv .cell-sub {
+  font-weight: 400;
+}
+@media (max-width: 640px) {
+  .dk__facts,
+  .dk__kv {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

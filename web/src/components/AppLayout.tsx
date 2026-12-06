@@ -8,7 +8,7 @@ import { PLATFORM_NAME } from '../data/username';
 
 const ITEMS = [
   { to: '/app', label: 'Overview', end: true },
-  { to: '/app/teams', label: 'Teams' },
+  { to: '/app/desks', label: 'Desks' },
   { to: '/app/tree', label: 'Agent tree' },
   { to: '/app/search', label: 'ENS search' },
   { to: '/app/risk', label: 'Risk' },

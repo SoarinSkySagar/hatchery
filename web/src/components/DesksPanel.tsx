@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ApiError, api, apiErrorText } from '../data/api';
 import { DESK_AGENTS, goToFunding, type Desk, type DesksState } from '../data/desks';
 import { useData } from '../data/live';
@@ -515,6 +515,14 @@ export default function DesksPanel({ username, owner, state }: { username: strin
       prev.current.set(d.template, d.status);
     }
   }, [desks, owner]);
+
+  // `/app#desk-<template>` (the Desks page's start and pause links): bring that desk's card into view once listed
+  const { hash } = useLocation();
+  const listed = !!desks;
+  useEffect(() => {
+    if (!listed || !hash.startsWith('#desk-')) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [listed, hash]);
 
   const liveDesk = desks?.find((d) => d.template === live) ?? null;
 

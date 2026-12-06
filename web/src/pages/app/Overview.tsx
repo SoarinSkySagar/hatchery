@@ -74,8 +74,8 @@ export default function Overview() {
             <h2 className="panel__title" id="ov-teams">
               Teams
             </h2>
-            <Link to="/app/teams" className="link-arrow">
-              All teams
+            <Link to="/app/desks" className="link-arrow">
+              All desks
             </Link>
           </div>
           <div className="table-wrap">
@@ -92,7 +92,7 @@ export default function Overview() {
                 {TEAMS.map((t) => (
                   <tr key={t.label}>
                     <td>
-                      <Link to={`/app/teams/${t.label}`}>{t.label}</Link>
+                      <Link to="/app/desks">{t.label}</Link>
                     </td>
                     <td>
                       <StatusChip status={t.status} />

@@ -26,7 +26,7 @@ export default function Footer() {
         <nav className="footer__col" aria-label="Dashboard">
           <h2 className="footer__head">Dashboard</h2>
           <AppLink to="/app">Overview</AppLink>
-          <AppLink to="/app/teams">Teams</AppLink>
+          <AppLink to="/app/desks">Desks</AppLink>
           <AppLink to="/app/activity">Activity</AppLink>
           <AppLink to="/app/interventions">Interventions</AppLink>
         </nav>

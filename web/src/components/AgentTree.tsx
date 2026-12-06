@@ -206,7 +206,6 @@ export default function AgentTree({ agents, teams, rootName, live, subtree = fal
         {!subtree && (
           <div className="verify tree__links">
             <Link to={agentPath(node.agent.name, rootName)} className="btn btn--sm">Open profile</Link>
-            {team && node.agent.role === 'lead' && <Link to={`/app/teams/${team.label}`} className="btn btn--ghost btn--sm">Open team</Link>}
           </div>
         )}
       </aside>

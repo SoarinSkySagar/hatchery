@@ -3,7 +3,7 @@ import { useData } from '../data/live';
 import { ago, localClock } from '../data/time';
 
 /** Ticks once a second so "N s ago" counts up between snapshots. */
-function useNow(ms = 1000) {
+export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), ms);

@@ -16,8 +16,8 @@ export default function AgentProfile() {
         <PageHead title="Agent not found" sub={decoded} />
         <p>
           That name is not in the tree. It may have been pruned.{' '}
-          <Link to="/app/teams" className="link-arrow">
-            Back to teams
+          <Link to="/app/desks" className="link-arrow">
+            Back to desks
           </Link>
         </p>
       </>
@@ -49,8 +49,8 @@ export default function AgentProfile() {
         <StatusChip status={agent.status} />
         <span className="chip chip--plain">{agent.holds}</span>
         {agent.team && (
-          <Link to={`/app/teams/${agent.team}`} className="chip chip--plain">
-            Team {agent.team}
+          <Link to="/app/desks" className="chip chip--plain">
+            {agent.team}
           </Link>
         )}
       </div>
