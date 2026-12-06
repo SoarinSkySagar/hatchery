@@ -9,9 +9,12 @@ import { encodeCall, parseAmount, toQuantity } from '../data/erc20';
 import { useSession } from '../data/session';
 import { NETWORKS, WalletError, findMetaMask, requestAccount, sendTransaction, switchNetwork, waitForReceipt, walletError } from '../data/wallet';
 
-/** Sepolia fee suggestion: 1.5 gwei tip, 3 gwei max (Sepolia's base fee is near zero, so this costs a fraction of a cent). */
-const SEPOLIA_TIP = '0x59682f00';
-const SEPOLIA_MAX_FEE = '0xb2d05e00';
+/**
+ * Sepolia fee suggestion: 0.1 gwei tip, 0.5 gwei max. Sepolia's base fee is near zero, so a real (non-zero) tip is what
+ * gets a transaction mined; a modest max keeps the balance MetaMask reserves (gas limit x max fee) small.
+ */
+const SEPOLIA_TIP = '0x5f5e100';
+const SEPOLIA_MAX_FEE = '0x1dcd6500';
 
 const TEST_MINT = 300n * 10n ** 18n;
 const fmt = (n: number, max = 2) => n.toLocaleString('en-US', { maximumFractionDigits: max });
