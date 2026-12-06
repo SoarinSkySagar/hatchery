@@ -33,6 +33,24 @@ const STARTING_REFRESH_MS = 4_000;
 
 export const gasOf = (d: Pick<Desk, 'venue'>) => (d.venue === 'hedera' ? 'HBAR' : 'ETH');
 
+/**
+ * The root pays its traders' fees and the transactions that hand them tUSD (Sepolia `approve`, Hedera allowances).
+ * Under these amounts an epoch skips the network (engine: root reserve 1 HBAR / 0.0005 ETH, traders topped up to
+ * 2 HBAR / 0.0008 ETH each), so the free tUSD stays in the root. `suggest` is a comfortable deposit.
+ */
+export const GAS_NEED = { hedera: { min: 3, suggest: 10 }, sepolia: { min: 0.002, suggest: 0.005 } } as const;
+
+/** The root's fee balance is too low for an epoch to hand out tUSD or pay the traders' fees. */
+export const lowGas = (d: Pick<Desk, 'venue'>, gas: number | undefined | null) =>
+  gas != null && gas < GAS_NEED[d.venue === 'hedera' ? 'hedera' : 'sepolia'].min;
+
+/** One plain sentence telling the owner what to deposit. */
+export const lowGasText = (d: Pick<Desk, 'venue'>, gas: number) => {
+  const n = GAS_NEED[d.venue === 'hedera' ? 'hedera' : 'sepolia'];
+  const unit = gasOf(d);
+  return `Only ${gas} ${unit} for fees: this address pays the transactions that hand tUSD to your traders and their fees, so the epoch skips it and the free tUSD stays here. Deposit at least ${n.suggest} ${unit} with “Deposit ${unit}” below; the next epoch then hands the tUSD out.`;
+};
+
 /** The agents a desk start creates, by template (what the engine spawns; shown until the tree lists them). */
 export const DESK_AGENTS: Record<Desk['template'], string[]> = {
   'hbar-desk': ['the desk (briefs its traders)', 'intel (plans the call)', 'news, social and smart-money researchers', 'spot, perps and buyer traders on Hedera'],

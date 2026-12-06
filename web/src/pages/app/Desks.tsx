@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { PageHead, StatusChip, agentPath } from '../../components/bits';
 import { useLastEpoch, useNow } from '../../components/LiveStatus';
-import { DESK_AGENTS, gasOf, useDesks, type Desk } from '../../data/desks';
+import { DESK_AGENTS, gasOf, lowGas, lowGasText, useDesks, type Desk } from '../../data/desks';
 import { useData, type DeskView, type TraderView } from '../../data/live';
 import { useSession } from '../../data/session';
 import type { Status } from '../../data/types';
@@ -234,7 +234,11 @@ function DeskSection({ row, owner, lastAt, now }: { row: Row; owner: boolean; la
             <strong>Next epoch: {next ?? 'unknown'}.</strong>
           </p>
           <p className="field__hint">The balances belong to the {row.network} root, so every desk on that network shares them.</p>
-          {stuck && (
+          {b && lowGas(row, b.gas) ? (
+            <p className="signin__msg signin__msg--bad" role="alert">
+              {lowGasText(row, b.gas).replace('below', 'on the Overview')}
+            </p>
+          ) : stuck && (
             <p className="signin__msg signin__msg--bad" role="note">
               The ETH desk needs Sepolia ETH in its root to pay its traders’ gas, and the platform’s Sepolia wallet must have ETH to register the traders on the Uniswap guard. Until both have ETH, the
               free tUSD stays in the root.

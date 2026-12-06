@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ApiError, api, apiErrorText } from '../data/api';
-import { DESK_AGENTS, goToFunding, type Desk, type DesksState } from '../data/desks';
+import { DESK_AGENTS, goToFunding, lowGas, lowGasText, type Desk, type DesksState } from '../data/desks';
 import { useData } from '../data/live';
 import { ROLE_INFO } from '../data/rules';
 import Dialog from './Dialog';
@@ -405,6 +405,11 @@ function DeskCard({ desk, owner, onChange, onDone }: { desk: Desk; owner: boolea
               <dd className="mono">{fmt(balances.gas, desk.venue === 'hedera' ? 4 : 6)}</dd>
             </div>
           </dl>
+        )}
+        {balances && lowGas(desk, balances.gas) && (
+          <p className="signin__msg signin__msg--bad" role="alert">
+            {lowGasText(desk, balances.gas)}
+          </p>
         )}
         {address && !balances && <p className="field__hint">Balances could not be read just now.</p>}
         {owner && address && <FundingActions desk={desk} onDone={() => onChange()} />}
