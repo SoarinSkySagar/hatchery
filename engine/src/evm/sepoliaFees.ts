@@ -1,5 +1,6 @@
 import { hexToBigInt, parseGwei, type Hex, type PublicClient } from 'viem';
 import { sepolia as viemSepolia } from 'viem/chains';
+import { readEnv } from '../env';
 
 /**
  * Sepolia fees and dropped transactions. Public RPCs (publicnode) report eth_gasPrice / eth_maxPriorityFeePerGas as
@@ -12,8 +13,17 @@ import { sepolia as viemSepolia } from 'viem/chains';
 
 const DEFAULT_MIN_PRIORITY_GWEI = '1.5';
 
+let fileEnv: Record<string, string | undefined> | undefined;
+/** The process environment, then .env (as readEnv merges them); read once. */
+const settings = () => {
+  if (!fileEnv) {
+    try { fileEnv = readEnv(); } catch { fileEnv = process.env; }
+  }
+  return fileEnv;
+};
+
 /** The priority-fee floor in wei (SEPOLIA_MIN_PRIORITY_GWEI, default 1.5 gwei). */
-export function minPriorityWei(env: Record<string, string | undefined> = process.env): bigint {
+export function minPriorityWei(env: Record<string, string | undefined> = settings()): bigint {
   const v = env.SEPOLIA_MIN_PRIORITY_GWEI?.trim();
   const n = v ? Number(v) : NaN;
   return parseGwei(Number.isFinite(n) && n >= 0 ? String(n) : DEFAULT_MIN_PRIORITY_GWEI);

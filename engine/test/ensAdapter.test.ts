@@ -4,6 +4,8 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { beforeEach, expect, test } from 'vitest';
 import { createEnsAdapter, ETH_REGISTRY, FACTORY, recordCalls } from '../src/ens/ensAdapter';
 
+process.env.SEPOLIA_MIN_PRIORITY_GWEI = '1.5'; // the default floor, whatever a local .env says
+
 const abi = (n: string) => JSON.parse(readFileSync(new URL(`../abi/${n}.json`, import.meta.url), 'utf8'));
 const regAbi = abi('UserRegistryImpl');
 const resolverAbi = abi('PermissionedResolverImpl');

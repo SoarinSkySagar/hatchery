@@ -3,6 +3,8 @@ import { expect, test } from 'vitest';
 import { bumpFees, confirmOrResend, DroppedTxError, flooredFees, minPriorityWei, RevertedTxError, sepolia, type ConfirmPort } from '../src/evm/sepoliaFees';
 import { confirmSend } from '../src/evm/retry';
 
+process.env.SEPOLIA_MIN_PRIORITY_GWEI = '1.5'; // the default floor, whatever a local .env says
+
 const GWEI = 1_000_000_000n;
 
 test('fees never go under the floor: priority at least SEPOLIA_MIN_PRIORITY_GWEI, max fee at least 2x base + priority', () => {

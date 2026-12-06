@@ -1,7 +1,10 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { beforeEach, expect, test } from 'vitest';
+import { Runner } from '../src/agents/runner';
+import { defaultRegistry } from '../src/blocks/registry';
 import type { VenuePort } from '../src/evm/venues';
+import type { Llm } from '../src/llm/client';
 import { loadDesk } from '../src/stack/desk';
 import { EnsQueue, queuedEns } from '../src/tree/ensQueue';
 import { initUserRoot } from '../src/tree/spawn';
@@ -102,6 +105,17 @@ test('an added researcher is queued too', async () => {
   await addResearcher(env.ctx, 'hbar-desk', 'smart');
   expect(ensCalls()).toEqual([]);
   expect(q.jobs().some((j) => j.op === 'create' && j.name === `smart.intel.hbar-desk.${ROOT}`)).toBe(true);
+});
+
+test("the user's engine drains the queue: at once when it starts (kickEns), then every task sweep, several jobs at a time with a pipelined writer", async () => {
+  await initUserRoot(env.ctx, 0);
+  await ensurePermanent(env.ctx);
+  const runner = new Runner(env.ctx, {} as Llm, defaultRegistry(), undefined, q);
+  expect(runner.ensDrain).toEqual({ max: 2, concurrency: 1 }); // default: the delegated wallet, one at a time
+  runner.ensDrain = { max: 16, concurrency: 4 };
+  await runner.kickEns();
+  expect(q.size()).toBe(0);
+  expect(await runner.kickEns()).toEqual({ done: 0, failed: 0 });
 });
 
 test('without a queue (the legacy tree, scripts) names are still written at once', async () => {

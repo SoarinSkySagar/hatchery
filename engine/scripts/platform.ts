@@ -30,8 +30,8 @@ import type { LogEntry } from '../src/messages/schema';
 import { getUser, loadRegistry, userDir, type User } from '../src/platform/registry';
 import { recoverInterrupted, signupService } from '../src/platform/signup';
 import { MAX_LEVERAGE } from '../src/traders/common';
-import { buildLiveCtx, type UserRoot } from '../src/tree/ctx';
-import { EnsQueue } from '../src/tree/ensQueue';
+import { buildLiveCtx, ENS_WRITER_PIPELINE, type UserRoot } from '../src/tree/ctx';
+import { resolveEnsWriter } from '../src/ens/writer';
 import { fileStore } from '../src/tree/store';
 
 /**
@@ -62,6 +62,14 @@ const FLUSH_WAIT_MS = 60_000; // then how long it waits for the database to take
 const db = env.DATABASE_URL ? await DbState.open({ url: env.DATABASE_URL, secret: env.KEY_ENCRYPTION_SECRET }) : null;
 if (db) installDb(dataDir, db);
 console.log(db ? '[platform] state in Postgres (DATABASE_URL); nothing is written to the data directory' : `[platform] state in files under ${dataDir}`);
+
+// ENS writer (scripts/ens-writer-setup.ts): ENS_WRITER_KEY or the saved key signs every ENS write, pipelined, once it
+// holds its roles on the platform name's registry and resolver; otherwise the platform wallet writes ENS as before
+const ensWriter = await resolveEnsWriter(env, dataDir);
+if (ensWriter) env.ENS_WRITER_KEY = ensWriter;
+else delete env.ENS_WRITER_KEY;
+// ENS jobs per drain: many, several at once with the writer (its own wallet); a couple with the delegated platform wallet
+const ensDrain = ensWriter ? { max: 16, concurrency: ENS_WRITER_PIPELINE } : { max: 2, concurrency: 1 };
 
 const interrupted = recoverInterrupted(dataDir);
 if (interrupted.length) console.log(`[platform] signups interrupted by the last stop, marked failed (owners can retry): ${interrupted.join(', ')}`);
@@ -138,12 +146,14 @@ async function startEngine(u: User): Promise<void> {
     const udir = userDir(dataDir, u.username);
     const root = rootOf(u);
     // the platform owns shutdown: the lock installs no signal handlers, stop() below releases it
-    ctx = await buildLiveCtx(env, udir, root, { handleSignals: false });
+    // the tree's ENS queue: agent names queued by signup and desk starts, written in the background by this engine
+    ctx = await buildLiveCtx(env, udir, root, { handleSignals: false }, { ensQueue: true });
     const c = ctx;
     // mutable: a first ETH desk start gives the user a Sepolia root, and the runner and epochs use it from then on
     const venues = venuesOf(u);
-    const ensQueue = new EnsQueue(`${udir}/ens-queue.json`);
+    const ensQueue = c.ensQueue!;
     runner = new Runner(c, llm, defaultRegistry(), venues, ensQueue);
+    runner.ensDrain = ensDrain;
     runner.smart = smart;
     runner.whales = whales;
     const notary = new Notary(c, c.journal);
@@ -159,6 +169,10 @@ async function startEngine(u: User): Promise<void> {
     runner.cooldownSec = COOLDOWN_SEC;
     runner.start(desks);
     runner.startTaskSweep(60);
+    // names queued by signup (or a desk start before a restart) start at once, not at the first sweep
+    const queued = ensQueue.pending();
+    if (queued.names || queued.records) console.log(`[${u.username}] ENS: ${queued.names} names and ${queued.records} record writes queued`);
+    void runner.kickEns();
 
     let busy: Promise<void> | null = null;
     const unsealed = new Set<number>();
@@ -208,6 +222,7 @@ async function startEngine(u: User): Promise<void> {
       addDesk: (team) => {
         venues.sepolia = sepoliaVenueOf(getUser(dataDir, u.username) ?? u);
         r.addTeam(team);
+        void r.kickEns(); // the desk's names were queued by its start
         console.log(`[platform] ${u.username}: desk ${team} added to the running engine`);
       },
     });
