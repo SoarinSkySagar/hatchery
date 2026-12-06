@@ -38,6 +38,10 @@ export interface AgentRow {
 }
 
 export type LogKind =
+  // tree evolution (v3): an agent cut for poor results, reborn in place, a research branch that survived
+  | 'cut'
+  | 'reborn'
+  | 'survived'
   | 'report'
   | 'brief'
   | 'report-rejected'
