@@ -53,12 +53,27 @@ async function topics(ctx: EngineCtx, plans: Plan[], parents: Record<string, Pla
   }
 }
 
+/**
+ * Each agent's ENS name and its records (one create, one records transaction). With an ENS queue (v3 user trees) they
+ * are queued in order, parents first, and the user's engine writes them in the background.
+ */
 async function names(ctx: EngineCtx, plans: Plan[], extra: (n: AgentNode) => Record<string, string>) {
   for (const p of plans) {
     const parent = p.node.parent!;
+    const rec = clean(recordsFor(p.node, ctx.apiUrl, { 'hatchery.kind': p.node.role, 'hatchery.rep': String(p.node.rep ?? 1), ...extra(p.node) }));
+    if (ctx.ensQueue) {
+      ctx.ensQueue.enqueue({ op: 'create', name: p.node.name, parent, label: p.node.label, records: rec.text, addr: rec.addr, durable: true });
+      continue;
+    }
     await ctx.ens.createSubname(parent, p.node.label, ctx.ensOwner);
-    await ctx.ens.setRecords(p.node.name, clean(recordsFor(p.node, ctx.apiUrl, { 'hatchery.kind': p.node.role, 'hatchery.rep': String(p.node.rep ?? 1), ...extra(p.node) })));
+    await ctx.ens.setRecords(p.node.name, rec);
   }
+}
+
+/** ENSIP-25: link the name to its ERC-8004 identity; queued into the name's pending create when names are queued. */
+async function linkIdentity(ctx: EngineCtx, name: string, agentId: bigint) {
+  if (ctx.ensQueue) return ctx.ensQueue.enqueue({ op: 'records', name, records: { [ctx.identity.linkKey(agentId)]: '1' }, durable: true });
+  await ctx.identity.linkEnsName(name, agentId);
 }
 
 const PERMANENT: { label: string; role: Role; children?: { label: string; role: Role }[] }[] = [
@@ -162,8 +177,9 @@ export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort
   await names(ctx, all, (n) => ({ 'hatchery.desk': spec.desk, ...(n.instrument ? { 'hatchery.instrument': n.instrument } : {}) }));
   for (const t of traders) {
     const id = await ctx.identity.registerAgent(`${ctx.apiUrl}/agents/${t.node.name}.json`);
-    await ctx.identity.linkEnsName(t.node.name, id);
     tree.nodes[t.node.name]!.erc8004Id = id;
+    ctx.store.save(tree); // the identity is minted: never mint it twice
+    await linkIdentity(ctx, t.node.name, id);
   }
   ctx.store.save(tree);
   return tree.nodes[deskName]!;
