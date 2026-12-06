@@ -28,6 +28,8 @@ export interface EnsPort {
   createSubname(parent: string, label: string, owner: `0x${string}`): Promise<string>;
   setRecords(name: string, rec: { text?: Record<string, string>; addr?: Record<number, `0x${string}`> }): Promise<unknown>;
   removeSubname(name: string, clearTextKeys?: string[]): Promise<unknown>;
+  /** True while the name is registered (the ENS queue checks before it registers a name a second time). */
+  isRegistered?(name: string): Promise<boolean>;
 }
 
 export interface IdentityPort {
