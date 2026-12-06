@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
+import { dbScopeOf } from '../db/install';
 import { createPublicClient, createWalletClient, http, nonceManager, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
@@ -33,7 +34,12 @@ export function feedbackArgs(name: string, ret: number, epoch: number, apiUrl: s
 /** The registry refuses feedback from an agent's owner or operators, so ratings come from a separate key kept here. */
 export function ensureRaterKey(path: string): { key: Hex; address: Hex } {
   let key: Hex;
-  if (existsSync(path)) key = readFileSync(path, 'utf8').trim() as Hex;
+  const db = dbScopeOf(dirname(path)); // database mode: an encrypted secret of the scope, named after the file
+  if (db) {
+    const name = `file:${basename(path)}`;
+    key = (db.state.getSecret(db.scope, name) as Hex | null) ?? generatePrivateKey();
+    if (!db.state.hasSecret(db.scope, name)) db.state.setSecret(db.scope, name, key);
+  } else if (existsSync(path)) key = readFileSync(path, 'utf8').trim() as Hex;
   else {
     key = generatePrivateKey();
     mkdirSync(dirname(path), { recursive: true });

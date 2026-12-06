@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dbDocOf } from '../db/install';
 
 /**
  * The platform registry (v3): every user's username, owner wallet and signup status, in `<dir>/platform.json`.
@@ -46,12 +47,19 @@ const registryPath = (dir: string) => `${dir}/platform.json`;
 
 export function loadRegistry(dir: string): Registry {
   const p = registryPath(dir);
+  const db = dbDocOf(p); // database mode: the registry is a document of scope platform
+  if (db) {
+    const text = db.state.getDoc(db.scope, db.key);
+    return text ? (JSON.parse(text) as Registry) : { users: {}, byOwner: {} };
+  }
   return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as Registry) : { users: {}, byOwner: {} };
 }
 
 export function saveRegistry(dir: string, reg: Registry): void {
-  mkdirSync(dir, { recursive: true });
   const p = registryPath(dir);
+  const db = dbDocOf(p);
+  if (db) return db.state.setDoc(db.scope, db.key, JSON.stringify(reg));
+  mkdirSync(dir, { recursive: true });
   writeFileSync(`${p}.tmp`, JSON.stringify(reg, null, 2));
   renameSync(`${p}.tmp`, p); // a crash mid-write never leaves a half file
 }

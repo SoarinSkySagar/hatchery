@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dbDocOf } from '../db/install';
 import { createPublicClient, formatEther, http, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { encodeInteropAddress } from '../ens/erc7930';
@@ -42,10 +43,7 @@ export function createTreeReader(opts: TreeReaderOptions) {
   const guardAbi = JSON.parse(readFileSync(new URL('../../abi/FleetGuard.json', import.meta.url), 'utf8'));
 
   const journal = new Journal(opts.journalDir ?? `${opts.dataDir}/journal`);
-  const sealOf = (epoch: number) => {
-    const p = journal.sealPath(epoch);
-    return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as { root: string; hcsTx: string; leaves: number }) : null;
-  };
+  const sealOf = (epoch: number) => journal.readSeal(epoch);
 
   const deps: SnapshotDeps = {
     rootAccountId: opts.rootAccountId,
@@ -55,11 +53,12 @@ export function createTreeReader(opts: TreeReaderOptions) {
       value: async (v, addr) => (await opts.venues![v as 'hedera' | 'sepolia'].value(addr)).usd,
       position: (v, addr, a) => opts.venues![v as 'hedera' | 'sepolia'].position(addr, a as 'ETH' | 'HBAR'),
     } : undefined,
-    epochs: () => journal.epochs().slice(-8).reverse().map((e) => {
-      const entries = journal.epoch(e);
-      const seal = sealOf(e);
-      return { epoch: e, root: seal?.root ?? buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: !!seal, hcsTx: seal?.hcsTx ?? null };
-    }),
+    epochs: () => Promise.all(journal.epochs().slice(-8).reverse().map(async (e) => {
+      const seal = await sealOf(e);
+      if (seal) return { epoch: e, root: seal.root, leaves: journal.count(e), sealed: true, hcsTx: seal.hcsTx ?? null };
+      const entries = await journal.readEpoch(e);
+      return { epoch: e, root: buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: false, hcsTx: null };
+    })),
     remainingAllowance,
     readRecent,
     sepoliaSpentToday: async (addr) => {
@@ -72,7 +71,9 @@ export function createTreeReader(opts: TreeReaderOptions) {
 
   // Dismissed findings survive restarts
   const dismissedPath = `${opts.dataDir}/dismissed.json`;
-  const dismissed = new Set<string>(existsSync(dismissedPath) ? JSON.parse(readFileSync(dismissedPath, 'utf8')) : []);
+  const dismissedDb = dbDocOf(dismissedPath); // database mode: a document of the tree's scope
+  const dismissedText = dismissedDb ? dismissedDb.state.getDoc(dismissedDb.scope, dismissedDb.key) : existsSync(dismissedPath) ? readFileSync(dismissedPath, 'utf8') : null;
+  const dismissed = new Set<string>(dismissedText ? JSON.parse(dismissedText) : []);
   deps.dismissed = () => dismissed;
 
   // Stale-while-revalidate: the snapshot is rebuilt in the background so requests return instantly
@@ -109,34 +110,37 @@ export function createTreeReader(opts: TreeReaderOptions) {
     invalidate() { cache = null; },
     dismiss(id: string) {
       dismissed.add(id);
-      mkdirSync(opts.dataDir, { recursive: true });
-      writeFileSync(dismissedPath, JSON.stringify([...dismissed]));
+      if (dismissedDb) dismissedDb.state.setDoc(dismissedDb.scope, dismissedDb.key, JSON.stringify([...dismissed]));
+      else {
+        mkdirSync(opts.dataDir, { recursive: true });
+        writeFileSync(dismissedPath, JSON.stringify([...dismissed]));
+      }
       cache = null;
     },
     /** A decision's Merkle proof against its epoch's root (sealed roots are anchored on Hedera and ENS). */
-    proof(leafId: string): Answer {
+    async proof(leafId: string): Promise<Answer> {
       const m = /^e(\d+)-(\d+)$/.exec(leafId);
       if (!m) return { code: 400, body: { error: 'leaf id looks like e12-34' } };
       const epoch = Number(m[1]);
       const index = Number(m[2]);
-      const entries = journal.epoch(epoch);
+      const entries = await journal.readEpoch(epoch);
       if (!entries[index]) return { code: 404, body: { error: 'unknown leaf' } };
       const tree = buildTree(entries.map(leafHash));
-      const seal = sealOf(epoch);
+      const seal = await sealOf(epoch);
       return { code: 200, body: { leafId, epoch, entry: entries[index], leaf: leafHash(entries[index]), proof: tree.proof(index), root: tree.root, sealed: !!seal, sealedRoot: seal?.root ?? null, hcsTx: seal?.hcsTx ?? null } };
     },
-    epochRoot(n: string): Answer {
+    async epochRoot(n: string): Promise<Answer> {
       const epoch = epochOf(n);
       if (epoch === null) return { code: 400, body: { error: 'bad epoch' } };
-      const entries = journal.epoch(epoch);
-      const seal = sealOf(epoch);
+      const entries = await journal.readEpoch(epoch);
+      const seal = await sealOf(epoch);
       return { code: 200, body: { epoch, root: seal?.root ?? buildTree(entries.map(leafHash)).root, leaves: entries.length, sealed: !!seal, hcsTx: seal?.hcsTx ?? null } };
     },
     /** The leaves of an epoch (newest 200), so the dashboard can offer each one for verification. */
-    leaves(n: string): Answer {
+    async leaves(n: string): Promise<Answer> {
       const epoch = epochOf(n);
       if (epoch === null) return { code: 400, body: { error: 'bad epoch' } };
-      const entries = journal.epoch(epoch);
+      const entries = await journal.readEpoch(epoch);
       return { code: 200, body: entries.map((e, i) => ({ id: `e${epoch}-${i}`, agent: e.agent, kind: e.kind, ts: e.ts, txId: e.txId ?? null })).slice(-200).reverse() };
     },
   };

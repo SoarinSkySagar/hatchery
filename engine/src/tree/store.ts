@@ -1,12 +1,17 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PrivateKey } from '@hashgraph/sdk';
+import { dbScopeOf } from '../db/install';
+import type { DbState } from '../db/state';
 import type { Tree } from './types';
 
 export interface KeyVault {
   get(agentName: string): PrivateKey;
   has(agentName: string): boolean;
-  /** Persisted immediately: a key must never exist only in memory once its account holds funds. */
+  /**
+   * Persisted immediately: a key must never exist only in memory once its account holds funds. (Database mode: queued
+   * at once, ahead of every later write of the tree, and flushed on a graceful stop.)
+   */
   set(agentName: string, key: PrivateKey): void;
 }
 
@@ -26,8 +31,13 @@ function writeJson(path: string, data: unknown, mode?: number) {
   if (mode) chmodSync(path, mode);
 }
 
-/** Files: <dir>/tree.json and <dir>/keys.json (mode 0600, gitignored via data/). */
+/**
+ * Files: <dir>/tree.json and <dir>/keys.json (mode 0600, gitignored via data/). In database mode (db/install.ts) the
+ * platform's directories read and write the database instead: the tree as a document, keys encrypted.
+ */
 export function fileStore(dir: string): TreeStore {
+  const db = dbScopeOf(dir);
+  if (db) return dbStore(db.state, db.scope);
   const treePath = `${dir}/tree.json`;
   const keysPath = `${dir}/keys.json`;
   const readKeys = (): Record<string, string> => (existsSync(keysPath) ? JSON.parse(readFileSync(keysPath, 'utf8')) : {});
@@ -42,6 +52,27 @@ export function fileStore(dir: string): TreeStore {
         return PrivateKey.fromStringECDSA(hex);
       },
       set: (n, k) => writeJson(keysPath, { ...readKeys(), [n]: k.toStringRaw() }, 0o600),
+    },
+  };
+}
+
+/** The tree and keys of a scope from the database's in-memory copy; writes are queued to the database in order. */
+function dbStore(state: DbState, scope: string): TreeStore {
+  state.assertServed(scope);
+  return {
+    load: () => {
+      const text = state.getDoc(scope, 'tree');
+      return text ? (JSON.parse(text, dec) as Tree) : null;
+    },
+    save: (t) => state.setDoc(scope, 'tree', JSON.stringify(t, enc)),
+    keys: {
+      has: (n) => state.hasSecret(scope, n),
+      get: (n) => {
+        const hex = state.getSecret(scope, n);
+        if (!hex) throw new Error(`no key stored for ${n}`);
+        return PrivateKey.fromStringECDSA(hex);
+      },
+      set: (n, k) => state.setSecret(scope, n, k.toStringRaw()),
     },
   };
 }

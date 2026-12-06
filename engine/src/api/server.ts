@@ -96,18 +96,18 @@ export function createApi(opts: ApiOptions) {
 
   /** A decision's Merkle proof against its epoch's root (sealed roots are anchored on Hedera and ENS). */
   app.get<{ Params: { leafId: string } }>('/api/proofs/:leafId', async (req, reply) => {
-    const r = reader.proof(req.params.leafId);
+    const r = await reader.proof(req.params.leafId);
     return reply.code(r.code).send(r.body);
   });
 
   app.get<{ Params: { n: string } }>('/api/epochs/:n/root', async (req, reply) => {
-    const r = reader.epochRoot(req.params.n);
+    const r = await reader.epochRoot(req.params.n);
     return reply.code(r.code).send(r.body);
   });
 
   /** The leaves of an epoch (newest 200), so the dashboard can offer each one for verification. */
   app.get<{ Params: { n: string } }>('/api/epochs/:n/leaves', async (req, reply) => {
-    const r = reader.leaves(req.params.n);
+    const r = await reader.leaves(req.params.n);
     return reply.code(r.code).send(r.body);
   });
 

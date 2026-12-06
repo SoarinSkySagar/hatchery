@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Hex } from 'viem';
+import { dbDocOf } from '../db/install';
 import { AGENT_TEXT_KEYS } from './records';
 import type { EnsPort } from './ports';
 
@@ -23,16 +24,21 @@ export class EnsQueue {
   private created = new Set<string>();
 
   constructor(private file: string) {
-    if (existsSync(file)) {
-      const s = JSON.parse(readFileSync(file, 'utf8')) as { jobs: EnsJob[]; created: string[] };
+    const db = dbDocOf(file); // database mode: a document of the tree's scope
+    const text = db ? db.state.getDoc(db.scope, db.key) : existsSync(file) ? readFileSync(file, 'utf8') : null;
+    if (text) {
+      const s = JSON.parse(text) as { jobs: EnsJob[]; created: string[] };
       this.jobs = s.jobs;
       this.created = new Set(s.created);
     }
   }
 
   private save() {
+    const text = JSON.stringify({ jobs: this.jobs, created: [...this.created] });
+    const db = dbDocOf(this.file);
+    if (db) return db.state.setDoc(db.scope, db.key, text);
     mkdirSync(dirname(this.file), { recursive: true });
-    writeFileSync(this.file, JSON.stringify({ jobs: this.jobs, created: [...this.created] }));
+    writeFileSync(this.file, text);
   }
 
   size() {

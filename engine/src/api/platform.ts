@@ -154,11 +154,11 @@ export function registerPlatform(app: FastifyInstance, opts: PlatformApiOptions)
     return snap ?? reply.code(404).send(notReady);
   });
   app.get<{ Params: { username: string; n: string } }>('/api/u/:username/epochs/:n/leaves', async (req, reply) => {
-    const r = readerOf(req.params.username, req)?.leaves(req.params.n);
+    const r = await readerOf(req.params.username, req)?.leaves(req.params.n);
     return r ? reply.code(r.code).send(r.body) : reply.code(404).send(notReady);
   });
   app.get<{ Params: { username: string; leafId: string } }>('/api/u/:username/proofs/:leafId', async (req, reply) => {
-    const r = readerOf(req.params.username, req)?.proof(req.params.leafId);
+    const r = await readerOf(req.params.username, req)?.proof(req.params.leafId);
     return r ? reply.code(r.code).send(r.body) : reply.code(404).send(notReady);
   });
 

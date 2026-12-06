@@ -109,7 +109,7 @@ export class Embassy {
     // The newest brief this desk journaled is the leaf that proves the signal was published
     let leafId: string | null = null;
     for (const e of [...this.o.journal.epochs()].reverse()) {
-      const entries = this.o.journal.epoch(e);
+      const entries = await this.o.journal.readEpoch(e);
       for (let i = entries.length - 1; i >= 0; i--) if (entries[i]!.agent === d.name && entries[i]!.kind === 'brief') { leafId = `e${e}-${i}`; break; }
       if (leafId) break;
     }

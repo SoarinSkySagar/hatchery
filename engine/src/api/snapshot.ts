@@ -50,7 +50,7 @@ export interface SnapshotDeps {
     position(venue: string, address: `0x${string}`, asset: string): Promise<{ isLong: boolean; margin: number; size: number } | null>;
   };
   /** Sealed and open epochs from the decision journal. */
-  epochs?: () => EpochView[];
+  epochs?: () => EpochView[] | Promise<EpochView[]>;
   /** Finding ids the user dismissed. */
   dismissed?: () => Set<string>;
   erc8004Registry?: string; // interop address, for the ENSIP-25 record
@@ -182,7 +182,7 @@ export async function buildSnapshot(tree: Tree, deps: SnapshotDeps): Promise<Sna
     }
     desks.push({ label: d.team!, name: d.name, venue: d.venue ?? 'hedera', asset: spec.asset, capital: spec.capital, rep: d.rep ?? 1, status: d.status, price: price?.price ?? null, stale: price?.stale ?? false, traders });
   }
-  const epochs = deps.epochs?.() ?? [];
+  const epochs = (await deps.epochs?.()) ?? [];
 
   // Findings: the elder's messages on the root's reports topic. A high finding whose team is paused is "paused".
   const findings: FindingView[] = [];

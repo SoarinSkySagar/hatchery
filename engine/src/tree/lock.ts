@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dbScopeOf } from '../db/install';
 
 const alive = (pid: number) => {
   try {
@@ -25,6 +26,13 @@ export interface LockOptions {
  */
 export function acquireLock(dataDir: string, opts: LockOptions = {}): () => void {
   if (process.env.HATCHERY_NO_LOCK) return () => undefined;
+  // Database mode: the platform holds a Postgres advisory lock per scope for its whole life (db/state.ts); a scope
+  // another process holds is refused here
+  const db = dbScopeOf(dataDir);
+  if (db) {
+    db.state.assertServed(db.scope);
+    return () => undefined;
+  }
   mkdirSync(dataDir, { recursive: true });
   const path = `${dataDir}/engine.lock`;
   if (existsSync(path)) {
