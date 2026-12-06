@@ -164,6 +164,32 @@ export async function signMessage(p: Eip1193, address: string, message: string):
   }
 }
 
+/** `eth_sendTransaction` through MetaMask; resolves to the transaction hash. */
+export async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data?: string; value?: string }, doing: string): Promise<string> {
+  try {
+    const hash = await p.request({ method: 'eth_sendTransaction', params: [tx] });
+    if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new WalletError('MetaMask returned no transaction hash.');
+    return hash;
+  } catch (e) {
+    throw walletError(e, doing);
+  }
+}
+
+/** Polls for the receipt: true when it succeeded, false when it reverted, null when it is not mined within `waitMs`. */
+export async function waitForReceipt(p: Eip1193, hash: string, waitMs = 60_000): Promise<boolean | null> {
+  const until = Date.now() + waitMs;
+  while (Date.now() < until) {
+    try {
+      const r = (await p.request({ method: 'eth_getTransactionReceipt', params: [hash] })) as { status?: string } | null;
+      if (r && typeof r.status === 'string') return r.status === '0x1';
+    } catch {
+      /* the relay is slow to know a fresh hash: keep asking */
+    }
+    await new Promise((res) => setTimeout(res, 2500));
+  }
+  return null;
+}
+
 export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** Opens this page inside the MetaMask mobile app (for phones without the extension). */

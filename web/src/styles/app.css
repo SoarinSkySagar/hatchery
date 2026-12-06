@@ -676,3 +676,75 @@ button:disabled {
   border-radius: var(--r-sm);
   font-size: var(--t-sm);
 }
+
+/* ───────── Fund your tree (deposit model) ───────── */
+.fund__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+.fund__sub {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.fund__ids {
+  margin: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.fund__ids dt {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.fund__ids dd {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  font-size: 0.875rem;
+}
+.fund__addr span,
+.fund__hash {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.fund__copy {
+  min-height: 32px;
+  padding: 0 var(--s-3);
+}
+.fund__kv {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-top: var(--s-3);
+  border-top: var(--hair);
+}
+.fund__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: end;
+}
+.fund__row .btn {
+  min-height: 46px;
+}
+.fund .seg {
+  justify-self: start;
+}
+@media (max-width: 1100px) {
+  .fund__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .fund__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
