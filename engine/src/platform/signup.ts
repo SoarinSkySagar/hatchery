@@ -1,11 +1,9 @@
 import type { PrivateKey } from '@hashgraph/sdk';
 import type { Hex } from 'viem';
-import type { VenuePort } from '../evm/venues';
-import type { DeskSpec } from '../stack/desk';
 import type { UserRoot } from '../tree/ctx';
 import type { ChildAccount, EngineCtx } from '../tree/ports';
 import { initUserRoot } from '../tree/spawn';
-import { ensurePermanent, spawnDesk as realSpawnDesk, type SpawnDeskOptions } from '../tree/spawnV2';
+import { ensurePermanent } from '../tree/spawnV2';
 import { fileStore } from '../tree/store';
 import { getUser, loadRegistry, ownerKey, recordSignup, reserve, saveRegistry, signupsSince, unreserve, updateUser, userDir, validUsername, type Owner, type User } from './registry';
 
@@ -26,11 +24,6 @@ export interface SignupDeps {
   createRootAccount(): Promise<ChildAccount>;
   /** The engine context of the user's tree (buildLiveCtx with the user's root). */
   ctxFor(dataDir: string, root: UserRoot): Promise<EngineCtx & { close?(): void }>;
-  /** The user's Hedera venue (hederaIO with the user's root). */
-  venueFor(root: { accountId: string; key: PrivateKey }): VenuePort;
-  /** The desk every user gets at signup (hbar-desk). */
-  desk: DeskSpec;
-  spawnDesk?: (spec: DeskSpec, ctx: EngineCtx, venue: VenuePort, opts?: SpawnDeskOptions) => Promise<unknown>;
   /** Seconds. */
   now?: () => number;
   /** Called when a user's tree is ready (the platform then starts its engine). */
@@ -48,7 +41,7 @@ export interface SignupDeps {
   };
 }
 
-/** HBAR each trader of a user's desk starts with for its fees (the user's root keeps it topped up afterwards). */
+/** HBAR each Hedera trader of a user's desk starts with for its fees (the user's root keeps it topped up afterwards). */
 export const USER_TRADER_HBAR = 2;
 
 /**
@@ -198,24 +191,18 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
     updateUser(dir, label, { status: 'spawning' });
     log(`[signup] ${label}: root account ${accountId}`);
 
-    // 4-5. The tree: root topics, elder and records, the permanent children, then the hbar desk on the user's venue.
-    // The desk starts empty (no allowances); the epoch hands the traders whatever the user deposits to the root.
+    // 4. The tree: root topics, elder and records, and the permanent children (warden, notary, embassy). No desk: the
+    // owner starts desks from the dashboard (platform/desks.ts) once the tree is ready.
     step = 'building the root agent';
     const root: UserRoot = { name, accountId, key };
     ctx = await deps.ctxFor(udir, root);
     await initUserRoot(ctx, 0);
     await ensurePermanent(ctx);
-    const tree = ctx.store.load()!;
-    step = 'spawning the first desk';
-    const deskName = `${deps.desk.desk}.${name}`;
-    if (!tree.nodes[deskName] || tree.nodes[deskName]!.status === 'pruned') {
-      await (deps.spawnDesk ?? realSpawnDesk)(deps.desk, ctx, deps.venueFor({ accountId, key }), { capital: 0, traderHbar: USER_TRADER_HBAR });
-    }
     ctx.close?.();
     ctx = null;
 
-    // 6. Ready: the platform loop starts the user's engine (only now: one writer per data directory)
-    const ready = updateUser(dir, label, { status: 'ready', error: undefined, desks: [deps.desk.desk] });
+    // 5. Ready: the platform loop starts the user's engine (only now: one writer per data directory)
+    const ready = updateUser(dir, label, { status: 'ready', error: undefined });
     log(`[signup] ${label}: ready`);
     deps.onReady?.(ready);
   } catch (e) {

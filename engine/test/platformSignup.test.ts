@@ -5,15 +5,12 @@ import Fastify from 'fastify';
 import { beforeEach, expect, test } from 'vitest';
 import { registerPlatform } from '../src/api/platform';
 import { Auth, makeToken } from '../src/platform/auth';
-import type { VenuePort } from '../src/evm/venues';
 import { ROOT_HBAR } from '../src/platform/live';
 import { getUser, loadRegistry, reserve, updateUser, userDir, type Owner } from '../src/platform/registry';
 import { DEFAULT_SIGNUP_LIMITS, recoverInterrupted, signup, signupLimitsFromEnv, signupService, USER_TRADER_HBAR, type SignupDeps } from '../src/platform/signup';
-import { loadDesk } from '../src/stack/desk';
 import { fileStore } from '../src/tree/store';
 import { makeEnv } from './fakes';
 
-const desk = loadDesk(readFileSync(new URL('../../templates/hbar-desk.yaml', import.meta.url), 'utf8'));
 const PLATFORM_WALLET = '0x00000000000000000000000000000000000000ee' as const;
 const alice: Owner = { kind: 'evm', address: '0x00000000000000000000000000000000000a11ce' };
 const bob: Owner = { kind: 'hedera', address: '0x0000000000000000000000000000000000000b0b', accountId: '0.0.7007' };
@@ -22,21 +19,11 @@ let dir: string;
 let ensCalls: string[];
 let ensRecords: Record<string, { text?: Record<string, string>; addr?: Record<number, string> }>;
 let registered: Set<string>;
-let spawnOpts: unknown[];
 let rootAccounts: number;
-let venueCalls: string[];
 let closed: number;
-let fail: { at?: 'ctx' | 'desk' | 'ens' };
+let fail: { at?: 'ctx' | 'permanent' | 'ens' };
 let balances: { eth: number; hbar: number; read: string[]; down?: boolean };
 let envs: ReturnType<typeof makeEnv>[];
-
-const venue = (): VenuePort =>
-  ({
-    kind: 'hedera', asset: 'HBAR',
-    allow: async (a: string, usd: number) => { venueCalls.push(`allow:${a}:${usd}`); return 'tx'; },
-    registerAgent: async (a: string) => { venueCalls.push(`register:${a}`); },
-    price: async () => ({ price: 1, stale: false }),
-  }) as unknown as VenuePort;
 
 const deps = (): SignupDeps => ({
   dir,
@@ -65,15 +52,11 @@ const deps = (): SignupDeps => ({
     e.ctx.rootName = root.name;
     e.ctx.rootAccountId = root.accountId;
     e.ctx.rootKey = root.key;
+    if (fail.at === 'permanent') {
+      const inner = e.ctx.hedera.createChildAccount;
+      e.ctx.hedera = { ...e.ctx.hedera, createChildAccount: async (k, h) => { if (e.calls.some((c) => c.startsWith('createTopic:') && c.includes('/log'))) throw new Error('hedera busy'); return inner(k, h); } };
+    }
     return { ...e.ctx, close: () => { closed++; } };
-  },
-  venueFor: () => venue(),
-  desk,
-  spawnDesk: async (spec, ctx, v, opts) => {
-    if (fail.at === 'desk') throw new Error('desk spawn failed');
-    spawnOpts.push(opts);
-    const { spawnDesk } = await import('../src/tree/spawnV2');
-    return spawnDesk(spec, ctx, v, opts);
   },
   now: () => 1_800_000_000,
   balances: {
@@ -84,7 +67,7 @@ const deps = (): SignupDeps => ({
 
 beforeEach(() => {
   dir = mkdtempSync(`${tmpdir()}/hatchery-signup-`);
-  ensCalls = []; ensRecords = {}; registered = new Set(); spawnOpts = []; rootAccounts = 0; venueCalls = []; closed = 0; fail = {}; envs = [];
+  ensCalls = []; ensRecords = {}; registered = new Set(); rootAccounts = 0; closed = 0; fail = {}; envs = [];
   balances = { eth: 1, hbar: 100, read: [] };
 });
 
@@ -102,7 +85,7 @@ test('signup claims the name, then builds the user tree in the background and en
   await r.job;
 
   const u = getUser(dir, 'alice')!;
-  expect(u).toMatchObject({ status: 'ready', rootName: 'alice.hatchery.eth', rootAccountId: '0.0.4242', desks: ['hbar-desk'], owner: alice, createdAt: 1_800_000_000 });
+  expect(u).toMatchObject({ status: 'ready', rootName: 'alice.hatchery.eth', rootAccountId: '0.0.4242', desks: [], owner: alice, createdAt: 1_800_000_000 });
   expect(u.error).toBeUndefined();
 
   // ENS: the name under the platform name, owned by the platform wallet, with the owner records of decision 2
@@ -117,18 +100,19 @@ test('signup claims the name, then builds the user tree in the background and en
   const store = fileStore(userDir(dir, 'alice'));
   expect(store.keys.has('alice.hatchery.eth')).toBe(true);
 
-  // The tree: user root, elder, permanent children and the hbar desk, all under alice.hatchery.eth
+  // The tree: user root, elder and the permanent children, all under alice.hatchery.eth; no desk (the owner starts
+  // desks from the dashboard)
   const tree = store.load()!;
   expect(tree.root).toBe('alice.hatchery.eth');
   expect(tree.nodes['alice.hatchery.eth']!.hederaAccountId).toBe('0.0.4242');
-  for (const n of ['elder', 'warden', 'notary', 'embassy', 'hbar-desk', 'intel.hbar-desk', 'smart.intel.hbar-desk', 'perps.hbar-desk']) expect(tree.nodes[`${n}.alice.hatchery.eth`]).toBeTruthy();
+  for (const n of ['elder', 'warden', 'notary', 'embassy', 'gate.embassy', 'scout.embassy', 'purse.embassy']) expect(tree.nodes[`${n}.alice.hatchery.eth`]).toBeTruthy();
+  expect(Object.values(tree.nodes).filter((n) => n.role === 'desk' || n.role === 'trader' || n.role === 'researcher')).toEqual([]);
+  expect(tree.desks ?? {}).toEqual({});
   // the root's own name is not created again by the engine
   expect(envs[0]!.calls.filter((c) => c === 'ens.create:alice.hatchery.eth')).toEqual([]);
-  // the desk starts empty: traders registered on the user's venue, no allowances, 2 HBAR each for fees
-  expect(spawnOpts).toEqual([{ capital: 0, traderHbar: USER_TRADER_HBAR }]);
-  expect(USER_TRADER_HBAR).toBe(2);
-  expect(venueCalls.filter((c) => c.startsWith('register:')).length).toBe(3);
-  expect(venueCalls.filter((c) => c.startsWith('allow:'))).toEqual([]);
+  // no trader accounts were made: only the permanent children (0 HBAR each)
+  expect(envs[0]!.calls.filter((c) => c.startsWith('createChildAccount:') && c !== 'createChildAccount:0')).toEqual([]);
+  expect(USER_TRADER_HBAR).toBe(2); // what each trader of a desk started later gets
   expect(tree.budget).toBe(0);
   expect(closed).toBe(1);
 });
@@ -179,16 +163,16 @@ test('one username per wallet', async () => {
 });
 
 test('a failure marks the user failed with the error; the name stays reserved for its owner', async () => {
-  fail.at = 'desk';
+  fail.at = 'permanent';
   const r = await run(alice, 'alice');
   expect(r.code).toBe(202);
-  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'spawning the first desk failed' });
+  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'building the root agent failed' });
   expect(closed).toBe(1); // the user's context is closed even on failure
   expect(await run(bob, 'alice')).toMatchObject({ code: 409 });
 });
 
 test('a retry after a failure resumes: no second root account, no second ENS name', async () => {
-  fail.at = 'desk';
+  fail.at = 'permanent';
   await run(alice, 'alice');
   expect(getUser(dir, 'alice')!.status).toBe('failed');
   fail = {};
@@ -198,7 +182,8 @@ test('a retry after a failure resumes: no second root account, no second ENS nam
   expect(getUser(dir, 'alice')!.error).toBeUndefined();
   expect(rootAccounts).toBe(1);
   expect(ensCalls.filter((c) => c.startsWith('create:')).length).toBe(1);
-  expect(fileStore(userDir(dir, 'alice')).load()!.nodes['hbar-desk.alice.hatchery.eth']).toBeTruthy();
+  expect(fileStore(userDir(dir, 'alice')).load()!.nodes['warden.alice.hatchery.eth']).toBeTruthy();
+  expect(fileStore(userDir(dir, 'alice')).load()!.nodes['hbar-desk.alice.hatchery.eth']).toBeUndefined();
 });
 
 test('a retry after an early failure (building the root) starts the rest over with the same root account', async () => {
@@ -244,7 +229,6 @@ test('every step names itself when it fails, and no URL survives', async () => {
   const cases: [Partial<SignupDeps>, string][] = [
     [{ createRootAccount: async () => { throw leaky(); } }, 'creating the root account failed'],
     [{ ctxFor: async () => { throw leaky(); } }, 'building the root agent failed'],
-    [{ spawnDesk: async () => { throw leaky(); } }, 'spawning the first desk failed'],
   ];
   for (const [patch, error] of cases) {
     dir = mkdtempSync(`${tmpdir()}/hatchery-signup-`);
@@ -296,7 +280,7 @@ test('the default limits, and the env overrides', () => {
 test('the platform holds at most PLATFORM_MAX_USERS users: a new one past it is 429 and nothing is spent', async () => {
   const d = { ...deps(), limits: { maxUsers: 2 } };
   expect((await run(alice, 'alice')).code).toBe(202);
-  fail.at = 'desk';
+  fail.at = 'ctx';
   const b = await signup(d, { owner: bob, username: 'bob' });
   if ('job' in b) await b.job;
   fail = {};

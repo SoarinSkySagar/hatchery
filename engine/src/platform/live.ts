@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { AccountId, Hbar, TransferTransaction } from '@hashgraph/sdk';
 import { formatEther, parseEther, type Hex } from 'viem';
 import { hAbi, hederaPublic, loadHederaConfig } from '../evm/hederaEvm';
-import { hederaIO, liveHederaLow, makeVenue } from '../evm/venues';
+import { liveHederaLow } from '../evm/venues';
 import { createChildAccount } from '../hedera/accounts';
 import { clientFor, createOperator, withRetry } from '../hedera/client';
-import { loadDesk } from '../stack/desk';
 import { buildLiveCtx, platformEns } from '../tree/ctx';
 import { fileStore } from '../tree/store';
 import { liveBalances, mirrorHbar } from './balances';
@@ -28,8 +26,6 @@ export async function liveSignupDeps(env: Record<string, string>, dir: string, e
     // control [root key, operator key]; the operator pays and funds it
     createRootAccount: () => withRetry(() => createChildAccount(op.client, op.key, ROOT_HBAR)),
     ctxFor: (dataDir, root) => buildLiveCtx(env, dataDir, root, { handleSignals: false }), // the platform owns shutdown
-    venueFor: (root) => makeVenue('hedera', hederaIO(env, root)),
-    desk: loadDesk(readFileSync(new URL('../../../templates/hbar-desk.yaml', import.meta.url), 'utf8')),
     // admission: PLATFORM_MAX_USERS, SIGNUP_DAILY_MAX, SIGNUP_MIN_SEPOLIA_ETH, SIGNUP_MIN_HBAR
     limits: signupLimitsFromEnv(env),
     balances: liveBalances(env),

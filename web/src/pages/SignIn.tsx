@@ -59,7 +59,7 @@ function Frame({ title, sub, children }: { title: string; sub: string; children:
 const HOW = [
   { what: 'MetaMask, nothing else', why: 'Pick a network and MetaMask signs a one-time message. No transaction, no gas, nothing moves.' },
   { what: 'A username on ENS', why: `Your name becomes <username>.${PLATFORM_NAME} on Sepolia, recorded against your address.` },
-  { what: 'Your own tree', why: 'Its root agent gets its own Hedera testnet account and a first desk, then runs on the platform’s schedule. You fund it by depositing test tUSD from your dashboard.' },
+  { what: 'Your own tree', why: 'Its root agent gets its own Hedera testnet account and its permanent agents. From your dashboard you start an HBAR desk (Hedera) or an ETH desk (Uniswap on Sepolia), fund it with test tUSD, and pause it when you like.' },
 ];
 
 function HowList() {
@@ -262,8 +262,8 @@ function SignupForm() {
             </span>
           </p>
           <p className="muted">
-            Your name is written to ENS on Sepolia against your address, and your own root agent {name ? rootNameOf(name) : `<username>.${PLATFORM_NAME}`} is created; fund
-            it from your dashboard. Testnets only.
+            Your name is written to ENS on Sepolia against your address, and your own root agent {name ? rootNameOf(name) : `<username>.${PLATFORM_NAME}`} is created. Then
+            start a desk from your dashboard and fund it. Testnets only.
           </p>
           {error && (
             <p className="signin__msg signin__msg--bad" role="alert">
@@ -292,7 +292,7 @@ interface UserRecord {
 const STEPS = [
   { title: 'Name on ENS', sub: (u: string) => `${rootNameOf(u)} on Sepolia, recorded against your address` },
   { title: 'Root account', sub: () => 'A Hedera testnet account for your root agent, with 5 HBAR for its first fees' },
-  { title: 'Desk agents', sub: () => 'The elder, the root’s topics and a first Hedera desk, waiting for your deposit' },
+  { title: 'Root agents', sub: () => 'The elder, the root’s topics and its warden, notary and embassy. No desk yet: you start one from your dashboard' },
 ];
 
 /** Index of the step in progress for a status (steps before it are done). */
@@ -355,7 +355,7 @@ function Progress({ username }: { username: string }) {
       <div className="connect__needs">
         <h2>{rootNameOf(username)}</h2>
         <p className="muted">
-          The platform claims your name, opens your root account and spawns your first desk. You can leave this page: the setup carries on, and signing in again brings you back here.
+          The platform claims your name, opens your root account and builds your root agents; you start desks yourself from the dashboard. You can leave this page: the setup carries on, and signing in again brings you back here.
         </p>
         <SignedInAs />
       </div>
