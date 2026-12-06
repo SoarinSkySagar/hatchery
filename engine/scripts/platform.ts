@@ -18,11 +18,16 @@ import { Auth, originsFromEnv } from '../src/platform/auth';
 import { makeSmartMoney, type SmartAccount } from '../src/research/smartMoney';
 import { makeWhales } from '../src/research/whales';
 import { readFileSync } from 'node:fs';
-import { hederaTraders, rootFreeUsd, USER_FEE_TARGET, userFuel } from '../src/platform/funds';
-import { liveFunds, liveFundsChain, liveHbarPort, liveSignupDeps } from '../src/platform/live';
+import { desksService, recoverDeskJobs, type DeskTemplate } from '../src/platform/desks';
+import { hederaTraders, rootFreeUsd, sepoliaFuel, sepoliaRootFreeUsd, sepoliaTraders, USER_FEE_TARGET, userFuel } from '../src/platform/funds';
+import { liveFunds, liveFundsChain, liveHbarPort, liveSepoliaChain, liveSepoliaSenders, liveSignupDeps, userSepoliaRoot } from '../src/platform/live';
+import { loadDesk } from '../src/stack/desk';
+import { loadFleetConfig } from '../src/evm/fleet';
+import { loadHederaConfig } from '../src/evm/hederaEvm';
+import type { EngineCtx } from '../src/tree/ports';
 import { Journal } from '../src/proofs/journal';
 import type { LogEntry } from '../src/messages/schema';
-import { loadRegistry, userDir, type User } from '../src/platform/registry';
+import { getUser, loadRegistry, userDir, type User } from '../src/platform/registry';
 import { recoverInterrupted, signupService } from '../src/platform/signup';
 import { MAX_LEVERAGE } from '../src/traders/common';
 import { buildLiveCtx, type UserRoot } from '../src/tree/ctx';
@@ -60,6 +65,8 @@ console.log(db ? '[platform] state in Postgres (DATABASE_URL); nothing is writte
 
 const interrupted = recoverInterrupted(dataDir);
 if (interrupted.length) console.log(`[platform] signups interrupted by the last stop, marked failed (owners can retry): ${interrupted.join(', ')}`);
+const deskJobs = recoverDeskJobs(dataDir);
+if (deskJobs.length) console.log(`[platform] desk starts interrupted by the last stop, marked failed (owners can start again): ${deskJobs.join(', ')}`);
 
 // ---- shared by every user ----
 const llm = createLlm(
@@ -74,6 +81,11 @@ const feedback = createRater({ rpcUrl: env.SEPOLIA_RPC_URL!, raterKey: rater.key
 // Deposit model: each user's root pays its traders' fee HBAR and its free tUSD joins the money split
 const hbarPort = liveHbarPort();
 const fundsChain = liveFundsChain();
+// eth-desk money: each user's own Sepolia root wallet (made at their first ETH desk start) pays its traders' gas and
+// its free tUSD joins the Sepolia split; the platform wallet only writes the FleetGuard registry and ENS
+const sepoliaChain = liveSepoliaChain(env);
+const ethPort = liveSepoliaSenders(env).eth;
+// Only for a user without a Sepolia root, who has no Sepolia desk (the first ETH desk start makes the root first)
 const sepoliaVenue = makeVenue('sepolia', sepoliaIO(env));
 // One smart-money and one whale reader for every user (their caches are shared). SMART_CANDIDATES points to a shipped
 // snapshot of winning accounts (config/smart-candidates.json) so the ~38 MB leaderboard is never downloaded: the demo
@@ -87,7 +99,16 @@ const computePool = Number(env.COMPUTE_POOL ?? 150);
 const keeper = new Keeper(liveKeeperChains(env));
 
 const rootOf = (u: User): UserRoot => ({ name: u.rootName, accountId: u.rootAccountId!, key: fileStore(userDir(dataDir, u.username)).keys.get(u.rootName) });
-const venuesOf = (root: UserRoot): Record<'hedera' | 'sepolia', VenuePort> => ({ hedera: makeVenue('hedera', hederaIO(env, root)), sepolia: sepoliaVenue });
+/** The user's Sepolia venue: their own Sepolia root signs its money moves (one venue per root, kept). */
+const userSepoliaVenues = new Map<string, VenuePort>();
+const sepoliaVenueOf = (u: User): VenuePort => {
+  const sep = userSepoliaRoot(dataDir, u);
+  if (!sep) return sepoliaVenue;
+  let v = userSepoliaVenues.get(sep.address);
+  if (!v) userSepoliaVenues.set(sep.address, (v = makeVenue('sepolia', sepoliaIO(env, { key: `0x${sep.key.toStringRaw()}` }))));
+  return v;
+};
+const venuesOf = (u: User): Record<'hedera' | 'sepolia', VenuePort> => ({ hedera: makeVenue('hedera', hederaIO(env, rootOf(u))), sepolia: sepoliaVenueOf(u) });
 
 // ---- one engine per ready user ----
 interface Engine {
@@ -99,6 +120,10 @@ interface Engine {
   close(): void;
   /** Log to the user's tree (HCS and the journal), through the engine that owns the data directory. */
   log(entry: LogEntry): Promise<void>;
+  /** The engine's context: desk starts, pauses and resumes write the tree through it (one writer per data directory). */
+  ctx: EngineCtx;
+  /** A desk the owner started while the engine runs: tick it from now on (and use the user's Sepolia root). */
+  addDesk(team: string): void;
 }
 const engines = new Map<string, Engine>();
 const starting = new Set<string>();
@@ -115,14 +140,16 @@ async function startEngine(u: User): Promise<void> {
     // the platform owns shutdown: the lock installs no signal handlers, stop() below releases it
     ctx = await buildLiveCtx(env, udir, root, { handleSignals: false });
     const c = ctx;
-    const venues = venuesOf(root);
+    // mutable: a first ETH desk start gives the user a Sepolia root, and the runner and epochs use it from then on
+    const venues = venuesOf(u);
     const ensQueue = new EnsQueue(`${udir}/ens-queue.json`);
     runner = new Runner(c, llm, defaultRegistry(), venues, ensQueue);
     runner.smart = smart;
     runner.whales = whales;
     const notary = new Notary(c, c.journal);
     const tree = () => c.store.load()!;
-    const desks = Object.values(tree().nodes).filter((n) => n.role === 'desk' && n.status === 'active').map((n) => n.team!);
+    // paused desks get their timers too: the runner skips them until the owner resumes them
+    const desks = Object.values(tree().nodes).filter((n) => n.role === 'desk' && (n.status === 'active' || n.status === 'paused')).map((n) => n.team!);
     // the perp registry cap is otherwise only refreshed by an epoch (as run-live does)
     for (const t of Object.values(tree().nodes)) {
       if (t.role !== 'trader' || t.instrument !== 'perps' || t.status !== 'active') continue;
@@ -142,11 +169,18 @@ async function startEngine(u: User): Promise<void> {
         // Deposit model: the root's free tUSD joins the split; its traders' fee HBAR comes from the root (signed by the
         // root key), never from the operator, and the root itself is funded by the user's HBAR deposits
         const finding = (data: Record<string, unknown>) => c.log({ agent: root.name, kind: 'finding', ts: Math.floor(Date.now() / 1000), data });
+        // the Sepolia root may have been made since the engine started (first ETH desk start)
+        const sep = userSepoliaRoot(dataDir, getUser(dataDir, u.username) ?? u);
         const s = await runEpochV2(c, {
           venues, ensQueue, feedback, computePool, writeEns: true, evolve,
           fuel: userFuel(hbarPort, root, finding),
           feeHbar: USER_FEE_TARGET,
-          rootFreeUsd: rootFreeUsd(fundsChain, root.accountId, () => hederaTraders(tree())),
+          // money per network: each root's free tUSD joins its own network's split, never the other's
+          rootFreeUsd: {
+            hedera: rootFreeUsd(fundsChain, root.accountId, () => hederaTraders(tree())),
+            ...(sep ? { sepolia: sepoliaRootFreeUsd(sepoliaChain, sep.address, () => sepoliaTraders(tree())) } : {}),
+          },
+          ...(sep ? { sepoliaFuel: sepoliaFuel(ethPort, sep, finding) } : {}),
         });
         // a seal that fails (network) is retried after every later epoch until it lands; it is idempotent
         unsealed.add(ended);
@@ -170,6 +204,12 @@ async function startEngine(u: User): Promise<void> {
       idle: async () => { while (busy) await busy; },
       close: () => c.close(),
       log: (entry) => c.log(entry),
+      ctx: c,
+      addDesk: (team) => {
+        venues.sepolia = sepoliaVenueOf(getUser(dataDir, u.username) ?? u);
+        r.addTeam(team);
+        console.log(`[platform] ${u.username}: desk ${team} added to the running engine`);
+      },
     });
     console.log(`[platform] engine started for ${u.username} (${u.rootName}, root ${u.rootAccountId}, desks ${desks.join(', ')})`);
   } catch (e) {
@@ -180,6 +220,16 @@ async function startEngine(u: User): Promise<void> {
   } finally {
     starting.delete(u.username);
   }
+}
+
+/** Run `fn` with the user's engine context, starting the engine first when it is not running (one writer per directory). */
+async function withEngineCtx<T>(u: User, fn: (ctx: EngineCtx) => Promise<T>): Promise<T> {
+  const cur = getUser(dataDir, u.username) ?? u;
+  await startEngine(cur);
+  for (let i = 0; i < 120 && starting.has(u.username); i++) await new Promise((r) => setTimeout(r, 500));
+  const e = engines.get(u.username);
+  if (!e) throw new Error(`the engine of ${u.username} is not running`);
+  return fn(e.ctx);
 }
 
 const rescan = async () => {
@@ -193,6 +243,32 @@ const signups = signupService(signupDeps); // one signup job at a time; others g
 // TRUST_PROXY=1 only behind a reverse proxy: the per-IP limits then use X-Forwarded-For
 const app = createApi({ dataDir, rootAccountId: env.HEDERA_OPERATOR_ID!, apiUrl, sepoliaRpc: env.SEPOLIA_RPC_URL, trustProxy: /^(1|true|yes)$/i.test(env.TRUST_PROXY ?? '') });
 const origins = originsFromEnv(env.PLATFORM_ORIGINS);
+// deposits and withdrawals on both networks; a withdrawal is logged to the user's tree through its engine (one writer
+// per data directory), or straight to its journal while the engine is not running
+const funds = liveFunds(env, dataDir, {
+  log: (l) => console.log(l),
+  record: async (u, e) => {
+    const entry: LogEntry = { agent: u.rootName, kind: e.kind, data: e.data, txId: e.txId, ts: Math.floor(Date.now() / 1000) };
+    const engine = engines.get(u.username);
+    if (engine) return engine.log(entry);
+    const tree = fileStore(userDir(dataDir, u.username)).load();
+    new Journal(`${userDir(dataDir, u.username)}/journal`).append(tree?.epoch ?? 0, { ...entry, data: e.data });
+  },
+});
+// the owner's desks: started as background jobs (one at a time), paused and resumed through the user's engine
+const desks = desksService({
+  dir: dataDir,
+  specs: {
+    'hbar-desk': loadDesk(readFileSync(new URL('../../templates/hbar-desk.yaml', import.meta.url), 'utf8')),
+    'eth-desk': loadDesk(readFileSync(new URL('../../templates/eth-desk.yaml', import.meta.url), 'utf8')),
+  },
+  tokens: { hedera: loadHederaConfig().tUSD, sepolia: loadFleetConfig().tUSD },
+  withCtx: withEngineCtx,
+  venueFor: (u, n) => (n === 'hedera' ? makeVenue('hedera', hederaIO(env, rootOf(u))) : sepoliaVenueOf(u)),
+  balances: (u, n) => funds.networkBalances(u, n),
+  onStarted: (u, t: DeskTemplate) => engines.get(u.username)?.addDesk(t),
+  log: (l) => console.log(l),
+});
 console.log(`[platform] sign-in offered to: ${origins.join(', ')}`);
 registerPlatform(app, {
   dir: dataDir,
@@ -202,23 +278,17 @@ registerPlatform(app, {
     const r = await signups.signup({ owner, username });
     return { code: r.code, body: r.body };
   },
-  venuesFor: (u) => venuesOf(rootOf(u)),
+  // read per use: a user's Sepolia root may be made after the tree's reader (first ETH desk start)
+  venuesFor: (u) => {
+    const hedera = makeVenue('hedera', hederaIO(env, rootOf(u)));
+    return { hedera, get sepolia() { return sepoliaVenueOf(getUser(dataDir, u.username) ?? u); } };
+  },
   sepoliaRpc: env.SEPOLIA_RPC_URL,
   // ENS search: read-only records of the searched names (cached 60 s per name), no key
   platformName: env.ENS_PARENT_NAME,
   ensReader: createEnsReader({ rpcUrl: env.SEPOLIA_RPC_URL! }),
-  // deposits and withdrawals; a withdrawal is logged to the user's tree through its engine (one writer per data
-  // directory), or straight to its journal while the engine is not running
-  funds: liveFunds(env, dataDir, {
-    log: (l) => console.log(l),
-    record: async (u, e) => {
-      const entry: LogEntry = { agent: u.rootName, kind: e.kind, data: e.data, txId: e.txId, ts: Math.floor(Date.now() / 1000) };
-      const engine = engines.get(u.username);
-      if (engine) return engine.log(entry);
-      const tree = fileStore(userDir(dataDir, u.username)).load();
-      new Journal(`${userDir(dataDir, u.username)}/journal`).append(tree?.epoch ?? 0, { ...entry, data: e.data });
-    },
-  }),
+  funds,
+  desks,
 });
 // Storage health: queued writes and writes that failed for good (each is also logged when it happens)
 app.get('/health/storage', async () => (db ? { mode: 'database', ...(({ pending, failed }) => ({ pending, failed }))(db.status()) } : { mode: 'files' }));
@@ -244,11 +314,11 @@ const stop = async (code: number) => {
     process.exit(code);
   }
   stopping = true;
-  console.log('[platform] stopping: waiting for running epochs, seals and signups…');
+  console.log('[platform] stopping: waiting for running epochs, seals, signups and desk starts…');
   timers.forEach(clearInterval);
   for (const e of engines.values()) e.halt();
   const closing = app.close().catch(() => undefined);
-  const work = Promise.all([...[...engines.values()].map((e) => e.idle()), signups.idle()]).then(() => true);
+  const work = Promise.all([...[...engines.values()].map((e) => e.idle()), signups.idle(), desks.idle()]).then(() => true);
   const finished = await Promise.race([work, new Promise<false>((r) => setTimeout(() => r(false), STOP_WAIT_MS))]);
   if (!finished) console.log(`[platform] still busy after ${STOP_WAIT_MS / 1000}s; stopping anyway`);
   for (const e of engines.values()) {

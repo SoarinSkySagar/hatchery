@@ -1,5 +1,8 @@
-import { AccountId, Hbar, TransferTransaction } from '@hashgraph/sdk';
-import { formatEther, parseEther, type Hex } from 'viem';
+import { AccountId, Hbar, TransferTransaction, type PrivateKey } from '@hashgraph/sdk';
+import { createPublicClient, createWalletClient, formatEther, http, parseEther, type Hex } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { sepolia } from 'viem/chains';
+import { loadFleetConfig } from '../evm/fleet';
 import { hAbi, hederaPublic, loadHederaConfig } from '../evm/hederaEvm';
 import { liveHederaLow } from '../evm/venues';
 import { createChildAccount } from '../hedera/accounts';
@@ -7,8 +10,9 @@ import { clientFor, createOperator, withRetry } from '../hedera/client';
 import { buildLiveCtx, platformEns } from '../tree/ctx';
 import { fileStore } from '../tree/store';
 import { liveBalances, mirrorHbar } from './balances';
-import { fundsService, type FundsChain, type FundsDeps, type FundsService, type HbarPort } from './funds';
-import { userDir } from './registry';
+import { sepoliaKeyName } from './desks';
+import { fundsService, type EthPort, type FundsChain, type FundsDeps, type FundsService, type HbarPort, type SepoliaChain, type SepoliaFunds } from './funds';
+import { userDir, type User } from './registry';
 import { signupLimitsFromEnv, type SignupDeps } from './signup';
 
 /** HBAR the operator gives a new user root as a fee float (spec decision 3); the user's own HBAR deposits do the rest. */
@@ -80,9 +84,74 @@ export function liveTusdSender(env: Record<string, string>): FundsDeps['sendTusd
   return (root, to: Hex, usd) => low.sdkCall(root.accountId, root.key, cfg.tUSD, abi, 'transfer', [to, parseEther(usd.toFixed(12))]);
 }
 
-/** The live funds service of the platform API (`/api/u/:username/funds`, `/api/withdraw`). */
+// ---- the user's own Sepolia root wallet (eth-desk) ----
+
+const viemKey = (k: PrivateKey) => `0x${k.toStringRaw()}` as Hex;
+
+/** The user's Sepolia root (address and key from the user's key store), or null before the first ETH desk start. */
+export function userSepoliaRoot(dir: string, u: User): { address: Hex; key: PrivateKey } | null {
+  if (!u.sepoliaRoot) return null;
+  const keys = fileStore(userDir(dir, u.username)).keys;
+  const name = sepoliaKeyName(u.rootName);
+  return keys.has(name) ? { address: u.sepoliaRoot as Hex, key: keys.get(name) } : null;
+}
+
+/** The Sepolia mock tUSD (config/sepolia.json) and ETH, read through SEPOLIA_RPC_URL. */
+export function liveSepoliaChain(env: Record<string, string>): SepoliaChain {
+  const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) });
+  const token = loadFleetConfig().tUSD;
+  const abi = hAbi('MockERC20');
+  const read = (functionName: string, args: unknown[]) => pub.readContract({ address: token, abi, functionName, args } as never) as Promise<bigint>;
+  return {
+    tusd: async (a) => Number(formatEther(await read('balanceOf', [a]))),
+    allowance: async (o, sp) => Number(formatEther(await read('allowance', [o, sp]))),
+    eth: async (a) => Number(formatEther(await pub.getBalance({ address: a }))),
+  };
+}
+
+/**
+ * Sepolia ETH and tUSD sent from the user's Sepolia root, signed by its key. Never retried: a send whose receipt timed
+ * out may still land, and a second one would pay twice.
+ */
+export function liveSepoliaSenders(env: Record<string, string>): { eth: EthPort; sendTusd: SepoliaFunds['sendTusd'] } {
+  const pub = createPublicClient({ chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) });
+  const token = loadFleetConfig().tUSD;
+  const abi = hAbi('MockERC20');
+  const wallet = (key: PrivateKey) => {
+    const account = privateKeyToAccount(viemKey(key));
+    return { account, w: createWalletClient({ account, chain: sepolia, transport: http(env.SEPOLIA_RPC_URL) }) };
+  };
+  const mined = async (hash: Hex) => {
+    const r = await pub.waitForTransactionReceipt({ hash });
+    if (r.status !== 'success') throw new Error(`reverted ${hash}`);
+    return hash;
+  };
+  return {
+    eth: {
+      balance: async (a) => Number(formatEther(await pub.getBalance({ address: a as Hex }))),
+      async transfer(_from, key, to, eth) {
+        const { account, w } = wallet(key);
+        return mined(await w.sendTransaction({ to: to as Hex, value: parseEther(eth.toFixed(18)), account, chain: sepolia }));
+      },
+    },
+    async sendTusd(key, to, usd) {
+      const { account, w } = wallet(key);
+      return mined(await w.writeContract({ address: token, abi, functionName: 'transfer', args: [to, parseEther(usd.toFixed(12))], account, chain: sepolia } as never));
+    },
+  };
+}
+
+/** The live funds service of the platform API (`/api/u/:username/funds`, `/api/u/:username/desks`, `/api/withdraw`). */
 export function liveFunds(env: Record<string, string>, dir: string, extra: Pick<FundsDeps, 'record' | 'log'> = {}): FundsService {
+  const senders = liveSepoliaSenders(env);
   return fundsService({
+    sepolia: {
+      chain: liveSepoliaChain(env),
+      eth: senders.eth,
+      sendTusd: senders.sendTusd,
+      tokenAddress: loadFleetConfig().tUSD,
+      root: (u) => userSepoliaRoot(dir, u),
+    },
     chain: liveFundsChain(),
     hbar: liveHbarPort(),
     sendTusd: liveTusdSender(env),
