@@ -227,6 +227,14 @@ describeDb('database mode (DATABASE_URL)', () => {
       expect(() => fileStore(userDir(root, 'bob'))).toThrow(/user:bob is locked by another process/);
       expect(() => acquireLock(userDir(root, 'bob'))).toThrow(/locked by another process/);
       expect(fileStore(alice()).load()).not.toBeNull(); // other scopes are served
+
+      // a scope that appears at run time (a new signup) takes its lock with its first write; held elsewhere, it waits
+      await holder.query('SELECT pg_advisory_lock(hashtext($1), hashtext($2))', ['hatchery', 'user:carol']);
+      fileStore(userDir(root, 'carol')).keys.set('carol.hatchery.eth', PrivateKey.generateECDSA());
+      expect(await b.flush(300)).toEqual({ pending: 1, failed: 0 });
+      await holder.query('SELECT pg_advisory_unlock(hashtext($1), hashtext($2))', ['hatchery', 'user:carol']);
+      expect(await b.flush(5000)).toEqual({ pending: 0, failed: 0 });
+      expect(logs.join('\n')).toMatch(/user:carol: save key carol.hatchery.eth failed \(attempt 1\).*locked by another process/);
     } finally {
       await holder.end();
     }

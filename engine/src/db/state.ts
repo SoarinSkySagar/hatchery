@@ -54,6 +54,8 @@ export class DbState {
   private pool: pg.Pool;
   private lockClient: pg.Client | null = null;
   private connectingLock: Promise<pg.Client> | null = null;
+  /** Lock queries run one at a time on the lock connection (several scopes may ask at once). */
+  private lockChain: Promise<unknown> = Promise.resolve();
   private closed = false;
   private readonly secret: Buffer;
   private readonly log: (line: string) => void;
@@ -142,10 +144,14 @@ export class DbState {
     return this.connectingLock;
   }
 
-  private async tryLock(scope: string): Promise<boolean> {
-    const c = await this.lockConn();
-    const r = await c.query<{ ok: boolean }>('SELECT pg_try_advisory_lock(hashtext($1), hashtext($2)) AS ok', [LOCK_NS, scope]);
-    return r.rows[0]!.ok;
+  private tryLock(scope: string): Promise<boolean> {
+    const run = this.lockChain.then(async () => {
+      const c = await this.lockConn();
+      const r = await c.query<{ ok: boolean }>('SELECT pg_try_advisory_lock(hashtext($1), hashtext($2)) AS ok', [LOCK_NS, scope]);
+      return r.rows[0]!.ok;
+    });
+    this.lockChain = run.catch(() => undefined);
+    return run;
   }
 
   /** Before any write of a scope: its lock must be held (a new user's scope takes it on its first write). */
