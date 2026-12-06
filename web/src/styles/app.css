@@ -677,7 +677,7 @@ button:disabled {
   font-size: var(--t-sm);
 }
 
-/* ───────── Fund your tree (deposit model) ───────── */
+/* ───────── Funding blocks (deposit model; used by the Desks panel) ───────── */
 .fund__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
