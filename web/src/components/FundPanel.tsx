@@ -67,11 +67,13 @@ export default function FundPanel({ username }: { username: string }) {
 
   const refresh = useCallback(() => setRound((r) => r + 1), []);
 
+  // the owner's token goes along: a private tree's balances are served to its owner only
+  const token = session?.token ?? null;
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const f = await api<Funds>(`/api/u/${encodeURIComponent(username)}/funds`, { timeoutMs: 15000 });
+        const f = await api<Funds>(`/api/u/${encodeURIComponent(username)}/funds`, { token, timeoutMs: 15000 });
         if (!alive) return;
         setFunds(f);
         setReadError(null);
@@ -85,7 +87,7 @@ export default function FundPanel({ username }: { username: string }) {
       alive = false;
       clearInterval(timer);
     };
-  }, [username, round]);
+  }, [username, round, token]);
 
   /** MetaMask on Hedera Testnet: connect, switch (adding chain 296 when needed), send, wait, refresh the balances. */
   async function send(label: string, build: (from: string, f: Funds) => { to: string; data?: string; value?: string }) {

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Arrow from '../../components/Arrow';
 import EpochBoard from '../../components/EpochBoard';
 import FundPanel from '../../components/FundPanel';
+import VisibilityControl from '../../components/VisibilityControl';
 import { Allowance, LogTable, PageHead, ScheduleNote, StatusChip } from '../../components/bits';
 import { useData } from '../../data/live';
 import { useSession } from '../../data/session';
@@ -34,6 +35,7 @@ export default function Overview() {
         </>
       )}
 
+      {funding && <VisibilityControl />}
       {funding && <FundPanel username={owner!} />}
 
       <section className="panel stock" aria-label="Budget">

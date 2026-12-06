@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import * as sample from './demo';
 import type { AgentRow, Finding, LogLine, Team } from './demo';
 import { findTeam as sampleFindTeam } from './stack';
-import { API_URL } from './api';
+import { API_URL, readHeaders } from './api';
 import { useSession } from './session';
 import { USERNAME_RE, rootNameOf } from './username';
 
@@ -133,9 +133,9 @@ function fromSnapshot(s: Snapshot, owner: string): TreeData {
 }
 
 /** Why a user's snapshot is missing: the snapshot is 404 until the tree is ready, so ask the user record. */
-async function whyMissing(owner: string, own: boolean): Promise<string> {
+async function whyMissing(owner: string, own: boolean, token: string | null): Promise<string> {
   try {
-    const r = await fetch(`${API_URL}/api/users/${encodeURIComponent(owner)}`, { signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`${API_URL}/api/users/${encodeURIComponent(owner)}`, { headers: readHeaders(own ? token : null), signal: AbortSignal.timeout(10000) });
     if (r.status === 404) return `There is no Hatchery user named “${owner}”.`;
     const u = (await r.json()) as { status?: string; error?: string };
     if (u.status === 'failed') return `${own ? 'Your' : 'This'} tree could not be set up${u.error ? `: ${u.error}` : '.'}`;
@@ -175,6 +175,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const own = session?.username ?? null;
   const owner = viewing ?? own;
+  // a private tree is served to its owner only: the owner's own reads carry the session token
+  const ownToken = owner && owner === own ? session?.token ?? null : null;
   const mode: Mode = !owner ? 'demo' : owner === own ? 'own' : 'public';
   const [tree, setTree] = useState<TreeData>(() => (owner ? emptyTree(owner, 'loading', null) : sampleData));
 
@@ -187,9 +189,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setTree(emptyTree(owner, 'loading', null));
     const load = async () => {
       try {
-        const r = await fetch(`${API_URL}/api/u/${encodeURIComponent(owner)}/snapshot`, { signal: AbortSignal.timeout(20000) });
+        const r = await fetch(`${API_URL}/api/u/${encodeURIComponent(owner)}/snapshot`, { headers: readHeaders(ownToken), signal: AbortSignal.timeout(20000) });
         if (r.status === 404) {
-          const why = await whyMissing(owner, owner === own);
+          const why = await whyMissing(owner, owner === own, ownToken);
           if (alive) setTree((t) => (t.source === 'live' && t.owner === owner ? t : emptyTree(owner, 'unavailable', why)));
           return;
         }
@@ -207,7 +209,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       alive = false;
       clearInterval(id);
     };
-  }, [owner, own]);
+  }, [owner, own, ownToken]);
 
   const leave = useCallback(() => {
     setViewing(null);

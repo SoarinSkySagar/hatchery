@@ -4,6 +4,8 @@ import { signInMessageProblem } from './siwe';
 import { NETWORKS, WalletError, findMetaMask, requestAccount, signMessage, switchNetwork, type WalletKind } from './wallet';
 
 export type UserStatus = 'claiming' | 'spawning' | 'ready' | 'failed';
+/** Who sees the tree on Hatchery (its ENS names stay public on chain either way). */
+export type Visibility = 'public' | 'private';
 
 /** What the API knows about the signed-in wallet. */
 export interface Session {
@@ -13,6 +15,7 @@ export interface Session {
   accountId?: string;
   username: string | null;
   status?: UserStatus;
+  visibility?: Visibility;
   error?: string;
 }
 
@@ -31,6 +34,8 @@ interface SessionCtx {
   refresh: () => Promise<void>;
   /** Record a status read elsewhere (the signup progress view polls `/api/users/:username`). */
   setStatus: (status: UserStatus, error?: string) => void;
+  /** POST /api/me/visibility (owner only). */
+  setVisibility: (visibility: Visibility) => Promise<void>;
 }
 
 const KEY = 'hatchery.session';
@@ -78,6 +83,7 @@ interface Me {
   accountId?: string;
   username: string | null;
   status?: UserStatus;
+  visibility?: Visibility;
   error?: string;
 }
 
@@ -103,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const me = await api<Me>('/api/me', { token });
         setSession((cur) => {
           if (!cur || cur.token !== token) return cur;
-          const next: Session = { ...cur, address: me.address ?? cur.address, kind: me.kind ?? cur.kind, accountId: me.accountId, username: me.username, status: me.status, error: me.error };
+          const next: Session = { ...cur, address: me.address ?? cur.address, kind: me.kind ?? cur.kind, accountId: me.accountId, username: me.username, status: me.status, visibility: me.visibility, error: me.error };
           save(next);
           return next;
         });
@@ -184,7 +190,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession((cur) => (cur && (cur.status !== status || cur.error !== error) ? { ...cur, status, error } : cur));
   }, []);
 
-  const value = useMemo(() => ({ session, checked, signIn, signOut, signup, refresh, setStatus }), [session, checked, signIn, signOut, signup, refresh, setStatus]);
+  const setVisibility = useCallback(
+    async (visibility: Visibility) => {
+      if (!session) throw new WalletError('Sign in first.');
+      try {
+        const r = await api<{ visibility: Visibility }>('/api/me/visibility', { token: session.token, body: { visibility } });
+        setSession((cur) => (cur && cur.token === session.token ? { ...cur, visibility: r.visibility ?? visibility } : cur));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          signOut();
+          throw new ApiError(401, 'Your sign-in expired. Sign in again.');
+        }
+        throw e;
+      }
+    },
+    [session, signOut],
+  );
+
+  const value = useMemo(
+    () => ({ session, checked, signIn, signOut, signup, refresh, setStatus, setVisibility }),
+    [session, checked, signIn, signOut, signup, refresh, setStatus, setVisibility],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

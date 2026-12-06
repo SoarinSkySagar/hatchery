@@ -25,6 +25,14 @@ function pickReadApiUrl(): string {
 /** Public reads only (see pickReadApiUrl). */
 export const API_URL: string = pickReadApiUrl();
 
+/**
+ * Headers for a public read: the session token goes along only when reads go to the built-in API (so the owner of a
+ * private tree still sees it), never to a `?api=` override.
+ */
+export function readHeaders(token?: string | null): Record<string, string> {
+  return token && API_URL === AUTH_API_URL ? { authorization: `Bearer ${token}` } : {};
+}
+
 /** An answer from the API that was not 2xx, with the server's `{ error }` text when it sent one. */
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
