@@ -1,7 +1,7 @@
 import { AccountId, ContractExecuteTransaction, ContractId, Hbar, PrivateKey, type Client } from '@hashgraph/sdk';
 import { createPublicClient, createWalletClient, encodeFunctionData, http, nonceManager, parseEther, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
+import { sepolia } from './sepoliaFees';
 import { clientFor } from '../hedera/client';
 import { createFleet, loadFleetConfig } from './fleet';
 import { readUniswapPool } from './poolState';
@@ -342,13 +342,13 @@ export function liveSepoliaLow(env: Record<string, string>): SepoliaLow {
   return {
     async write(key, address, abi, functionName, args) {
       const { account, wallet } = signer(key);
-      return mined(await withTxRetry(account.address, () => wallet.writeContract({ address, abi: abi as never, functionName, args, account, chain: sepolia } as never)));
+      return mined(await withTxRetry(account.address, (o) => wallet.writeContract({ address, abi: abi as never, functionName, args, account, chain: sepolia, ...o } as never)));
     },
     read: <T>(address: Hex, abi: unknown, functionName: string, args: unknown[] = []) => pub.readContract({ address, abi: abi as never, functionName, args } as never) as Promise<T>,
     ethBalance: (address) => pub.getBalance({ address }),
     async sendEth(key, to, wei) {
       const { account, wallet } = signer(key);
-      return mined(await withTxRetry(account.address, () => wallet.sendTransaction({ to, value: wei, account, chain: sepolia })));
+      return mined(await withTxRetry(account.address, (o) => wallet.sendTransaction({ to, value: wei, account, chain: sepolia, ...o })));
     },
     poolDepth: async () => BigInt(Math.floor((await readUniswapPool(pub, cfg.poolManager, fleet.poolKey, usdIs0)).quote * 1e18)),
     fleet: {

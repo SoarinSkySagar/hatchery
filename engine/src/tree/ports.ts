@@ -1,6 +1,7 @@
 import type { Key, PrivateKey } from '@hashgraph/sdk';
 import type { LogEntry } from '../messages/schema';
 import type { TreeStore } from './store';
+import type { EnsQueue } from './ensQueue';
 
 export interface ChildAccount {
   accountId: string;
@@ -28,6 +29,8 @@ export interface EnsPort {
   createSubname(parent: string, label: string, owner: `0x${string}`): Promise<string>;
   setRecords(name: string, rec: { text?: Record<string, string>; addr?: Record<number, `0x${string}`> }): Promise<unknown>;
   removeSubname(name: string, clearTextKeys?: string[]): Promise<unknown>;
+  /** True while the name is registered (the ENS queue checks before it registers a name a second time). */
+  isRegistered?(name: string): Promise<boolean>;
 }
 
 export interface IdentityPort {
@@ -63,7 +66,12 @@ export interface EngineCtx {
   rootName: string;
   rootAccountId: string;
   rootKey: PrivateKey;
-  /** Sepolia address that owns every subname (the engine wallet). */
+  /** Sepolia address that owns every subname (the platform wallet). */
   ensOwner: `0x${string}`;
   apiUrl: string;
+  /**
+   * v3 user trees: durable agents' names are written in the background through this queue (the user's engine drains
+   * it), so signup and desk starts do not wait for Sepolia. Absent (legacy tree, scripts): names are written at once.
+   */
+  ensQueue?: EnsQueue;
 }

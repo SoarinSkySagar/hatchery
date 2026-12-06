@@ -199,11 +199,17 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
    - the wallet's own testnet funds: `evm` at least `SIGNUP_MIN_SEPOLIA_ETH` (default 0.005) on Sepolia, `hedera` at
      least `SIGNUP_MIN_HBAR` (default 5) per the mirror node; 403 with the faucet otherwise.
 1. Validate name; check registry and ENS (`isRegistered`). Record `claiming` (reserves the name).
-2. ENS: `createSubname('hatchery.eth', username, platformOwner)`, then the records in decision 2.
+2. ENS: `createSubname('hatchery.eth', username, platformOwner)` and the records in decision 2, sent together (the
+   only ENS writes signup waits for; ENS speed-up, 2026-12-06).
 3. Hedera: root account (5 HBAR fee float). No tUSD is minted: the user funds the tree from the dashboard.
    Record `spawning`.
 4. `initUserRoot(ctx, 0)`: root topics, elder, root ENS records on `<username>.hatchery.eth` (no new subname: step 2
-   made it).
+   made it); `ensurePermanent`. The user's tree has an ENS queue (`ctx.ensQueue`), so the elder's and the permanent
+   agents' names (one `register` + one records `multicall` each) and the root agent's records are queued as durable
+   jobs (never dropped; retried with backoff; a child waits for its parent) and written by the user's engine after
+   `ready` (`Runner.kickEns` at engine start, after a desk start and every task sweep). Desk starts queue their
+   agents' names the same way; ERC-8004 identities are minted at once and the ENSIP-25 link joins the trader's
+   queued records.
 5. No desk (decision 5): the owner starts desks from the dashboard once the tree is ready.
 6. Record `ready`. The platform loop starts the user's engine. Any failure → `failed` with a generic error naming the
    step; the name stays reserved for that owner, who can retry by calling signup again with the same name.

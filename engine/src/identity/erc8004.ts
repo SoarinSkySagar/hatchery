@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, decodeEventLog, http, nonceManager, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
+import { sepolia } from '../evm/sepoliaFees';
 import { withTxRetry } from '../evm/retry';
 import { encodeInteropAddress } from '../ens/erc7930';
 import { agentRegistrationKey } from '../ens/ensip';
@@ -23,7 +23,7 @@ export function createIdentity(opts: { rpcUrl: string; privateKey: Hex; ens: Ret
 
     /** Mint an agent identity (ERC-721). Returns the agentId parsed from the Registered event. */
     async registerAgent(agentURI: string): Promise<bigint> {
-      const hash = await withTxRetry(account.address, () => wallet.writeContract({ address: IDENTITY_REGISTRY, abi, functionName: 'register', args: [agentURI], account, chain: sepolia }));
+      const hash = await withTxRetry(account.address, (o) => wallet.writeContract({ address: IDENTITY_REGISTRY, abi, functionName: 'register', args: [agentURI], account, chain: sepolia, ...o }));
       const receipt = await pub.waitForTransactionReceipt({ hash });
       if (receipt.status !== 'success') throw new Error(`register reverted: ${hash}`);
       for (const log of receipt.logs) {

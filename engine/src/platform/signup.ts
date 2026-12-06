@@ -166,12 +166,15 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
   // What failed, for the owner: errors from the chains can carry the RPC URL (and its API key), so only this is stored
   let step = 'setting up the ENS name';
   try {
-    // 2. ENS: the user's name under the platform name, held by the platform wallet, with the owner's records
-    if (!retry || !(await ens.isRegistered(name))) await ens.createSubname(deps.platformName, label, deps.ensOwner);
-    await ens.setRecords(name, {
+    // 2. ENS: the user's name under the platform name, held by the platform wallet, with the owner's records. The only
+    // ENS writes signup waits for; the records live on the resolver by name, so they need not wait for the
+    // registration: both go out together (one block with the pipelined ENS writer). The agents' names are queued below.
+    const create = !retry || !(await ens.isRegistered(name)) ? ens.createSubname(deps.platformName, label, deps.ensOwner) : Promise.resolve(name);
+    const records = ens.setRecords(name, {
       addr: { 60: user.owner.address as Hex },
       text: { 'hatchery.owner': ownerRecord(user.owner), 'hatchery.kind': 'root', description: `Hatchery root agent of ${label}` },
     });
+    await Promise.all([create, records]);
     log(`[signup] ${label}: ENS name ${name}`);
 
     // 3. Hedera: the root account (its key is saved the moment it exists). No capital: the user deposits it.

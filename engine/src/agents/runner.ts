@@ -96,16 +96,31 @@ export class Runner {
     }
   }
 
+  /**
+   * ENS jobs per drain and how many run at once. Default: 2, one at a time (the delegated platform wallet sends one
+   * transaction at a time and its keeper and registry writes wait behind ENS ones). With the pipelined ENS writer the
+   * platform raises both: the writer is a wallet of its own, so draining more never holds up other work.
+   */
+  ensDrain = { max: 2, concurrency: 1 };
+
+  /**
+   * Drain the ENS queue now (in the background of the caller: never more than one drain at a time). Called by every
+   * task sweep, and by the platform when the engine starts or a desk starts, so new names do not wait for a sweep.
+   */
+  kickEns(): Promise<{ done: number; failed: number }> {
+    if (!this.ensQueue || this.busy.has('ens-queue')) return Promise.resolve({ done: 0, failed: 0 });
+    this.busy.add('ens-queue');
+    const r = this.ensQueue.drain(this.deps.ctx.ens, this.deps.ctx.ensOwner, this.ensDrain.max, this.ensDrain.concurrency);
+    return r.catch(() => ({ done: 0, failed: 0 })).finally(() => this.busy.delete('ens-queue'));
+  }
+
   /** Task nodes come and go within an epoch, so one sweep ticks every active one. */
   startTaskSweep(everySec = 120): void {
     this.timers.push(setInterval(() => {
       const t = this.deps.ctx.store.load();
       for (const n of Object.values(t?.nodes ?? {})) if (n.status === 'active' && n.durable === false && n.role === 'researcher') void this.tick(n.name);
-      // A couple of ENS jobs per sweep: Sepolia is slow and names are never worth stalling an agent for
-      if (this.ensQueue && !this.busy.has('ens-queue')) {
-        this.busy.add('ens-queue');
-        void this.ensQueue.drain(this.deps.ctx.ens, this.deps.ctx.ensOwner, 2).catch(() => undefined).finally(() => this.busy.delete('ens-queue'));
-      }
+      // a few ENS jobs per sweep: Sepolia is slow and names are never worth stalling an agent for
+      void this.kickEns();
     }, everySec * 1000));
   }
 

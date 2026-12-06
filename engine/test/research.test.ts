@@ -185,7 +185,7 @@ test('splits and debates queue ENS names for the new task nodes, with kind, topi
   await researchTick(deps, NEWS);
   expect(q.size()).toBe(4); // two debaters and two sub-researchers
   const names = Object.values(tree().nodes).filter((n) => n.durable === false).map((n) => n.name).sort();
-  const queued = (q as unknown as { jobs: { name: string; parent: string; records: Record<string, string> }[] }).jobs;
+  const queued = q.jobs() as { name: string; parent: string; records: Record<string, string> }[];
   expect(queued.map((j) => j.name).sort()).toEqual(names);
   const bull = queued.find((j) => j.records.side === 'bull')!;
   expect(bull.parent).toBe(NEWS);

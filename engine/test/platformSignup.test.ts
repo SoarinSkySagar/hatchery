@@ -8,6 +8,7 @@ import { Auth, makeToken } from '../src/platform/auth';
 import { ROOT_HBAR } from '../src/platform/live';
 import { getUser, loadRegistry, reserve, updateUser, userDir, type Owner } from '../src/platform/registry';
 import { DEFAULT_SIGNUP_LIMITS, recoverInterrupted, signup, signupLimitsFromEnv, signupService, USER_TRADER_HBAR, type SignupDeps } from '../src/platform/signup';
+import { EnsQueue, queuedEns } from '../src/tree/ensQueue';
 import { fileStore } from '../src/tree/store';
 import { makeEnv } from './fakes';
 
@@ -377,4 +378,40 @@ test('a balance that cannot be read is 502 with a generic message', async () => 
   expect(r).toMatchObject({ code: 502, body: { error: 'could not check your balance; try again in a minute' } });
   expect(JSON.stringify(r.body)).not.toMatch(/x\.example/);
   expect(getUser(dir, 'alice')).toBeNull();
+});
+
+// ---- ready after the essentials (ENS speed-up) ----
+
+test("the root name and the owner's records are sent together: the records do not wait for the registration", async () => {
+  const d = deps();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const inner = d.ens.createSubname;
+  d.ens.createSubname = async (p, l, o) => { await gate; return inner(p, l, o); };
+  const r = await signup(d, { owner: alice, username: 'alice' });
+  for (let i = 0; i < 20 && !ensCalls.includes('set:alice.hatchery.eth'); i++) await new Promise((res) => setTimeout(res, 1));
+  expect(ensCalls).toEqual(['set:alice.hatchery.eth']); // sent while the registration is still in flight
+  release();
+  if ('job' in r) await r.job;
+  expect(getUser(dir, 'alice')!.status).toBe('ready');
+});
+
+test('with an ENS queue the user is ready once the root name, its records and the Hedera side exist; the agent names wait in the queue', async () => {
+  const d = deps();
+  const inner = d.ctxFor;
+  let queue: EnsQueue | undefined;
+  d.ctxFor = async (dd, root) => {
+    const c = await inner(dd, root);
+    queue = new EnsQueue(`${dd}/ens-queue.json`);
+    return { ...c, ensQueue: queue, ens: queuedEns(c.ens, queue) };
+  };
+  const r = await signup(d, { owner: alice, username: 'alice' });
+  if ('job' in r) await r.job;
+  expect(getUser(dir, 'alice')!.status).toBe('ready');
+  // ENS before ready: only the root's name and the owner's records
+  expect(ensCalls).toEqual([`create:alice.hatchery.eth:${PLATFORM_WALLET}`, 'set:alice.hatchery.eth']);
+  expect(envs[0]!.calls.filter((c) => c.startsWith('ens.'))).toEqual([]);
+  // the elder and the six permanent agents (create + records each) and the root agent's records, for the engine
+  expect(queue!.pending()).toEqual({ names: 7, records: 1 });
+  expect(new EnsQueue(`${userDir(dir, 'alice')}/ens-queue.json`).size()).toBe(8); // saved for the engine
 });

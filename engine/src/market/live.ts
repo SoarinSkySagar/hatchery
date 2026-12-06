@@ -1,7 +1,8 @@
 import { encodeAbiParameters, keccak256, parseEther, parseUnits, toHex, type Hex } from 'viem';
 import { createPublicClient, createWalletClient, http, nonceManager } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { hederaTestnet, sepolia } from 'viem/chains';
+import { hederaTestnet } from 'viem/chains';
+import { sepolia } from '../evm/sepoliaFees';
 import { createFleet, loadFleetConfig } from '../evm/fleet';
 import { hAbi, HASHIO, loadHederaConfig } from '../evm/hederaEvm';
 import { withTxRetry } from '../evm/retry';
@@ -79,7 +80,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
     async postOracle(chain: Chain, asset: Asset, price: number) {
       const p = BigInt(Math.round(price * 1e8));
       if (chain === 'sepolia') {
-        const h = await withTxRetry(sAcct.address, () => sWallet.writeContract({ address: scfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: sAcct, chain: sepolia }));
+        const h = await withTxRetry(sAcct.address, (o) => sWallet.writeContract({ address: scfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: sAcct, chain: sepolia, ...o }));
         return sPub.waitForTransactionReceipt({ hash: h });
       }
       const h = await withTxRetry(hAcct.address, () => hWallet.writeContract({ address: hcfg.oracle, abi: ORACLE_ABI, functionName: 'set', args: [assetId(asset), p], account: hAcct, chain: hederaTestnet }), 8, false);

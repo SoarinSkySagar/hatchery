@@ -1,13 +1,13 @@
 import { AccountId, Hbar, TransferTransaction, type PrivateKey } from '@hashgraph/sdk';
 import { createPublicClient, createWalletClient, formatEther, http, parseEther, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
+import { sepolia } from '../evm/sepoliaFees';
 import { loadFleetConfig } from '../evm/fleet';
 import { hAbi, hederaPublic, loadHederaConfig } from '../evm/hederaEvm';
 import { liveHederaLow } from '../evm/venues';
 import { createChildAccount } from '../hedera/accounts';
 import { clientFor, createOperator, withRetry } from '../hedera/client';
-import { buildLiveCtx, platformEns } from '../tree/ctx';
+import { buildLiveCtx, platformAddress, platformEns } from '../tree/ctx';
 import { fileStore } from '../tree/store';
 import { liveBalances, mirrorHbar } from './balances';
 import { sepoliaKeyName } from './desks';
@@ -18,18 +18,22 @@ import { signupLimitsFromEnv, type SignupDeps } from './signup';
 /** HBAR the operator gives a new user root as a fee float (spec decision 3); the user's own HBAR deposits do the rest. */
 export const ROOT_HBAR = 5;
 
-/** The live signup dependencies: Sepolia ENS through the platform wallet, Hedera through the operator. */
+/**
+ * The live signup dependencies: Sepolia ENS through the platform's ENS adapter (the ENS writer when set, the platform
+ * wallet otherwise; the platform wallet owns the names either way), Hedera through the operator. The user's tree
+ * queues its agents' names (the user's engine writes them in the background).
+ */
 export async function liveSignupDeps(env: Record<string, string>, dir: string, extra: Pick<SignupDeps, 'onReady' | 'log'> = {}): Promise<SignupDeps> {
   const ens = await platformEns(env);
   const op = createOperator(env.HEDERA_OPERATOR_ID!, env.HEDERA_OPERATOR_KEY!);
   return {
     dir,
     platformName: env.ENS_PARENT_NAME!,
-    ensOwner: ens.account.address,
+    ensOwner: platformAddress(env),
     ens,
     // control [root key, operator key]; the operator pays and funds it
     createRootAccount: () => withRetry(() => createChildAccount(op.client, op.key, ROOT_HBAR)),
-    ctxFor: (dataDir, root) => buildLiveCtx(env, dataDir, root, { handleSignals: false }), // the platform owns shutdown
+    ctxFor: (dataDir, root) => buildLiveCtx(env, dataDir, root, { handleSignals: false }, { ensQueue: true }), // the platform owns shutdown
     // admission: PLATFORM_MAX_USERS, SIGNUP_DAILY_MAX, SIGNUP_MIN_SEPOLIA_ETH, SIGNUP_MIN_HBAR
     limits: signupLimitsFromEnv(env),
     balances: liveBalances(env),

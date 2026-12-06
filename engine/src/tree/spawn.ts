@@ -59,11 +59,18 @@ async function makeRoot(ctx: EngineCtx, budgetHbar: number, o: { evm: `0x${strin
   const elder = mk(elderName, 'elder', 'elder', rootName, { accountId: elderAcct.accountId, evm: elderAcct.evmAddress }, { log: elderLog });
   const tree: Tree = { root: rootName, nodes: { [root.name]: root, [elder.name]: elder }, commonsTopic: commons, epoch: 0, budget: budgetHbar };
 
-  await ens.createSubname(rootName, 'elder', ctx.ensOwner);
   const rootRec = clean(recordsFor(root, ctx.apiUrl, o.extraText));
   for (const k of o.dropText ?? []) delete rootRec.text[k];
-  await ens.setRecords(rootName, rootRec);
-  await ens.setRecords(elderName, clean(recordsFor(elder, ctx.apiUrl)));
+  const elderRec = clean(recordsFor(elder, ctx.apiUrl));
+  if (ctx.ensQueue) {
+    // v3 user tree: in the background (the user's engine drains the queue); the root's name already exists
+    ctx.ensQueue.enqueue({ op: 'records', name: rootName, records: rootRec.text, addr: rootRec.addr, durable: true });
+    ctx.ensQueue.enqueue({ op: 'create', name: elderName, parent: rootName, label: 'elder', records: elderRec.text, addr: elderRec.addr, durable: true });
+  } else {
+    await ens.createSubname(rootName, 'elder', ctx.ensOwner);
+    await ens.setRecords(rootName, rootRec);
+    await ens.setRecords(elderName, elderRec);
+  }
   store.save(tree);
   return tree;
 }

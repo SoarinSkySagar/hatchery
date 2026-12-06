@@ -3,7 +3,7 @@ import { basename, dirname } from 'node:path';
 import { dbScopeOf } from '../db/install';
 import { createPublicClient, createWalletClient, http, nonceManager, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
+import { sepolia } from '../evm/sepoliaFees';
 import { withTxRetry } from '../evm/retry';
 import { leafHash } from '../proofs/merkle';
 import { readFileSync as readAbi } from 'node:fs';
@@ -57,8 +57,8 @@ export function createRater(opts: { rpcUrl: string; raterKey: Hex; apiUrl: strin
   return {
     async give(agentId, name, ret, epoch) {
       const a = feedbackArgs(name, ret, epoch, opts.apiUrl);
-      const hash = await withTxRetry(account.address, () =>
-        wallet.writeContract({ address: REPUTATION_REGISTRY, abi, functionName: 'giveFeedback', args: [agentId, a.value, a.decimals, a.tag1, a.tag2, a.endpoint, a.uri, a.hash], account, chain: sepolia }));
+      const hash = await withTxRetry(account.address, (o) =>
+        wallet.writeContract({ address: REPUTATION_REGISTRY, abi, functionName: 'giveFeedback', args: [agentId, a.value, a.decimals, a.tag1, a.tag2, a.endpoint, a.uri, a.hash], account, chain: sepolia, ...o }));
       const r = await pub.waitForTransactionReceipt({ hash });
       if (r.status !== 'success') throw new Error(`feedback reverted ${hash}`);
       return hash;
@@ -73,7 +73,7 @@ export async function fundRater(opts: { rpcUrl: string; rootKey: Hex; rater: Hex
   if ((await pub.getBalance({ address: opts.rater })) >= (opts.minWei ?? 300_000_000_000_000n)) return false;
   const root = privateKeyToAccount(opts.rootKey, { nonceManager });
   const wallet = createWalletClient({ account: root, chain: sepolia, transport });
-  const hash = await withTxRetry(root.address, () => wallet.sendTransaction({ to: opts.rater, value: opts.topUpWei ?? 1_000_000_000_000_000n, account: root, chain: sepolia }));
+  const hash = await withTxRetry(root.address, (o) => wallet.sendTransaction({ to: opts.rater, value: opts.topUpWei ?? 1_000_000_000_000_000n, account: root, chain: sepolia, ...o }));
   await pub.waitForTransactionReceipt({ hash });
   return true;
 }
