@@ -40,6 +40,12 @@ export interface EpochV2Deps {
   evolve?: Partial<EvolveOpts>;
   /** HBAR a Hedera trader is topped up to for fees (default 15); it is not a position and a rebirth does not sell it. */
   feeHbar?: number;
+  /**
+   * A user tree (deposit model): the root's free tUSD in USD, its balance minus the allowances it has outstanding to
+   * its traders, never below 0. It joins the money split, so a deposit reaches the traders through the allowance step
+   * (as a flow, not P&L). Without it the pool is only what the traders hold (legacy tree).
+   */
+  rootFreeUsd?: () => Promise<number>;
 }
 
 export type CutReason = 'low-rep' | 'low-score' | 'idle' | 'stopped';
@@ -276,7 +282,17 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   // The pool is what the active traders really hold now (losses stay lost); a stopped trader's frozen funds are out of it.
   const live = (d: AgentNode) => traders(d).filter((t) => tree.nodes[t.name]!.status === 'active');
   const deskValue = (d: AgentNode) => live(d).reduce((s, t) => s + (values[t.name] ?? 0), 0);
-  const deskMoney = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), Math.floor(desks.reduce((s, d) => s + deskValue(d), 0)), floor * 3);
+  // Deposits: the root's free tUSD joins the pool (a balance that cannot be read counts as 0 this epoch)
+  let free = 0;
+  if (deps.rootFreeUsd) {
+    try {
+      const f = await deps.rootFreeUsd();
+      free = Number.isFinite(f) ? Math.max(0, f) : 0;
+    } catch (e) {
+      await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'root-free-balance', error: String(e).slice(0, 160) } });
+    }
+  }
+  const deskMoney = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), Math.floor(desks.reduce((s, d) => s + deskValue(d), 0) + free), floor * 3);
   const deskCompute = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), pool, 4);
   // One step per trader. Hedera and Sepolia steps run side by side (separate root wallets); steps on the same chain
   // run one after another, because each chain's root sends must stay in nonce order.

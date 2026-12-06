@@ -428,3 +428,41 @@ test('the smart-money researcher gets no model compute: it makes no model calls'
   expect(s.compute[`smart.intel.${D}`]).toBeUndefined();
   expect(s.compute[`news.intel.${D}`]! + s.compute[`social.intel.${D}`]!).toBe(120);
 });
+
+// ---- deposit model: the root's free tUSD joins the money split ----
+const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+
+test('a deposit of 100 free tUSD on the root is split into the traders\' money at the next epoch, as flows', async () => {
+  const s = await runEpochV2(env.ctx, { ...deps(), rootFreeUsd: async () => 100 });
+  expect(sum(s.money)).toBe(400); // 3 traders x 100 + the deposit
+  expect(sum(s.flows)).toBeCloseTo(100, 2); // the deposit is a flow, not P&L
+  for (const i of ['spot', 'perps', 'buyer']) {
+    expect(calls).toContain(`allow:${addr(i)}:${s.money[N(i)]! - 100}`);
+    // next epoch's return starts after the deposit: it is not mistaken for skill
+    expect(tree().nodes[N(i)]!.lastValue).toBeCloseTo(s.money[N(i)]!, 2);
+    expect(tree().nodes[N(i)]!.risk!.V0).toBeCloseTo(s.money[N(i)]!, 2);
+  }
+  const next = await runEpochV2(env.ctx, deps());
+  for (const i of ['spot', 'perps', 'buyer']) expect(next.returns[N(i)]).toBeCloseTo(0, 6);
+});
+
+test('an empty desk is funded from the root\'s free balance alone', async () => {
+  for (const i of ['spot', 'perps', 'buyer']) value[addr(i)] = 0;
+  edit((t) => { for (const i of ['spot', 'perps', 'buyer']) { t.nodes[N(i)]!.risk!.V0 = 0; t.nodes[N(i)]!.lastValue = 0; } });
+  const s = await runEpochV2(env.ctx, { ...deps(), rootFreeUsd: async () => 90 });
+  expect(s.stopped).toEqual([]);
+  expect(sum(s.money)).toBe(90);
+  expect(sum(s.flows)).toBeCloseTo(90, 2);
+});
+
+test('without rootFreeUsd the split is unchanged (legacy tree): no new money, no flows', async () => {
+  const s = await runEpochV2(env.ctx, deps());
+  expect(sum(s.money)).toBe(300);
+  expect(sum(s.flows)).toBeCloseTo(0, 2);
+});
+
+test('a root balance that cannot be read counts as 0 and is logged, the epoch goes on', async () => {
+  const s = await runEpochV2(env.ctx, { ...deps(), rootFreeUsd: async () => { throw new Error('relay down'); } });
+  expect(sum(s.money)).toBe(300);
+  expect(env.logs.some((l) => l.kind === 'finding' && (l.data as { check?: string }).check === 'root-free-balance')).toBe(true);
+});
