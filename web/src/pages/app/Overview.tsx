@@ -2,17 +2,23 @@ import { Link } from 'react-router-dom';
 import Arrow from '../../components/Arrow';
 import EpochBoard from '../../components/EpochBoard';
 import DesksPanel from '../../components/DesksPanel';
+import GettingStarted from '../../components/GettingStarted';
+import { ActivityEmpty } from './Activity';
+import { isMeaningful } from '../../data/activity';
+import { useDesks } from '../../data/desks';
 import VisibilityControl from '../../components/VisibilityControl';
 import { Allowance, LogTable, PageHead, ScheduleNote, StatusChip } from '../../components/bits';
 import { useData } from '../../data/live';
 import { useSession } from '../../data/session';
 
 export default function Overview() {
-  const { teams: TEAMS, activity: ACTIVITY, findings: FINDINGS, budget: BUDGET, mode, owner } = useData();
+  const { teams: TEAMS, activity: ACTIVITY, findings: FINDINGS, budget: BUDGET, mode, owner, findAgent, desks: liveDesks } = useData();
   const { session } = useSession();
   // only the signed-in owner, on their own tree, starts, pauses and funds the desks; others see a public tree's desks
   const funding = mode === 'own' && session?.username === owner && session.status === 'ready';
   const viewing = mode === 'public';
+  const desks = useDesks(owner, funding);
+  const feed = ACTIVITY.filter((l) => isMeaningful(l, (a) => findAgent(a)?.agent.role)).slice(0, 7);
   const live = TEAMS.filter((t) => t.status !== 'pruned');
   const hbar = live.filter((t) => t.unit === 'HBAR').reduce((s, t) => s + t.limit, 0);
   const tusd = live.filter((t) => t.unit === 'tUSD').reduce((s, t) => s + t.limit, 0);
@@ -21,11 +27,11 @@ export default function Overview() {
   return (
     <>
       <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`} />
+      {funding && <GettingStarted desks={desks.desks} />}
       <ScheduleNote />
 
+      {(funding || viewing) && <DesksPanel username={owner} owner={funding} state={desks} />}
       {funding && <VisibilityControl />}
-      {funding && <DesksPanel username={owner} owner />}
-      {viewing && <DesksPanel username={owner} owner={false} />}
 
       <section className="panel stock" aria-label="Budget">
         <div className="stock__col">
@@ -122,7 +128,13 @@ export default function Overview() {
             Full activity <Arrow className="btn__arrow" />
           </Link>
         </div>
-        <LogTable lines={ACTIVITY.slice(0, 7)} />
+        {ACTIVITY.length === 0 ? (
+          <ActivityEmpty desks={liveDesks.length} />
+        ) : feed.length === 0 ? (
+          <p className="panel__body muted">Only routine lines so far (traders not confident enough to trade). Trades, briefs and epochs show up here.</p>
+        ) : (
+          <LogTable lines={feed} />
+        )}
       </section>
     </>
   );

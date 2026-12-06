@@ -63,6 +63,7 @@ export default function Account({ inline = false, size = 'sm' }: { inline?: bool
           Choose your username
         </Link>
       )}
+      <p className="acct__hint">Sign out forgets this sign-in in this browser. Your tree keeps running.</p>
       <button
         type="button"
         className="acct__item"
