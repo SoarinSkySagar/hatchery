@@ -209,6 +209,23 @@ describeDb('database mode (DATABASE_URL)', () => {
     expect(reg!.desks).toEqual(['d300']);
   });
 
+  test('a new platform can wait for the previous one to stop (a zero-downtime redeploy) and then takes the lock', async () => {
+    const a = await open();
+    const waits: number[] = [];
+    const pending = open({ waitForLockMs: 10_000, lockRetryMs: 100, onLockWait: (n: number) => waits.push(n) });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(waits.length).toBeGreaterThan(0); // still waiting while the old one runs
+    await stop(a); // the old instance's graceful stop releases its lock
+    const b = await pending;
+    await stop(b);
+  });
+
+  test('waiting for the lock gives up after its limit with the clear error', async () => {
+    const a = await open();
+    await expect(open({ waitForLockMs: 300, lockRetryMs: 100 })).rejects.toThrow(/another Hatchery platform holds this database/);
+    await stop(a);
+  });
+
   test('advisory locks: a second platform on the same database refuses to start; a user scope held elsewhere is skipped', async () => {
     const a = await open();
     installDb(root, a);

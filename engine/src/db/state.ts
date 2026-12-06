@@ -14,6 +14,15 @@ export interface DbStateOptions {
   /** KEY_ENCRYPTION_SECRET: 64 hex characters. */
   secret: string | undefined;
   log?: (line: string) => void;
+  /**
+   * How long to wait for the platform lock when another platform holds it (default 0: refuse at once). A zero-downtime
+   * redeploy starts the new instance while the old one still runs; waiting lets the old one stop and release it.
+   */
+  waitForLockMs?: number;
+  /** Delay between lock attempts while waiting (default 5000). */
+  lockRetryMs?: number;
+  /** Called on each failed attempt while waiting (attempt number). */
+  onLockWait?: (attempt: number) => void;
   /** Unsealed epochs older than `current - window` are not kept in memory (default 8). */
   window?: number;
   /** Write retries (tests). */
@@ -82,7 +91,14 @@ export class DbState {
 
   private async init() {
     await migrate(this.pool);
-    if (!(await this.tryLock(PLATFORM_SCOPE))) {
+    const until = Date.now() + (this.opts.waitForLockMs ?? 0);
+    let got = await this.tryLock(PLATFORM_SCOPE);
+    for (let attempt = 1; !got && Date.now() < until; attempt++) {
+      this.opts.onLockWait?.(attempt);
+      await new Promise((r) => setTimeout(r, Math.min(this.opts.lockRetryMs ?? 5000, Math.max(0, until - Date.now()))));
+      got = await this.tryLock(PLATFORM_SCOPE);
+    }
+    if (!got) {
       throw new Error('another Hatchery platform holds this database (advisory lock on scope "platform"); stop it first. Two platforms on one database would overwrite each other.');
     }
     const found = (await this.pool.query<{ scope: string }>(
