@@ -61,7 +61,7 @@ export default function AgentProfile() {
             <h2 className="panel__title" id="ap-rec">
               ENS records
             </h2>
-            <span className="chip chip--plain">{source === 'live' ? 'Sepolia · live' : 'Sepolia · synthetic'}</span>
+            <span className="chip chip--plain">{source === 'live' ? 'Sepolia · live' : 'Sepolia'}</span>
           </div>
           <div className="table-wrap">
             <table className="table">

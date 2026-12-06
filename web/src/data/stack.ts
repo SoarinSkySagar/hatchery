@@ -1,5 +1,5 @@
-import { ROOT_NAME, TEAMS } from './demo';
-import type { Team, Venue } from './demo';
+import type { Team, Venue } from './types';
+import type { Template } from './templates';
 
 export interface StackDraft {
   team: string;
@@ -23,7 +23,8 @@ export function slug(input: string) {
   );
 }
 
-export function draftFromTeam(t: Team): StackDraft {
+/** The stack of a team in a tree, or of a builder template. */
+export function draftFromTeam(t: Team | Template): StackDraft {
   return {
     team: t.label,
     utilityBlock: t.utilityBlock,
@@ -61,31 +62,4 @@ trader:
 limit: ${d.limit}
 venue: ${d.venue}
 score: ${d.score}`;
-}
-
-/** A team that was "just spawned" from the builder (the redirect target). */
-export function freshTeam(label: string): Team {
-  return {
-    label,
-    name: `${label}.${ROOT_NAME}`,
-    job: 'Just spawned from the builder. Waiting for its first epoch.',
-    venue: 'hedera',
-    score: 'pnl',
-    status: 'active',
-    limit: 100,
-    drawn: 0,
-    unit: 'HBAR',
-    fitness: 0,
-    generation: 1,
-    parent: null,
-    maxTrade: 40,
-    utilityBlock: 'news-api',
-    traderBlock: 'saucerswap-swap',
-    prompt: 'Describe how this trader should decide.',
-    strikes: 0,
-  };
-}
-
-export function findTeam(label: string): Team {
-  return TEAMS.find((t) => t.label === label) ?? freshTeam(label);
 }

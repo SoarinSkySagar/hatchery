@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import AgentTree from '../../components/AgentTree';
 import { PageHead, StatusChip } from '../../components/bits';
 import { API_URL, ApiError, apiErrorText, readHeaders } from '../../data/api';
-import type { AgentRow, Role, Status } from '../../data/demo';
+import type { AgentRow, Role, Status } from '../../data/types';
 import { ROLE_INFO } from '../../data/rules';
 import { useSession } from '../../data/session';
 import { PLATFORM_NAME, rootNameOf } from '../../data/username';

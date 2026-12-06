@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import TankField from '../scene/TankField';
 import TankPlan from '../components/TankPlan';
-import IncidentTape from '../components/IncidentTape';
-import EpochBoard from '../components/EpochBoard';
 import Arrow from '../components/Arrow';
-import { INCIDENT, TEAMS } from '../data/demo';
+import { TEMPLATES } from '../data/templates';
+import AppLink from '../components/AppLink';
 
 const CHAIN_ROWS = [
   {
@@ -27,8 +26,6 @@ const CHAIN_ROWS = [
   },
 ];
 
-const TEMPLATE_CARDS = TEAMS.filter((t) => ['loan-guardian', 'news-desk', 'eth-desk'].includes(t.label));
-
 export default function Landing() {
   return (
     <>
@@ -46,9 +43,9 @@ export default function Landing() {
               money.
             </p>
             <div className="hero__actions">
-              <Link to="/app/builder" className="btn">
+              <AppLink to="/app/builder" className="btn">
                 Spawn a team <Arrow />
-              </Link>
+              </AppLink>
               <Link to="/how-it-works" className="btn btn--ghost">
                 How it works
               </Link>
@@ -107,9 +104,9 @@ export default function Landing() {
       </section>
 
       <section className="sect on-ink sect--incident" aria-labelledby="incident-title">
-        <div className="container incident">
+        <div className="container incident incident--solo">
           <div className="incident__copy">
-            <h2 id="incident-title">A bad day, replayed</h2>
+            <h2 id="incident-title">A bad day, contained</h2>
             <p>
               Someone plants an instruction in a news item. The team lead’s strict schema drops it. A trader is pushed
               into an oversized trade and two different chains refuse it. The elder notices, the root decides.
@@ -125,16 +122,15 @@ export default function Landing() {
                 <strong>The elder</strong> reports. <strong>The root</strong> pauses the team and updates its ENS status.
               </li>
             </ul>
-            <Link to="/app/activity" className="btn btn--ghost">
+            <AppLink to="/app/activity" className="btn btn--ghost">
               See the activity log <Arrow />
-            </Link>
+            </AppLink>
           </div>
-          <IncidentTape lines={INCIDENT} />
         </div>
       </section>
 
       <section className="sect sect--evo" aria-labelledby="evo-title">
-        <div className="container evo">
+        <div className="container evo evo--solo">
           <div className="evo__copy">
             <h2 id="evo-title">Culled, bred, repeated</h2>
             <p>
@@ -160,7 +156,6 @@ export default function Landing() {
               </div>
             </dl>
           </div>
-          <EpochBoard />
         </div>
       </section>
 
@@ -173,9 +168,9 @@ export default function Landing() {
             </Link>
           </header>
           <ul className="sheets">
-            {TEMPLATE_CARDS.map((t) => (
+            {TEMPLATES.map((t) => (
               <li key={t.label}>
-                <Link to={`/app/builder?template=${t.label}`} className="sheet">
+                <AppLink to={`/app/builder?template=${t.label}`} className="sheet">
                   <span className="tag">{t.venue === 'hedera' ? 'Hedera testnet' : 'Sepolia'}</span>
                   <span className="sheet__name">{t.label.replace(/-/g, ' ')}</span>
                   <span className="sheet__job">{t.job}</span>
@@ -185,7 +180,7 @@ export default function Landing() {
                   <span className="sheet__go">
                     Use this template <Arrow />
                   </span>
-                </Link>
+                </AppLink>
               </li>
             ))}
           </ul>
@@ -202,9 +197,9 @@ export default function Landing() {
               trading code past the limits.
             </p>
             <div className="build__actions">
-              <Link to="/app/builder" className="btn">
+              <AppLink to="/app/builder" className="btn">
                 Open the builder <Arrow />
-              </Link>
+              </AppLink>
               <Link to="/api" className="btn btn--ghost">
                 Read the API docs
               </Link>
@@ -243,12 +238,12 @@ export default function Landing() {
         <div className="container close__inner">
           <h2 id="close-title">Give an agent a budget. Keep the leash.</h2>
           <div className="close__actions">
-            <Link to="/app/builder" className="btn btn--ink">
+            <AppLink to="/app/builder" className="btn btn--ink">
               Spawn a team <Arrow />
-            </Link>
-            <Link to="/app" className="btn btn--ghost">
-              Open the demo dashboard
-            </Link>
+            </AppLink>
+            <AppLink to="/app" className="btn btn--ghost">
+              Open your dashboard
+            </AppLink>
           </div>
         </div>
       </section>

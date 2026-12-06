@@ -1,25 +1,14 @@
 import { Link } from 'react-router-dom';
-import Arrow from '../../components/Arrow';
 import { Allowance, PageHead, ScheduleNote, StatusChip } from '../../components/bits';
 import { useData } from '../../data/live';
 
 export default function Teams() {
-  const { teams: TEAMS, mode } = useData();
-  const demo = mode === 'demo';
+  const { teams: TEAMS } = useData();
   return (
     <>
-      {demo ? (
-        <PageHead title="Teams" sub="Every team, its limit, and how much of it has been drawn.">
-          <Link to="/app/builder" className="btn btn--sm">
-            Spawn team <Arrow />
-          </Link>
-        </PageHead>
-      ) : (
-        <>
-          <PageHead title="Teams" sub="Every team, its limit, and how much of it has been drawn." />
-          <ScheduleNote />
-        </>
-      )}
+      <PageHead title="Teams" sub="Every team, its limit, and how much of it has been drawn." />
+      <ScheduleNote />
+      {TEAMS.length === 0 && <p className="muted">No teams in this tree yet.</p>}
 
       <section className="panel">
         <div className="table-wrap">
@@ -58,16 +47,6 @@ export default function Teams() {
                       <Link to={`/app/teams/${t.label}`} className="btn btn--ghost btn--sm">
                         Open
                       </Link>
-                      {demo && (
-                        <>
-                          <button type="button" className="btn btn--ghost btn--sm" disabled={t.status !== 'active'}>
-                            Pause
-                          </button>
-                          <button type="button" className="btn btn--danger btn--sm" disabled={t.status === 'pruned'}>
-                            Prune
-                          </button>
-                        </>
-                      )}
                     </div>
                   </td>
                 </tr>

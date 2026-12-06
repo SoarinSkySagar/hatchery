@@ -1,25 +1,21 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import Arrow from '../../components/Arrow';
 import { PageHead } from '../../components/bits';
 import { BLOCKS } from '../../data/rules';
-import { TEAMS } from '../../data/demo';
+import { TEMPLATES } from '../../data/templates';
 import { BLANK_DRAFT, draftFromTeam, draftToYaml, slug } from '../../data/stack';
 import type { StackDraft } from '../../data/stack';
 import { useData } from '../../data/live';
 
-const TEMPLATES = TEAMS.filter((t) => ['loan-guardian', 'news-desk', 'eth-desk'].includes(t.label));
-
 export default function Builder() {
   const [params] = useSearchParams();
-  const { rootName, mode } = useData();
+  const { rootName } = useData();
   const initial = TEMPLATES.find((t) => t.label === params.get('template'));
   const [d, setD] = useState<StackDraft>(initial ? draftFromTeam(initial) : BLANK_DRAFT);
   const set = <K extends keyof StackDraft>(k: K, v: StackDraft[K]) => setD((p) => ({ ...p, [k]: v }));
   const unit = d.venue === 'hedera' ? 'HBAR' : 'tUSD';
   const labelOk = /^[a-z0-9-]{1,32}$/.test(d.team);
   const traderOptions = BLOCKS.trader.filter((b) => (d.venue === 'sepolia' ? b.id === 'uniswap-swap' : b.id !== 'uniswap-swap'));
-  const target = `/app/teams/${slug(d.team)}`;
 
   return (
     <>
@@ -31,11 +27,9 @@ export default function Builder() {
           Save as template
         </button>
       </PageHead>
-      {mode !== 'demo' && (
-        <p className="note">
-          <span className="note__dot" /> Adding teams to a tree from the dashboard is not part of this version yet: the builder drafts a stack only.
-        </p>
-      )}
+      <p className="note">
+        <span className="note__dot" /> Adding teams to a tree from the dashboard is not part of this version yet: the builder drafts a stack only.
+      </p>
 
       <div className="tplbar" role="group" aria-label="Start from a template">
         <span className="tplbar__label">Start from</span>
@@ -169,9 +163,6 @@ export default function Builder() {
             </pre>
           </div>
           <div className="builder__go">
-            <Link to={target} className="btn">
-              Spawn team <Arrow />
-            </Link>
             <button type="button" className="btn btn--ghost">
               Validate stack
             </button>

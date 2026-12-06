@@ -1,4 +1,4 @@
-import type { Role } from './demo';
+import type { Role } from './types';
 
 export interface RoleInfo {
   role: Role;

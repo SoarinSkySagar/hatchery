@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ROOT_NAME, type LogLine, type Status } from '../data/demo';
+import type { LogLine, Status } from '../data/types';
+import { useData } from '../data/live';
 
 export function StatusChip({ status }: { status: Status }) {
   return <span className={`chip chip--${status}`}>{status[0].toUpperCase() + status.slice(1)}</span>;
@@ -43,6 +44,7 @@ export function PageHead({
 const TONE_CHIP: Record<string, string> = { ok: 'chip--active', bad: 'chip--high', warn: 'chip--low' };
 
 export function LogTable({ lines, compact = false }: { lines: LogLine[]; compact?: boolean }) {
+  const { rootName } = useData();
   return (
     <div className="table-wrap">
       <table className={`table table--hover logtable ${compact ? 'logtable--compact' : ''}`}>
@@ -61,7 +63,7 @@ export function LogTable({ lines, compact = false }: { lines: LogLine[]; compact
               <td className="mono">{l.t}</td>
               <td>{l.chain}</td>
               <td className="mono logtable__agent">
-                <Link to={agentPath(l.agent)}>{l.agent}</Link>
+                <Link to={agentPath(l.agent, rootName)}>{l.agent}</Link>
               </td>
               <td>
                 <span className={`chip ${TONE_CHIP[l.tone ?? ''] ?? 'chip--plain'}`}>{l.kind}</span>
@@ -75,8 +77,9 @@ export function LogTable({ lines, compact = false }: { lines: LogLine[]; compact
   );
 }
 
-export function agentPath(shortName: string) {
-  const full = shortName.includes('.eth') ? shortName : `${shortName}.${ROOT_NAME}`;
+/** Profile link for an agent; a short name (as logs write it) is taken to be under the tree's root `rootName`. */
+export function agentPath(shortName: string, rootName: string) {
+  const full = shortName.includes('.eth') ? shortName : `${shortName}.${rootName}`;
   return `/app/agents/${encodeURIComponent(full)}`;
 }
 

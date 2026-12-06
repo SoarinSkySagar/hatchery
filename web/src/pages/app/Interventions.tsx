@@ -10,14 +10,14 @@ const CHECK_LABEL: Record<string, string> = {
 };
 
 export default function Interventions() {
-  const { findings: FINDINGS, source, mode } = useData();
+  const { findings: FINDINGS, source, rootName } = useData();
   return (
     <>
       <PageHead
         title="Interventions"
         sub="The elder reports. You and the root decide. High-severity findings pause a team automatically."
       />
-      {mode !== 'demo' && <ScheduleNote />}
+      <ScheduleNote />
       {source === 'live' && FINDINGS.length === 0 && (
         <p className="muted">No findings yet. The elder agent is not running in this build, so nothing is being checked.</p>
       )}
@@ -32,23 +32,13 @@ export default function Interventions() {
               </div>
               <p className="find__detail">{f.detail}</p>
               <p className="find__agent">
-                Agent <Link to={agentPath(f.agent)} className="mono">{f.agent}</Link>
+                Agent <Link to={agentPath(f.agent, rootName)} className="mono">{f.agent}</Link>
               </p>
             </div>
             <div className="find__side">
               <span className={`chip ${f.decision === 'open' ? 'chip--low' : f.decision === 'paused' ? 'chip--paused' : 'chip--plain'}`}>
                 {f.decision === 'open' ? 'Open' : f.decision === 'paused' ? 'Team paused' : 'Dismissed'}
               </span>
-              {mode === 'demo' && (
-                <div className="row-actions">
-                  <button type="button" className="btn btn--ghost btn--sm" disabled={f.decision !== 'open'}>
-                    Dismiss
-                  </button>
-                  <button type="button" className="btn btn--sm" disabled={f.decision !== 'open'}>
-                    Pause team
-                  </button>
-                </div>
-              )}
             </div>
           </li>
         ))}

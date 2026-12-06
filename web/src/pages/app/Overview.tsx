@@ -11,8 +11,8 @@ export default function Overview() {
   const { teams: TEAMS, activity: ACTIVITY, findings: FINDINGS, budget: BUDGET, mode, owner } = useData();
   const { session } = useSession();
   // only the signed-in owner, on their own tree, starts, pauses and funds the desks; others see a public tree's desks
-  const funding = mode === 'own' && !!owner && session?.username === owner && session.status === 'ready';
-  const viewing = mode === 'public' && !!owner;
+  const funding = mode === 'own' && session?.username === owner && session.status === 'ready';
+  const viewing = mode === 'public';
   const live = TEAMS.filter((t) => t.status !== 'pruned');
   const hbar = live.filter((t) => t.unit === 'HBAR').reduce((s, t) => s + t.limit, 0);
   const tusd = live.filter((t) => t.unit === 'tUSD').reduce((s, t) => s + t.limit, 0);
@@ -20,25 +20,12 @@ export default function Overview() {
 
   return (
     <>
-      {mode === 'demo' ? (
-        <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`}>
-          <button type="button" className="btn btn--ghost btn--sm">
-            Run epoch
-          </button>
-          <Link to="/app/builder" className="btn btn--sm">
-            Spawn team <Arrow />
-          </Link>
-        </PageHead>
-      ) : (
-        <>
-          <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`} />
-          <ScheduleNote />
-        </>
-      )}
+      <PageHead title="Overview" sub={`Epoch ${BUDGET.epoch}. ${live.length} teams on the floor.`} />
+      <ScheduleNote />
 
       {funding && <VisibilityControl />}
-      {funding && <DesksPanel username={owner!} owner />}
-      {viewing && <DesksPanel username={owner!} owner={false} />}
+      {funding && <DesksPanel username={owner} owner />}
+      {viewing && <DesksPanel username={owner} owner={false} />}
 
       <section className="panel stock" aria-label="Budget">
         <div className="stock__col">

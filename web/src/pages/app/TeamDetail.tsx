@@ -10,8 +10,21 @@ const ROLE_LABEL = (r: keyof typeof ROLE_INFO) => ({ lead: 'Team lead', utility:
 
 export default function TeamDetail() {
   const { label = '' } = useParams();
-  const { findTeam, agentsForTeam, activity: ACTIVITY, mode } = useData();
+  const { findTeam, agentsForTeam, activity: ACTIVITY, rootName } = useData();
   const team = findTeam(label);
+  if (!team) {
+    return (
+      <>
+        <PageHead title={label.replace(/-/g, ' ')} sub={`${label}.${rootName}`} />
+        <p className="muted">
+          This tree has no team called <span className="mono">{label}</span>.{' '}
+          <Link to="/app/teams" className="link-arrow">
+            All teams
+          </Link>
+        </p>
+      </>
+    );
+  }
   const agents = agentsForTeam(team);
   const lines = ACTIVITY.filter((l) => l.agent.includes(team.label));
   const sepolia = team.venue === 'sepolia';
@@ -19,20 +32,7 @@ export default function TeamDetail() {
   return (
     <>
       <PageHead title={team.label.replace(/-/g, ' ')} sub={team.name}>
-        {mode === 'demo' && (
-          <>
-            <button type="button" className="btn btn--ghost btn--sm" disabled={team.status !== 'active'}>
-              Pause
-            </button>
-            <button type="button" className="btn btn--ghost btn--sm" disabled={team.status !== 'active'}>
-              Edit limit
-            </button>
-            <button type="button" className="btn btn--danger btn--sm" disabled={team.status === 'pruned'}>
-              Prune
-            </button>
-          </>
-        )}
-        <Link to={agentPath(team.name)} className="btn btn--sm">
+        <Link to={agentPath(team.name, rootName)} className="btn btn--sm">
           ENS record <Arrow />
         </Link>
       </PageHead>
@@ -48,7 +48,7 @@ export default function TeamDetail() {
           </Link>
         )}
       </div>
-      {mode !== 'demo' && <ScheduleNote />}
+      <ScheduleNote />
 
       <div className="grid-2">
         <section className="panel" aria-labelledby="td-allow">
@@ -128,7 +128,7 @@ export default function TeamDetail() {
               {agents.map((a) => (
                 <tr key={a.name}>
                   <td className="mono">
-                    <Link to={agentPath(a.name)}>{a.name}</Link>
+                    <Link to={agentPath(a.name, rootName)}>{a.name}</Link>
                   </td>
                   <td>{ROLE_LABEL(a.role)}</td>
                   <td>{a.holds}</td>
