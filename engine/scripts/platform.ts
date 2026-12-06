@@ -5,6 +5,8 @@ import { Runner } from '../src/agents/runner';
 import { registerPlatform } from '../src/api/platform';
 import { createApi } from '../src/api/server';
 import { defaultRegistry } from '../src/blocks/registry';
+import { installDb } from '../src/db/install';
+import { DbState } from '../src/db/state';
 import { createEnsReader } from '../src/ens/ensAdapter';
 import { readEnv } from '../src/env';
 import { hederaIO, makeVenue, sepoliaIO, type VenuePort } from '../src/evm/venues';
@@ -47,6 +49,14 @@ const host = env.HOST ?? '127.0.0.1';
 const dataDir = env.DATA_DIR ?? new URL('../../data', import.meta.url).pathname;
 const apiUrl = env.API_URL ?? `http://localhost:${port}`;
 const STOP_WAIT_MS = 120_000; // how long a stop waits for running epochs, seals and the signup job
+const FLUSH_WAIT_MS = 60_000; // then how long it waits for the database to take every queued write
+
+// State: with DATABASE_URL everything lives in Postgres (the container keeps nothing on disk; a restart or redeploy
+// loses nothing); without it, the files under the data directory as before. KEY_ENCRYPTION_SECRET (64 hex) encrypts
+// the agent keys in the database; the platform refuses to start without it, or when another platform holds the database.
+const db = env.DATABASE_URL ? await DbState.open({ url: env.DATABASE_URL, secret: env.KEY_ENCRYPTION_SECRET }) : null;
+if (db) installDb(dataDir, db);
+console.log(db ? '[platform] state in Postgres (DATABASE_URL); nothing is written to the data directory' : `[platform] state in files under ${dataDir}`);
 
 const interrupted = recoverInterrupted(dataDir);
 if (interrupted.length) console.log(`[platform] signups interrupted by the last stop, marked failed (owners can retry): ${interrupted.join(', ')}`);
@@ -210,6 +220,8 @@ registerPlatform(app, {
     },
   }),
 });
+// Storage health: queued writes and writes that failed for good (each is also logged when it happens)
+app.get('/health/storage', async () => (db ? { mode: 'database', ...(({ pending, failed }) => ({ pending, failed }))(db.status()) } : { mode: 'files' }));
 await app.listen({ port, host });
 console.log(`Hatchery platform on http://${host}:${port}: epoch every ${epochMin} min, keeper every ${keeperMin} min`);
 
@@ -223,7 +235,8 @@ await rescan();
 
 /**
  * Graceful stop: no new work (timers, runners, API), then wait for running epochs, seals and the signup job (up to
- * STOP_WAIT_MS), then release every user's context and lock, then exit. A second signal exits at once.
+ * STOP_WAIT_MS), then release every user's context and lock, then (database mode) wait for every queued write to reach
+ * the database (up to FLUSH_WAIT_MS) and release the database locks, then exit. A second signal exits at once.
  */
 const stop = async (code: number) => {
   if (stopping) {
@@ -242,6 +255,12 @@ const stop = async (code: number) => {
     try { e.close(); } catch { /* already closed */ }
   }
   await closing;
+  if (db) {
+    const r = await db.flush(FLUSH_WAIT_MS);
+    if (r.pending || r.failed) console.error(`[platform] database: ${r.pending} writes still pending, ${r.failed} failed (see the [db] lines above)`);
+    else console.log('[platform] database: every write is stored');
+    await db.close();
+  }
   process.exit(code);
 };
 process.on('SIGINT', () => void stop(130));
