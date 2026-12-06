@@ -7,7 +7,7 @@ import type { FeedbackPort } from '../identity/reputation';
 import { retireTaskNodes } from '../tree/taskNodes';
 import { deepestDepth, ensureBirth, EVOLVE_DEFAULTS, flowCompute, isIdle, nextFocus, pastProbation, rebirthResearcher, type EvolveOpts } from '../tree/evolve';
 import { rebirthTrader } from './rebirth';
-import { GAS_RESERVE_HBAR } from '../evm/venues';
+import { GAS_RESERVE_HBAR, type VenueKind } from '../evm/venues';
 import type { AgentNode } from '../tree/types';
 import { now } from './common';
 import { MAX_LEVERAGE } from '../traders/common';
@@ -28,6 +28,8 @@ export interface EpochV2Deps {
   ensQueue?: EnsQueue;
   /** Called with a trader's Hedera account before the epoch touches it (tops up fee HBAR). Failures are logged, never fatal. */
   fuel?: (hederaAccountId: string) => Promise<unknown>;
+  /** The same for a Sepolia trader, with its address (tops up gas ETH from the user's Sepolia root). */
+  sepoliaFuel?: (address: `0x${string}`) => Promise<unknown>;
   /** Timing hook: called as each step ends with its name and duration in ms. */
   onPhase?: (name: string, ms: number) => void;
   /** Timing hook for the money step: each trader's duration and which chain writes it needed. */
@@ -41,11 +43,12 @@ export interface EpochV2Deps {
   /** HBAR a Hedera trader is topped up to for fees (default 15); it is not a position and a rebirth does not sell it. */
   feeHbar?: number;
   /**
-   * A user tree (deposit model): the root's free tUSD in USD, its balance minus the allowances it has outstanding to
-   * its traders, never below 0. It joins the money split, so a deposit reaches the traders through the allowance step
-   * (as a flow, not P&L). Without it the pool is only what the traders hold (legacy tree).
+   * A user tree (deposit model): per network, the root's free tUSD in USD there, its balance minus the allowances it
+   * has outstanding to its traders on that network, never below 0. It joins that network's money split, so a deposit
+   * reaches the traders through the allowance step (as a flow, not P&L); money never crosses chains. A bare function
+   * is the Hedera root's. Without it the pool is only what the traders hold (legacy tree).
    */
-  rootFreeUsd?: () => Promise<number>;
+  rootFreeUsd?: (() => Promise<number>) | Partial<Record<VenueKind, () => Promise<number>>>;
 }
 
 export type CutReason = 'low-rep' | 'low-score' | 'idle' | 'stopped';
@@ -95,8 +98,12 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   let tree = ctx.store.load()!;
   const advance = deps.advanceEpoch !== false;
   const epoch = advance ? tree.epoch + 1 : tree.epoch;
+  // A desk the owner paused is out of the money split, the evolution and the allowances; only the warden still guards
+  // its traders (positions stay protected by their stop-loss)
   const desks = Object.values(tree.nodes).filter((n) => n.role === 'desk' && n.status === 'active');
+  const pausedDesks = Object.values(tree.nodes).filter((n) => n.role === 'desk' && n.status === 'paused');
   const traders = (d: AgentNode) => Object.values(tree.nodes).filter((n) => n.parent === d.name && n.role === 'trader' && n.status === 'active');
+  const pausedTraders = (d: AgentNode) => Object.values(tree.nodes).filter((n) => n.parent === d.name && n.role === 'trader' && n.status === 'paused');
   const evo: EvolveOpts = { ...EVOLVE_DEFAULTS, ...deps.evolve };
   const cut: EpochV2Summary['cut'] = [];
   const reborn: string[] = [];
@@ -110,6 +117,8 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     const fresh = ctx.store.load()!;
     for (const n of Object.values(tree.nodes)) {
       const f = fresh.nodes[n.name];
+      // the owner paused or resumed a desk while the epoch ran: the owner's status wins over the epoch's older copy
+      if (f && f.status !== n.status && (n.status === 'active' || n.status === 'paused') && (f.status === 'paused' || n.status === 'paused')) n.status = f.status;
       if (n.role !== 'trader' || !f) continue;
       n.lastActionAt = Math.max(n.lastActionAt ?? 0, f.lastActionAt ?? 0) || undefined;
       if (!reborn.includes(n.name)) {
@@ -139,11 +148,20 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
     values[t.name] = v.usd;
     parts[t.name] = v.parts;
   }
+  // a paused desk's traders are valued for the warden only
+  const guarded: Record<string, number> = { ...values };
+  for (const d of pausedDesks) for (const t of pausedTraders(d)) {
+    try {
+      guarded[t.name] = (await venues[t.venue ?? 'hedera'].value(t.evmAddress)).usd;
+    } catch (e) {
+      await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'paused-trader-value', trader: t.name, error: String(e).slice(0, 160) } });
+    }
+  }
 
   phase('2 warden');
   // 2. Stop-loss and take-profit
   const warden = new Warden(ctx, venues);
-  const { stopped, tookProfit } = await warden.check(values);
+  const { stopped, tookProfit } = await warden.check(guarded);
   tree = ctx.store.load()!;
 
   phase('3 trader rep');
@@ -282,17 +300,25 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
   // The pool is what the active traders really hold now (losses stay lost); a stopped trader's frozen funds are out of it.
   const live = (d: AgentNode) => traders(d).filter((t) => tree.nodes[t.name]!.status === 'active');
   const deskValue = (d: AgentNode) => live(d).reduce((s, t) => s + (values[t.name] ?? 0), 0);
-  // Deposits: the root's free tUSD joins the pool (a balance that cannot be read counts as 0 this epoch)
-  let free = 0;
-  if (deps.rootFreeUsd) {
-    try {
-      const f = await deps.rootFreeUsd();
-      free = Number.isFinite(f) ? Math.max(0, f) : 0;
-    } catch (e) {
-      await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'root-free-balance', error: String(e).slice(0, 160) } });
+  // Each network has its own pool: its desks' values plus its root's free tUSD there (deposits; a balance that cannot be
+  // read counts as 0 this epoch). Money never crosses chains: a Hedera desk is never funded from the Sepolia root.
+  const freeOf = typeof deps.rootFreeUsd === 'function' ? { hedera: deps.rootFreeUsd } : (deps.rootFreeUsd ?? {});
+  const deskMoney: Record<string, number> = {};
+  for (const v of ['hedera', 'sepolia'] as const) {
+    const on = desks.filter((d) => (d.venue ?? 'hedera') === v);
+    if (!on.length) continue;
+    let free = 0;
+    const read = freeOf[v];
+    if (read) {
+      try {
+        const f = await read();
+        free = Number.isFinite(f) ? Math.max(0, f) : 0;
+      } catch (e) {
+        await ctx.log({ agent: tree.root, kind: 'finding', ts: now(), data: { check: 'root-free-balance', network: v, error: String(e).slice(0, 160) } });
+      }
     }
+    Object.assign(deskMoney, splitByReputation(on.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), Math.floor(on.reduce((s, d) => s + deskValue(d), 0) + free), floor * 3));
   }
-  const deskMoney = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), Math.floor(desks.reduce((s, d) => s + deskValue(d), 0) + free), floor * 3);
   const deskCompute = splitByReputation(desks.map((d) => ({ id: d.name, rep: d.rep ?? 1 })), pool, 4);
   // One step per trader. Hedera and Sepolia steps run side by side (separate root wallets); steps on the same chain
   // run one after another, because each chain's root sends must stay in nonce order.
@@ -307,6 +333,7 @@ export async function runEpochV2(ctx: EngineCtx, deps: EpochV2Deps): Promise<Epo
       const writes: string[] = [];
       try {
       if (deps.fuel && (t.venue ?? 'hedera') === 'hedera') await deps.fuel(t.hederaAccountId);
+      if (deps.sepoliaFuel && t.venue === 'sepolia') await deps.sepoliaFuel(t.evmAddress);
       money[t.name] = C;
       const venue = venues[t.venue ?? 'hedera'];
       const val = await venue.value(t.evmAddress);

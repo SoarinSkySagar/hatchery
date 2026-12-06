@@ -1,6 +1,7 @@
 import type { BlockRegistry } from '../blocks/registry';
 import type { Llm } from '../llm/client';
 import type { EngineCtx } from '../tree/ports';
+import type { AgentNode } from '../tree/types';
 import { type AgentDeps } from './common';
 import type { VenuePort } from '../evm/venues';
 import type { EnsQueue } from '../tree/ensQueue';
@@ -20,6 +21,8 @@ const seconds = (every: string) => Number(every.slice(0, -1)) * { s: 1, m: 60, h
 export class Runner {
   readonly deps: AgentDeps;
   private timers: ReturnType<typeof setInterval>[] = [];
+  /** Nodes that have a timer (a desk added later never gets a second one). */
+  private scheduled = new Set<string>();
   private busy = new Set<string>();
   private elder: Elder;
   /** Seconds a v2 trader waits between actions. */
@@ -39,6 +42,8 @@ export class Runner {
     const tree = this.deps.ctx.store.load();
     const node = tree?.nodes[name];
     if (!node || this.busy.has(name)) return;
+    // a desk the owner paused: none of its agents research or trade until it is resumed (the warden still guards it)
+    if (node.status === 'paused') return;
     // a stopped trader or pruned researcher keeps its timer and is skipped until an epoch rebirths it
     if (this.venues && (node.role === 'trader' || node.role === 'researcher') && node.status !== 'active') return;
     this.busy.add(name);
@@ -65,16 +70,28 @@ export class Runner {
 
   /** Start a timer per live utility, lead and trader. Utilities follow their stack's `every`; others poll every 15 s. */
   start(onlyTeams?: string[]): void {
+    // e.g. leave the old v1 teams alone; nodes without a team (elder, embassy, ...) always run
+    this.schedule((n) => !(onlyTeams && n.team && !onlyTeams.includes(n.team)));
+  }
+
+  /** Start the timers of a desk spawned while the engine runs (the owner started it from the dashboard). Idempotent. */
+  addTeam(team: string): void {
+    this.schedule((n) => n.team === team);
+  }
+
+  private schedule(pick: (n: AgentNode) => boolean): void {
     const tree = this.deps.ctx.store.load();
     if (!tree) throw new Error('tree not initialised');
     for (const n of Object.values(tree.nodes)) {
-      if (onlyTeams && n.team && !onlyTeams.includes(n.team)) continue; // e.g. leave the old v1 teams alone
-      // durable traders and researchers get a timer whatever their status: an epoch may rebirth them mid-run
+      if (!pick(n) || this.scheduled.has(n.name)) continue;
+      // durable traders and researchers get a timer whatever their status: an epoch may rebirth them mid-run; a paused
+      // desk's agents get theirs too, and are skipped by tick() until the owner resumes the desk
       const reborn = (n.role === 'trader' || n.role === 'researcher') && (n.status === 'stopped' || n.status === 'pruned');
-      if ((n.status !== 'active' && !reborn) || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher', 'embassy', 'scout', 'purse'].includes(n.role)) continue;
+      if ((n.status !== 'active' && n.status !== 'paused' && !reborn) || !['utility', 'lead', 'trader', 'elder', 'desk', 'intel', 'researcher', 'embassy', 'scout', 'purse'].includes(n.role)) continue;
       if (n.durable === false) continue; // task nodes are ticked by their durable host's schedule below
       const every = n.role === 'utility' ? seconds(tree.stacks?.[n.team ?? '']?.utility.every ?? '60s')
         : n.role === 'elder' || n.role === 'intel' || n.role === 'embassy' ? 60 : n.role === 'researcher' ? 300 : n.instrument || n.role === 'scout' || n.role === 'purse' ? 30 : 15;
+      this.scheduled.add(n.name);
       this.timers.push(setInterval(() => void this.tick(n.name), every * 1000));
     }
   }
@@ -95,5 +112,6 @@ export class Runner {
   stop(): void {
     this.timers.forEach(clearInterval);
     this.timers = [];
+    this.scheduled.clear();
   }
 }

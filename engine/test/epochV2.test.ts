@@ -466,3 +466,74 @@ test('a root balance that cannot be read counts as 0 and is logged, the epoch go
   expect(sum(s.money)).toBe(300);
   expect(env.logs.some((l) => l.kind === 'finding' && (l.data as { check?: string }).check === 'root-free-balance')).toBe(true);
 });
+
+// ---- desks the owner paused ----
+const pauseDesk = () => edit((t) => { for (const n of Object.values(t.nodes)) if ((n.name === D || n.name.endsWith(`.${D}`)) && n.status === 'active') n.status = 'paused'; });
+
+test('a paused desk is left out of the money split, the evolution cuts and its traders\' allowances', async () => {
+  pauseDesk();
+  edit((t) => { t.nodes[N('spot')]!.rep = 3; t.nodes[N('perps')]!.lowRepEpochs = 5; t.nodes[N('perps')]!.bornAt = 0; t.nodes[N('perps')]!.bornEpoch = -10; });
+  const s = await runEpochV2(env.ctx, { ...deps(), rootFreeUsd: async () => 100, evolve: { probationSec: 0, probationEpochs: 0, idleSec: 0 } });
+  expect(s.money).toEqual({});
+  expect(s.flows).toEqual({});
+  expect(s.cut).toEqual([]);
+  expect(calls.filter((c) => c.startsWith('allow:') || c.startsWith('register:') || c.startsWith('refund:'))).toEqual([]);
+  for (const i of ['spot', 'perps', 'buyer']) expect(tree().nodes[N(i)]!.status).toBe('paused');
+  expect(tree().nodes[D]!.status).toBe('paused');
+});
+
+test('the warden still guards a paused desk: a paused trader under its floor is stopped, positions closed first', async () => {
+  pauseDesk();
+  value[addr('perps')] = 70; pos[addr('perps')] = true;
+  const s = await runEpochV2(env.ctx, deps());
+  expect(s.stopped).toEqual([N('perps')]);
+  expect(calls).toContain('close');
+  expect(calls).toContain(`allow:${addr('perps')}:0`);
+  expect(tree().nodes[N('perps')]!.status).toBe('stopped');
+});
+
+test('a pause made while the epoch runs is kept (the epoch\'s save does not overwrite it), and so is a resume', async () => {
+  // the owner acts after the epoch has read the tree for the last time before its saves
+  const during = (f: () => void) => (name: string) => { if (name === '5 close nodes') f(); };
+  await runEpochV2(env.ctx, { ...deps(), onPhase: during(pauseDesk) });
+  expect(tree().nodes[D]!.status).toBe('paused');
+  expect(tree().nodes[N('spot')]!.status).toBe('paused');
+
+  const resume = () => edit((t) => { for (const n of Object.values(t.nodes)) if (n.status === 'paused') n.status = 'active'; });
+  await runEpochV2(env.ctx, { ...deps(), onPhase: during(resume) });
+  expect(tree().nodes[D]!.status).toBe('active');
+  expect(tree().nodes[N('spot')]!.status).toBe('active');
+});
+
+// ---- money per network: two desks, two roots; money never crosses chains ----
+const ethDesk = () => loadDesk(readFileSync(new URL('../../templates/eth-desk.yaml', import.meta.url), 'utf8'));
+const E = (i: string) => `${i}.eth-desk.hatchery.eth`;
+
+test('each network splits its own pool: hedera desks share the Hedera root\'s free tUSD, sepolia desks the Sepolia root\'s', async () => {
+  const ethCalls: string[] = [];
+  const sep = { ...venue(), kind: 'sepolia', asset: 'ETH', allow: async (a: string, usd: number) => { ethCalls.push(`allow:${a}:${usd}`); allowed[a] = usd; return 'tx'; } } as unknown as VenuePort;
+  await spawnDesk(ethDesk(), env.ctx, sep, { capital: 0 });
+  for (const i of ['spot', 'buyer']) value[tree().nodes[E(i)]!.evmAddress] = 0;
+  edit((t) => { for (const i of ['spot', 'buyer']) { t.nodes[E(i)]!.risk!.V0 = 0; t.nodes[E(i)]!.lastValue = 0; } t.nodes[D]!.rep = 5; });
+  const s = await runEpochV2(env.ctx, { ...deps(), venues: { hedera: venue(), sepolia: sep }, rootFreeUsd: { hedera: async () => 100, sepolia: async () => 50 } });
+  // hedera: 3 x 100 held + 100 free; sepolia: 0 held + 50 free, whatever the desks' reputations
+  const on = (suffix: string) => sum(Object.fromEntries(Object.entries(s.money).filter(([k]) => k.endsWith(suffix))));
+  expect(on(`.${D}`)).toBe(400);
+  expect(on('.eth-desk.hatchery.eth')).toBe(50);
+  expect(ethCalls.length).toBe(2);
+});
+
+test('a free balance is read only for a network with an active desk', async () => {
+  let sepoliaReads = 0;
+  await runEpochV2(env.ctx, { ...deps(), rootFreeUsd: { hedera: async () => 0, sepolia: async () => { sepoliaReads++; return 10; } } });
+  expect(sepoliaReads).toBe(0);
+});
+
+test('sepolia traders are fuelled through sepoliaFuel (gas from the user\'s Sepolia root), hedera traders through fuel', async () => {
+  await spawnDesk(ethDesk(), env.ctx, venue(), { capital: 0 });
+  const fuelled: string[] = [];
+  await runEpochV2(env.ctx, { ...deps(), fuel: async (id) => { fuelled.push(`hbar:${id}`); }, sepoliaFuel: async (a) => { fuelled.push(`eth:${a}`); } });
+  const t = tree();
+  expect(fuelled.filter((f) => f.startsWith('eth:')).sort()).toEqual(['spot', 'buyer'].map((i) => `eth:${t.nodes[E(i)]!.evmAddress}`).sort());
+  expect(fuelled.filter((f) => f.startsWith('hbar:')).length).toBe(3);
+});

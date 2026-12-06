@@ -23,7 +23,8 @@ export class Warden {
     const tree = this.ctx.store.load()!;
     for (const [name, V] of Object.entries(values)) {
       const n = tree.nodes[name];
-      if (!n?.risk || n.status !== 'active') continue;
+      // a paused desk's traders stay guarded: the owner's pause stops new trades, never the stop-loss on open positions
+      if (!n?.risk || (n.status !== 'active' && n.status !== 'paused')) continue;
       const verdict = stopCheck(n.risk, V);
       if (verdict === 'stop') {
         await this.stop(n);
