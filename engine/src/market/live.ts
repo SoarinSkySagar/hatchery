@@ -34,6 +34,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
 
   const uniswap: PoolPort = {
     name: 'uniswap-v4 tETH/tUSD',
+    chain: 'sepolia',
     asset: 'ETH',
     async read() {
       return readUniswapPool(sPub, scfg.poolManager, fleet.poolKey, usdIs0);
@@ -48,6 +49,7 @@ export function liveKeeperChains(env: Record<string, string>): KeeperChains {
 
   const hatchAmm: PoolPort = {
     name: 'HatchAMM HBAR/tUSD',
+    chain: 'hedera',
     asset: 'HBAR',
     async read() {
       const [rH, rU] = await Promise.all([

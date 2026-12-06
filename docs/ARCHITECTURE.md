@@ -94,7 +94,9 @@ that read outside text never hold money, and agents that hold money never read r
    reads.
 4. **The keeper**, every `--keeper-min` minutes (default 3): posts real ETH and HBAR prices to the oracles on both
    chains and trades the test pools back to that price, so a desk only makes money if its call beats the real market.
-   Traders refuse to act on a price older than the staleness limit (`refused: stale-oracle`).
+   Each chain is its own lane (its price posts, then its pool), lanes run side by side, and a lane still sending from
+   the last round is skipped, so a Sepolia problem never holds back Hedera's prices. Traders refuse to act on a price
+   older than 15 minutes (`refused: stale-oracle`).
 5. **One engine per ready user**: a Runner that ticks the tree's agents (researchers, intel, desks, traders, elder),
    an epoch timer (`--epoch-min`, default 30), and the notary's seal after each epoch. A rescan every 30 s starts the
    engine of a user who just became ready and retries an engine that failed to start (for example on an RPC timeout).

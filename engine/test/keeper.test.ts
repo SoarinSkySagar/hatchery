@@ -56,6 +56,48 @@ test('a round posts every oracle and rebalances pools that drifted', async () =>
   expect(calls).not.toContain('trade:hbar');
 });
 
+test('a failing Sepolia post does not stop the Hedera prices or the Hedera pool', async () => {
+  const calls: string[] = [];
+  const chains: KeeperChains = {
+    postOracle: async (chain, asset) => {
+      if (chain === 'sepolia') throw new Error('gas required exceeds allowance');
+      calls.push(`post:${chain}:${asset}`);
+    },
+    pools: [
+      { name: 'eth', asset: 'ETH', chain: 'sepolia', read: async () => ({ price: 2991, base: 100, quote: 299_100, fee: 0.01 }), trade: async () => { calls.push('trade:eth'); return 'tx'; } },
+      { name: 'hbar', asset: 'HBAR', chain: 'hedera', read: async () => ({ price: 0.05, base: 300, quote: 15, fee: 0.003 }), trade: async () => { calls.push('trade:hbar'); return 'tx'; } },
+    ],
+  };
+  const k = new Keeper(chains, async () => ({ ETH: 1531.65, HBAR: 0.04656, ts: 1 }), ['sepolia', 'hedera']);
+  const r = await k.round();
+  expect(r.posted).toBe(true);
+  expect(calls).toContain('post:hedera:HBAR');
+  expect(calls).toContain('post:hedera:ETH');
+  expect(calls).toContain('trade:hbar');
+  expect(calls).not.toContain('trade:eth'); // the Sepolia lane stops at its failed post
+});
+
+test('a stuck Sepolia lane is skipped by later rounds while Hedera keeps posting', async () => {
+  const calls: string[] = [];
+  let release!: () => void;
+  const stuck = new Promise<void>((r) => { release = r; });
+  const chains: KeeperChains = {
+    postOracle: async (chain, asset) => {
+      calls.push(`post:${chain}:${asset}`);
+      if (chain === 'sepolia') await stuck;
+    },
+    pools: [],
+  };
+  const k = new Keeper(chains, async () => ({ ETH: 1531.65, HBAR: 0.04656, ts: 1 }), ['sepolia', 'hedera']);
+  const first = k.round();
+  await new Promise((r) => setTimeout(r, 5));
+  await k.round(); // must not wait for the stuck Sepolia send
+  expect(calls.filter((c) => c === 'post:sepolia:ETH')).toHaveLength(1);
+  expect(calls.filter((c) => c === 'post:hedera:HBAR')).toHaveLength(2);
+  release();
+  await first;
+});
+
 test('fetchPrices parses CoinGecko and rejects junk', async () => {
   const ok = (async () => new Response(JSON.stringify({ ethereum: { usd: 1531.65 }, 'hedera-hashgraph': { usd: 0.0465 } }))) as unknown as typeof fetch;
   const p = await fetchPrices(ok);

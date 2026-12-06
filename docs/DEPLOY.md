@@ -171,7 +171,7 @@ the API's `PLATFORM_ORIGINS`.
 | Infura 429 (rate limit) | Use a paid or second RPC, or raise `--keeper-min` (for example 15) |
 | Faster, cheaper ENS | Run `pnpm -C engine tsx scripts/ens-writer-setup.ts --dry-run`, then without `--dry-run`, with **no platform running**: makes or takes `ENS_WRITER_KEY`, funds it (`--fund`, default 0.05 ETH), grants it the platform wallet's roles on every registry (`grantRootRoles`, idempotent), and checks by simulation. Then set `ENS_WRITER_KEY` and redeploy |
 | A user's ETH desk keeps free tUSD | Their Sepolia root has no ETH: they deposit some (the site says so on the desk) |
-| Traders all `refused: stale-oracle` | The keeper isn't posting prices: check the platform wallet's ETH, the RPC, and the `[keeper]` lines in the logs |
+| Traders `refused: stale-oracle` | The keeper isn't posting that chain's price. Each chain is its own lane, so a Sepolia problem (empty platform wallet, stuck nonce, RPC 429) only stalls the ETH side; check the `[keeper] sepolia oracle:` and `skipped` lines in the logs |
 | Graceful stop | SIGTERM: stops timers, waits for epochs, releases locks, flushes writes (logs "every write is stored") |
 
 ## Live experiments and proofs

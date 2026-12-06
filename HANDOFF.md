@@ -36,12 +36,12 @@ Updated 2026-12-07 about 01:00 IST.
 - `abc`'s ETH desk: 100 tUSD stays free because its Sepolia root holds 0 ETH (the epoch can't send `approve` or top up
   gas). The site now says so on the desk card; the fix is to deposit about 0.005 Sepolia ETH to the root.
 - Platform wallet refilled (0.297 Sepolia ETH on 7 Dec).
-- **Open:** every trader on live refuses with `stale-oracle`. The keeper isn't posting fresh prices on Render (check
-  the `[keeper]` log lines, the RPC rate limit, `--keeper-min`).
+- Fixed 7 Dec: from 18:50 to 19:07 UTC every trader refused with `stale-oracle`. The keeper posted Sepolia first, and a
+  stuck Sepolia send blocked the Hedera prices too. Each chain is now its own lane (`src/market/keeper.ts`); needs the
+  new image deployed on Render.
 
 ## Open items
-1. Find why the keeper isn't refreshing the oracles on Render (above). Consider caching Sepolia balances to cut Infura
-   429s.
+1. Deploy the image with the keeper fix on Render. Consider caching Sepolia balances to cut Infura 429s.
 2. Set `SEPOLIA_MIN_PRIORITY_GWEI=0.1` on Render (default 1.5 overpays).
 3. Optional: run `scripts/ens-writer-setup.ts` (dry run first, no platform running) and set `ENS_WRITER_KEY`.
 4. Live E2E not yet run: desk pause/resume and withdraw on Render.
