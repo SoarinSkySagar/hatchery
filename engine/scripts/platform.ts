@@ -15,6 +15,7 @@ import { createLlm } from '../src/llm/client';
 import { Keeper } from '../src/market/keeper';
 import { liveKeeperChains } from '../src/market/live';
 import { Auth, originsFromEnv } from '../src/platform/auth';
+import { loadDeskTemplate } from '../src/platform/templates';
 import { makeSmartMoney, type SmartAccount } from '../src/research/smartMoney';
 import { makeWhales } from '../src/research/whales';
 import { readFileSync } from 'node:fs';
@@ -274,8 +275,8 @@ const funds = liveFunds(env, dataDir, {
 const desks = desksService({
   dir: dataDir,
   specs: {
-    'hbar-desk': loadDesk(readFileSync(new URL('../../templates/hbar-desk.yaml', import.meta.url), 'utf8')),
-    'eth-desk': loadDesk(readFileSync(new URL('../../templates/eth-desk.yaml', import.meta.url), 'utf8')),
+    'hbar-desk': loadDeskTemplate('hbar-desk'),
+    'eth-desk': loadDeskTemplate('eth-desk'),
   },
   tokens: { hedera: loadHederaConfig().tUSD, sepolia: loadFleetConfig().tUSD },
   withCtx: withEngineCtx,
