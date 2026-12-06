@@ -59,7 +59,7 @@ function Frame({ title, sub, children }: { title: string; sub: string; children:
 const HOW = [
   { what: 'MetaMask, nothing else', why: 'Pick a network and MetaMask signs a one-time message. No transaction, no gas, nothing moves.' },
   { what: 'A username on ENS', why: `Your name becomes <username>.${PLATFORM_NAME} on Sepolia, recorded against your address.` },
-  { what: 'Your own tree', why: 'Its root agent gets test capital and a first desk on Hedera testnet, then runs on the platform’s schedule.' },
+  { what: 'Your own tree', why: 'Its root agent gets its own Hedera testnet account and a first desk, then runs on the platform’s schedule. You fund it by depositing test tUSD from your dashboard.' },
 ];
 
 function HowList() {
@@ -262,8 +262,8 @@ function SignupForm() {
             </span>
           </p>
           <p className="muted">
-            Your name is written to ENS on Sepolia against your address, and your own root agent {name ? rootNameOf(name) : `<username>.${PLATFORM_NAME}`} is created with test
-            capital. Testnets only.
+            Your name is written to ENS on Sepolia against your address, and your own root agent {name ? rootNameOf(name) : `<username>.${PLATFORM_NAME}`} is created; fund
+            it from your dashboard. Testnets only.
           </p>
           {error && (
             <p className="signin__msg signin__msg--bad" role="alert">
@@ -291,8 +291,8 @@ interface UserRecord {
 
 const STEPS = [
   { title: 'Name on ENS', sub: (u: string) => `${rootNameOf(u)} on Sepolia, recorded against your address` },
-  { title: 'Root account and capital', sub: () => 'A Hedera testnet account for your root agent, 30 HBAR for fees and test tUSD' },
-  { title: 'Desk agents', sub: () => 'The elder, the root’s topics and a first Hedera desk' },
+  { title: 'Root account', sub: () => 'A Hedera testnet account for your root agent, with 5 HBAR for its first fees' },
+  { title: 'Desk agents', sub: () => 'The elder, the root’s topics and a first Hedera desk, waiting for your deposit' },
 ];
 
 /** Index of the step in progress for a status (steps before it are done). */

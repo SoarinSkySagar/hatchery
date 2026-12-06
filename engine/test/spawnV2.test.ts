@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, test } from 'vitest';
 import { loadDesk } from '../src/stack/desk';
-import { ensurePermanent, spawnDesk } from '../src/tree/spawnV2';
+import { DEFAULT_START_CAP_USD, ensurePermanent, spawnDesk, TRADER_GAS_HBAR } from '../src/tree/spawnV2';
 import { initRoot } from '../src/tree/spawn';
 import type { VenuePort } from '../src/evm/venues';
 import { makeEnv } from './fakes';
@@ -112,6 +112,30 @@ test('the same desk cannot be spawned twice', async () => {
   const spec = loadDesk(tpl('hbar-desk'));
   await spawnDesk(spec, env.ctx, venue('hedera'));
   await expect(spawnDesk(spec, env.ctx, venue('hedera'))).rejects.toThrow(/exists/);
+});
+
+// ---- deposit model: a user's desk starts empty and is funded by deposits ----
+test('a desk spawned with capital 0 gives no allowances and registers small default caps', async () => {
+  const spec = loadDesk(tpl('hbar-desk'));
+  await spawnDesk(spec, env.ctx, venue('hedera'), { capital: 0, traderHbar: 2 });
+  expect(venueCalls.filter((c) => c.startsWith('allow:'))).toEqual([]);
+  expect(venueCalls.filter((c) => c.startsWith('register:')).length).toBe(3);
+  for (const i of ['spot', 'perps', 'buyer']) {
+    const t = tree().nodes[`${i}.hbar-desk.hatchery.eth`]!;
+    expect(t.limit).toBe(0);
+    expect(t.risk!.V0).toBe(0);
+    expect(t.capUsd).toBe(DEFAULT_START_CAP_USD);
+  }
+  expect(DEFAULT_START_CAP_USD).toBe(25);
+  // the traders start with the given fee HBAR; desk, intel and researchers with none
+  expect(env.calls.filter((c) => c === 'createChildAccount:2').length).toBe(3);
+  expect(env.calls.filter((c) => c === `createChildAccount:${TRADER_GAS_HBAR}`)).toEqual([]);
+});
+
+test('without options a desk keeps the legacy capital and trader HBAR', async () => {
+  await spawnDesk(loadDesk(tpl('hbar-desk')), env.ctx, venue('hedera'));
+  expect(env.calls.filter((c) => c === `createChildAccount:${TRADER_GAS_HBAR}`).length).toBe(3);
+  expect(TRADER_GAS_HBAR).toBe(15);
 });
 
 // ---- experiment variants ----

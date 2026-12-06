@@ -23,11 +23,23 @@ to be"); decisions below marked *(builder call)* were made to keep moving and ar
    - Records: `addr(60)` = the user's EVM address; text `hatchery.owner` = `eip155:11155111:<0x…>` (Sepolia) or
      `hedera:testnet:<0.0.x>` (Hedera); `hatchery.kind` = `root`; `description`.
    - Uniqueness: the name must not be registered on ENS and must not be in the platform registry.
-3. **The user's root agent**: a new Hedera account created by the operator (`createChildAccount(operatorKey, 30)`,
+3. **The user's root agent**: a new Hedera account created by the operator (`createChildAccount(operatorKey, 5)`,
    control [rootKey, operatorKey]). Its key is stored with the user's keys. It owns the tree's topics and holds the
    tree's tUSD; root writes go through the Hedera SDK signed by that key (long-zero address on the EVM).
-4. **Capital** *(builder call)*: testnet only. At signup the platform mints the desk's capital in test tUSD
-   (`MockERC20.mint`, public) to the new root, plus 30 HBAR for fees. No real funds anywhere.
+4. **Capital: the user deposits it** (the user's decision, 2026-12-06; replaces the minted capital). Testnet only.
+   - Signup mints nothing. The operator gives the root a 5 HBAR fee float (`ROOT_HBAR`) and each new trader 2 HBAR
+     (`USER_TRADER_HBAR`; the legacy tree keeps 15). The desk is spawned with capital 0: no allowances, registry caps
+     at 25 USD (`DEFAULT_START_CAP_USD`); a trader never funded (stop-loss baseline 0) is never stopped.
+   - The user funds the tree from the dashboard with MetaMask on Hedera Testnet: tUSD (`transfer` to the root's
+     long-zero address; the mock tUSD has a public `mint` for test money) and HBAR (native value to the same address).
+   - The root's **free** tUSD (its balance minus the allowances it has outstanding to its traders, never below 0) joins
+     the money split at the next epoch: the pool is `sum of desk values + free`, and the existing allowance step hands
+     it to the traders. Money moved in this way is a flow, not P&L. User trees hold Hedera desks only, so the root's
+     Hedera tUSD is never split onto a Sepolia desk.
+   - Trader fee HBAR comes from the user's root (root key signs, `topUpFrom`): a trader under 1 HBAR is topped up to 2.
+     The operator no longer tops up the root. A root that would fall under its 1 HBAR reserve skips the top-up and
+     logs a `finding` (`fee-top-up-skipped`); the tree waits for an HBAR deposit.
+   - The owner can withdraw the root's free tUSD and HBAR (above a 1 HBAR reserve) to their own wallet.
 5. **Desks at signup** *(builder call)*: one Hedera desk (`hbar-desk` template).
    - Sepolia desks need Sepolia ETH per user and share one platform wallet that allows one transaction in flight, so
      they are not offered at signup yet.
@@ -78,9 +90,9 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
   `{ error }` past them. The IP is the socket's, or `X-Forwarded-For` when `TRUST_PROXY=1` (only behind a proxy).
 - **CORS**: public reads allow any origin; `/api/auth/*`, `/api/me` and `/api/signup` grant only `PLATFORM_ORIGINS`.
 - **Signup errors** (`error` in `/api/users/:username` and `/api/me`) are generic and name the failed step only:
-  `setting up the ENS name failed`, `creating the root account failed`, `minting the test capital failed`,
-  `building the root agent failed` or `spawning the first desk failed` (chain errors can carry the RPC URL and its API
-  key). The full error goes to the platform's console only; any URL in an older stored error is served as `[url]`.
+  `setting up the ENS name failed`, `creating the root account failed`, `building the root agent failed` or
+  `spawning the first desk failed` (chain errors can carry the RPC URL and its API key; records from before the
+  deposit model may say `minting the test capital failed`). The full error goes to the platform's console only; any URL in an older stored error is served as `[url]`.
 - **Token**: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(payload, PLATFORM_SECRET))`, payload
   `{ a: address, k: kind, h?: accountId, exp }`, valid 7 days.
 - **Hedera sign-in**: the signature is checked like EVM; the account id comes from the Hedera mirror node
@@ -92,8 +104,8 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
 
 ## Signup flow (server, as a background job)
 
-0. Admission, before anything is reserved or spent (every signup costs the operator ~30 HBAR, Sepolia gas, minted
-   tUSD and an engine for good; all limits from the env):
+0. Admission, before anything is reserved or spent (every signup costs the operator ~11 HBAR (5 for the root, 2 per
+   trader, account fees), Sepolia gas and an engine for good; all limits from the env):
    - at most `PLATFORM_MAX_USERS` users (default 25) and `SIGNUP_DAILY_MAX` new signups per rolling 24 h (default 20,
      counted in `platform.json` `signups: number[]` so a restart does not reset it); 429 past either. The owner's retry
      of a failed signup is not a new user.
@@ -103,9 +115,13 @@ All JSON. `Authorization: Bearer <token>` where marked (auth).
      least `SIGNUP_MIN_HBAR` (default 5) per the mirror node; 403 with the faucet otherwise.
 1. Validate name; check registry and ENS (`isRegistered`). Record `claiming` (reserves the name).
 2. ENS: `createSubname('hatchery.eth', username, platformOwner)`, then the records in decision 2.
-3. Hedera: root account (30 HBAR), mint tUSD = desk capital to it. Record `spawning`.
-4. `initUserRoot`: root topics, elder, root ENS records on `<username>.hatchery.eth` (no new subname: step 2 made it).
-5. `spawnDesk(hbar-desk)` under the user's root with the user's Hedera venue (root = the user's root account).
+3. Hedera: root account (5 HBAR fee float). No tUSD is minted: the user funds the tree from the dashboard.
+   Record `spawning`.
+4. `initUserRoot(ctx, 0)`: root topics, elder, root ENS records on `<username>.hatchery.eth` (no new subname: step 2
+   made it).
+5. `spawnDesk(hbar-desk, { capital: 0, traderHbar: 2 })` under the user's root with the user's Hedera venue (root =
+   the user's root account): no allowances yet, caps at 25 USD. The site says "your own root agent is created; fund it
+   from your dashboard".
 6. Record `ready`. The platform loop starts the user's engine. Any failure → `failed` with a generic error naming the
    step; the name stays reserved for that owner, who can retry by calling signup again with the same name.
 7. Stop: the platform halts the runners, waits (up to 2 min) for running epochs, seals and the signup job, then

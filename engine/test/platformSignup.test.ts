@@ -5,9 +5,10 @@ import Fastify from 'fastify';
 import { beforeEach, expect, test } from 'vitest';
 import { registerPlatform } from '../src/api/platform';
 import { Auth, makeToken } from '../src/platform/auth';
-import { longZeroAddress, type VenuePort } from '../src/evm/venues';
+import type { VenuePort } from '../src/evm/venues';
+import { ROOT_HBAR } from '../src/platform/live';
 import { getUser, loadRegistry, reserve, updateUser, userDir, type Owner } from '../src/platform/registry';
-import { DEFAULT_SIGNUP_LIMITS, recoverInterrupted, signup, signupLimitsFromEnv, signupService, type SignupDeps } from '../src/platform/signup';
+import { DEFAULT_SIGNUP_LIMITS, recoverInterrupted, signup, signupLimitsFromEnv, signupService, USER_TRADER_HBAR, type SignupDeps } from '../src/platform/signup';
 import { loadDesk } from '../src/stack/desk';
 import { fileStore } from '../src/tree/store';
 import { makeEnv } from './fakes';
@@ -21,11 +22,11 @@ let dir: string;
 let ensCalls: string[];
 let ensRecords: Record<string, { text?: Record<string, string>; addr?: Record<number, string> }>;
 let registered: Set<string>;
-let minted: { to: string; usd: number }[];
+let spawnOpts: unknown[];
 let rootAccounts: number;
 let venueCalls: string[];
 let closed: number;
-let fail: { at?: 'mint' | 'desk' | 'ens' };
+let fail: { at?: 'ctx' | 'desk' | 'ens' };
 let balances: { eth: number; hbar: number; read: string[]; down?: boolean };
 let envs: ReturnType<typeof makeEnv>[];
 
@@ -56,11 +57,8 @@ const deps = (): SignupDeps => ({
     const key = PrivateKey.generateECDSA();
     return { accountId: `0.0.${4241 + rootAccounts}`, key, evmAddress: `0x${key.publicKey.toEvmAddress()}` as `0x${string}` };
   },
-  mint: async (to, usd) => {
-    if (fail.at === 'mint') throw new Error('mint reverted');
-    minted.push({ to, usd });
-  },
   ctxFor: async (dataDir, root) => {
+    if (fail.at === 'ctx') throw new Error('hedera busy');
     const e = makeEnv();
     envs.push(e);
     e.ctx.store = fileStore(dataDir);
@@ -71,10 +69,11 @@ const deps = (): SignupDeps => ({
   },
   venueFor: () => venue(),
   desk,
-  spawnDesk: async (spec, ctx, v) => {
+  spawnDesk: async (spec, ctx, v, opts) => {
     if (fail.at === 'desk') throw new Error('desk spawn failed');
+    spawnOpts.push(opts);
     const { spawnDesk } = await import('../src/tree/spawnV2');
-    return spawnDesk(spec, ctx, v);
+    return spawnDesk(spec, ctx, v, opts);
   },
   now: () => 1_800_000_000,
   balances: {
@@ -85,7 +84,7 @@ const deps = (): SignupDeps => ({
 
 beforeEach(() => {
   dir = mkdtempSync(`${tmpdir()}/hatchery-signup-`);
-  ensCalls = []; ensRecords = {}; registered = new Set(); minted = []; rootAccounts = 0; venueCalls = []; closed = 0; fail = {}; envs = [];
+  ensCalls = []; ensRecords = {}; registered = new Set(); spawnOpts = []; rootAccounts = 0; venueCalls = []; closed = 0; fail = {}; envs = [];
   balances = { eth: 1, hbar: 100, read: [] };
 });
 
@@ -113,11 +112,10 @@ test('signup claims the name, then builds the user tree in the background and en
     text: { 'hatchery.owner': `eip155:11155111:${alice.address}`, 'hatchery.kind': 'root', description: 'Hatchery root agent of alice' },
   });
 
-  // Hedera: one root account, its key in the user's key store, the desk capital minted to its long-zero address
+  // Hedera: one root account, its key in the user's key store; no capital is minted (the user deposits it)
   expect(rootAccounts).toBe(1);
   const store = fileStore(userDir(dir, 'alice'));
   expect(store.keys.has('alice.hatchery.eth')).toBe(true);
-  expect(minted).toEqual([{ to: longZeroAddress('0.0.4242'), usd: desk.capital }]);
 
   // The tree: user root, elder, permanent children and the hbar desk, all under alice.hatchery.eth
   const tree = store.load()!;
@@ -126,9 +124,17 @@ test('signup claims the name, then builds the user tree in the background and en
   for (const n of ['elder', 'warden', 'notary', 'embassy', 'hbar-desk', 'intel.hbar-desk', 'smart.intel.hbar-desk', 'perps.hbar-desk']) expect(tree.nodes[`${n}.alice.hatchery.eth`]).toBeTruthy();
   // the root's own name is not created again by the engine
   expect(envs[0]!.calls.filter((c) => c === 'ens.create:alice.hatchery.eth')).toEqual([]);
-  // the desk's traders were allowed and registered on the user's venue
-  expect(venueCalls.filter((c) => c.startsWith('allow:')).length).toBe(3);
+  // the desk starts empty: traders registered on the user's venue, no allowances, 2 HBAR each for fees
+  expect(spawnOpts).toEqual([{ capital: 0, traderHbar: USER_TRADER_HBAR }]);
+  expect(USER_TRADER_HBAR).toBe(2);
+  expect(venueCalls.filter((c) => c.startsWith('register:')).length).toBe(3);
+  expect(venueCalls.filter((c) => c.startsWith('allow:'))).toEqual([]);
+  expect(tree.budget).toBe(0);
   expect(closed).toBe(1);
+});
+
+test('the user root gets a small fee float, not 30 HBAR', () => {
+  expect(ROOT_HBAR).toBe(5);
 });
 
 test('a hedera owner is recorded with its account id', async () => {
@@ -181,7 +187,7 @@ test('a failure marks the user failed with the error; the name stays reserved fo
   expect(await run(bob, 'alice')).toMatchObject({ code: 409 });
 });
 
-test('a retry after a failure resumes: no second root account, no second mint, no second ENS name', async () => {
+test('a retry after a failure resumes: no second root account, no second ENS name', async () => {
   fail.at = 'desk';
   await run(alice, 'alice');
   expect(getUser(dir, 'alice')!.status).toBe('failed');
@@ -191,20 +197,18 @@ test('a retry after a failure resumes: no second root account, no second mint, n
   expect(getUser(dir, 'alice')).toMatchObject({ status: 'ready', rootAccountId: '0.0.4242' });
   expect(getUser(dir, 'alice')!.error).toBeUndefined();
   expect(rootAccounts).toBe(1);
-  expect(minted.length).toBe(1);
   expect(ensCalls.filter((c) => c.startsWith('create:')).length).toBe(1);
   expect(fileStore(userDir(dir, 'alice')).load()!.nodes['hbar-desk.alice.hatchery.eth']).toBeTruthy();
 });
 
-test('a retry after an early failure (mint) starts the rest over', async () => {
-  fail.at = 'mint';
+test('a retry after an early failure (building the root) starts the rest over with the same root account', async () => {
+  fail.at = 'ctx';
   await run(alice, 'alice');
-  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'minting the test capital failed', rootAccountId: '0.0.4242' });
+  expect(getUser(dir, 'alice')).toMatchObject({ status: 'failed', error: 'building the root agent failed', rootAccountId: '0.0.4242' });
   fail = {};
   await run(alice, 'alice');
   expect(getUser(dir, 'alice')!.status).toBe('ready');
   expect(rootAccounts).toBe(1);
-  expect(minted.length).toBe(1);
 });
 
 test('an ENS failure in the job is recorded as failed too', async () => {
@@ -239,7 +243,6 @@ test('a failed step is stored and served only as a generic message; the full err
 test('every step names itself when it fails, and no URL survives', async () => {
   const cases: [Partial<SignupDeps>, string][] = [
     [{ createRootAccount: async () => { throw leaky(); } }, 'creating the root account failed'],
-    [{ mint: async () => { throw leaky(); } }, 'minting the test capital failed'],
     [{ ctxFor: async () => { throw leaky(); } }, 'building the root agent failed'],
     [{ spawnDesk: async () => { throw leaky(); } }, 'spawning the first desk failed'],
   ];

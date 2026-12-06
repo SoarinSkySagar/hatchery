@@ -22,7 +22,7 @@ export interface User {
   rootAccountId?: string;
   desks: string[];
   createdAt: number;
-  /** Signup progress (internal): the root's tUSD was minted, so a retry does not mint it twice. */
+  /** Written by older builds, which minted the root's tUSD at signup (the user deposits it now). Unused. */
   funded?: boolean;
 }
 export interface Registry {

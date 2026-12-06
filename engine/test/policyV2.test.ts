@@ -70,3 +70,8 @@ test('stop-loss at the floor; take-profit only when set', () => {
   expect(stopCheck({ ...R, t: 0.5 }, 150)).toBe('take-profit');
   expect(stopCheck({ ...R, t: 0.5 }, 149)).toBeNull();
 });
+
+test('a trader that was never funded (baseline 0) is neither stopped nor taking profit', () => {
+  expect(stopCheck({ ...R, V0: 0 }, 0)).toBeNull();
+  expect(stopCheck({ ...R, V0: 0, t: 0.5 }, 0)).toBeNull();
+});

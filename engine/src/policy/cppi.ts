@@ -17,8 +17,9 @@ export function exposure(r: RiskState, V: number, rho: number): number {
   return Number.isFinite(out) ? Math.max(0, out) : 0;
 }
 
-/** Stop-loss at the floor; take-profit only when the trader has one. */
+/** Stop-loss at the floor; take-profit only when the trader has one. A trader never funded (V0 = 0) has neither. */
 export function stopCheck(r: RiskState, V: number): 'stop' | 'take-profit' | null {
+  if (!(r.V0 > 0)) return null;
   if (V <= (1 - r.s) * r.V0) return 'stop';
   if (r.t !== undefined && V >= (1 + r.t) * r.V0) return 'take-profit';
   return null;

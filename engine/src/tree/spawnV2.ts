@@ -9,8 +9,17 @@ import type { AgentNode, Role, Tree } from './types';
 
 const evmOf = (k: PrivateKey) => `0x${k.publicKey.toEvmAddress()}` as Hex;
 const clean = (r: ReturnType<typeof recordsFor>) => ({ ...r, text: Object.fromEntries(Object.entries(r.text).filter(([, v]) => v !== '')) });
-/** HBAR a Hedera trader keeps for the fees of its own contract calls. */
+/** HBAR a Hedera trader keeps for the fees of its own contract calls (legacy tree; user trees pass their own). */
 export const TRADER_GAS_HBAR = 15;
+/** Registry caps (USD per swap) of a trader that starts without capital; the epoch raises them once money arrives. */
+export const DEFAULT_START_CAP_USD = 25;
+
+export interface SpawnDeskOptions {
+  /** USD split across the traders as allowances (default: the spec's capital). 0: no allowances, the money comes later. */
+  capital?: number;
+  /** HBAR each Hedera trader starts with for its fees (default TRADER_GAS_HBAR). */
+  traderHbar?: number;
+}
 
 interface Plan {
   node: AgentNode;
@@ -90,8 +99,10 @@ export async function ensurePermanent(ctx: EngineCtx): Promise<void> {
 /**
  * Spawn a desk (a selectable job): desk -> intel -> one researcher per source, plus one trader per instrument.
  * Money: each trader gets an equal share of `capital` as a tUSD allowance from the root, registered on the venue.
+ * With `opts.capital` 0 (a user tree, funded by deposits) the traders get no allowance and small default caps; the
+ * epoch hands them the root's free balance once the user deposits.
  */
-export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort): Promise<AgentNode> {
+export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort, opts: SpawnDeskOptions = {}): Promise<AgentNode> {
   const tree = ctx.store.load();
   if (!tree) throw new Error('tree not initialised');
   const root = tree.root;
@@ -112,11 +123,11 @@ export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort
     researchers.push({ node: baseNode(n, src, 'researcher', intelName, a, { ...common, depth: 3, topic: src, compute: 20 }), key: a.key, parentKey: intel.key });
   }
 
-  const share = spec.capital / spec.instruments.length;
+  const share = (opts.capital ?? spec.capital) / spec.instruments.length;
   const traders: Plan[] = [];
   for (const ins of spec.instruments) {
     const n = `${ins}.${deskName}`;
-    const a = await makeAccount(ctx, n, desk.key, spec.venue === 'hedera' ? TRADER_GAS_HBAR : 0);
+    const a = await makeAccount(ctx, n, desk.key, spec.venue === 'hedera' ? (opts.traderHbar ?? TRADER_GAS_HBAR) : 0);
     const onChain = spec.venue === 'hedera' ? longZeroAddress(a.accountId) : a.evmAddress;
     traders.push({
       node: baseNode(n, ins, 'trader', deskName, { accountId: a.accountId, evmAddress: onChain }, {
@@ -134,14 +145,17 @@ export async function spawnDesk(spec: DeskSpec, ctx: EngineCtx, venue: VenuePort
   tree.desks = { ...(tree.desks ?? {}), [spec.desk]: spec };
   await ctx.hedera.updateSubmitKey(tree.nodes[root]!.topics.reports!, ctx.rootKey, rootReportsKey(ctx, tree, [deskName]));
 
-  // Money: an on-chain allowance and a registry entry per trader (leverage only for the perps trader)
+  // Money: an on-chain allowance and a registry entry per trader (leverage only for the perps trader). Without
+  // capital there is no allowance yet and the caps start small (recorded so the epoch knows when to rewrite them).
   for (const t of traders) {
+    const cap = share > 0 ? share : DEFAULT_START_CAP_USD;
     await venue.registerAgent(t.node.evmAddress, {
-      maxPerSwapUsd: share,
-      maxPerDayUsd: share * 2,
+      maxPerSwapUsd: cap,
+      maxPerDayUsd: cap * 2,
       maxLeverage: t.node.instrument === 'perps' ? 3 : 1,
     });
-    await venue.allow(t.node.evmAddress, share);
+    if (share > 0) await venue.allow(t.node.evmAddress, share);
+    else t.node.capUsd = cap;
   }
   ctx.store.save(tree);
 

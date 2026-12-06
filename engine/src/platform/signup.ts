@@ -1,11 +1,11 @@
 import type { PrivateKey } from '@hashgraph/sdk';
 import type { Hex } from 'viem';
-import { longZeroAddress, type VenuePort } from '../evm/venues';
+import type { VenuePort } from '../evm/venues';
 import type { DeskSpec } from '../stack/desk';
 import type { UserRoot } from '../tree/ctx';
 import type { ChildAccount, EngineCtx } from '../tree/ports';
 import { initUserRoot } from '../tree/spawn';
-import { ensurePermanent, spawnDesk as realSpawnDesk } from '../tree/spawnV2';
+import { ensurePermanent, spawnDesk as realSpawnDesk, type SpawnDeskOptions } from '../tree/spawnV2';
 import { fileStore } from '../tree/store';
 import { getUser, loadRegistry, ownerKey, recordSignup, reserve, saveRegistry, signupsSince, unreserve, updateUser, userDir, validUsername, type Owner, type User } from './registry';
 
@@ -22,17 +22,15 @@ export interface SignupDeps {
     createSubname(parent: string, label: string, owner: Hex): Promise<string>;
     setRecords(name: string, rec: { text?: Record<string, string>; addr?: Record<number, Hex> }): Promise<unknown>;
   };
-  /** A new Hedera account for the user's root: created and funded (30 HBAR) by the operator, control [root, operator]. */
+  /** A new Hedera account for the user's root: created with a small fee float (ROOT_HBAR) by the operator, control [root, operator]. */
   createRootAccount(): Promise<ChildAccount>;
-  /** Mint test tUSD (in USD units) to an address on Hedera EVM. */
-  mint(to: Hex, usd: number): Promise<unknown>;
   /** The engine context of the user's tree (buildLiveCtx with the user's root). */
   ctxFor(dataDir: string, root: UserRoot): Promise<EngineCtx & { close?(): void }>;
   /** The user's Hedera venue (hederaIO with the user's root). */
   venueFor(root: { accountId: string; key: PrivateKey }): VenuePort;
   /** The desk every user gets at signup (hbar-desk). */
   desk: DeskSpec;
-  spawnDesk?: (spec: DeskSpec, ctx: EngineCtx, venue: VenuePort) => Promise<unknown>;
+  spawnDesk?: (spec: DeskSpec, ctx: EngineCtx, venue: VenuePort, opts?: SpawnDeskOptions) => Promise<unknown>;
   /** Seconds. */
   now?: () => number;
   /** Called when a user's tree is ready (the platform then starts its engine). */
@@ -50,8 +48,12 @@ export interface SignupDeps {
   };
 }
 
+/** HBAR each trader of a user's desk starts with for its fees (the user's root keeps it topped up afterwards). */
+export const USER_TRADER_HBAR = 2;
+
 /**
- * Every signup costs the operator (30 HBAR, Sepolia gas for the ENS name, minted tUSD and an engine for good), so:
+ * Every signup costs the operator (the root's fee float, the traders' starting HBAR, Sepolia gas for the ENS name and
+ * an engine for good), so:
  * at most `maxUsers` users, at most `dailyMax` new signups per rolling 24 h, and the wallet must hold some testnet
  * funds of its own (`minSepoliaEth` for `evm`, `minHbar` for `hedera`) so wallets are not free to mint.
  */
@@ -179,7 +181,7 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
     });
     log(`[signup] ${label}: ENS name ${name}`);
 
-    // 3. Hedera: the root account (its key is saved the moment it exists), then the desk's capital in test tUSD
+    // 3. Hedera: the root account (its key is saved the moment it exists). No capital: the user deposits it.
     step = 'creating the root account';
     const keys = fileStore(udir).keys;
     let accountId = getUser(dir, label)!.rootAccountId;
@@ -189,29 +191,25 @@ async function runSignup(deps: SignupDeps, user: User, retry: boolean): Promise<
     } else {
       const acct = await deps.createRootAccount();
       keys.set(name, acct.key);
-      updateUser(dir, label, { rootAccountId: acct.accountId, funded: undefined });
+      updateUser(dir, label, { rootAccountId: acct.accountId });
       accountId = acct.accountId;
       key = acct.key;
     }
-    step = 'minting the test capital';
-    if (!getUser(dir, label)!.funded) {
-      await deps.mint(longZeroAddress(accountId), deps.desk.capital);
-      updateUser(dir, label, { funded: true });
-    }
     updateUser(dir, label, { status: 'spawning' });
-    log(`[signup] ${label}: root account ${accountId} funded`);
+    log(`[signup] ${label}: root account ${accountId}`);
 
-    // 4-5. The tree: root topics, elder and records, the permanent children, then the hbar desk on the user's venue
+    // 4-5. The tree: root topics, elder and records, the permanent children, then the hbar desk on the user's venue.
+    // The desk starts empty (no allowances); the epoch hands the traders whatever the user deposits to the root.
     step = 'building the root agent';
     const root: UserRoot = { name, accountId, key };
     ctx = await deps.ctxFor(udir, root);
-    await initUserRoot(ctx, deps.desk.capital);
+    await initUserRoot(ctx, 0);
     await ensurePermanent(ctx);
     const tree = ctx.store.load()!;
     step = 'spawning the first desk';
     const deskName = `${deps.desk.desk}.${name}`;
     if (!tree.nodes[deskName] || tree.nodes[deskName]!.status === 'pruned') {
-      await (deps.spawnDesk ?? realSpawnDesk)(deps.desk, ctx, deps.venueFor({ accountId, key }));
+      await (deps.spawnDesk ?? realSpawnDesk)(deps.desk, ctx, deps.venueFor({ accountId, key }), { capital: 0, traderHbar: USER_TRADER_HBAR });
     }
     ctx.close?.();
     ctx = null;
