@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Logo from './Logo';
 import Arrow from './Arrow';
 import Account from './Account';
@@ -10,6 +10,7 @@ const ITEMS = [
   { to: '/app', label: 'Overview', end: true },
   { to: '/app/teams', label: 'Teams' },
   { to: '/app/tree', label: 'Agent tree' },
+  { to: '/app/search', label: 'ENS search' },
   { to: '/app/risk', label: 'Risk' },
   { to: '/app/proofs', label: 'Proofs' },
   { to: '/app/activity', label: 'Activity' },
@@ -59,6 +60,8 @@ function Unavailable() {
 function Shell() {
   const { rootName, budget, source, mode, owner, leave } = useData();
   const { session } = useSession();
+  // ENS search reads every public tree, so it works whatever the state of the tree being viewed
+  const anyTree = useLocation().pathname === '/app/search';
   const whose = mode === 'demo' ? 'Demo tree' : mode === 'own' ? 'Your tree' : `${owner}’s tree`;
   return (
     <div className="shell">
@@ -124,7 +127,7 @@ function Shell() {
               </Link>
             </p>
           )}
-          {source === 'loading' ? <p className="muted">Loading the tree…</p> : source === 'unavailable' ? <Unavailable /> : <Outlet />}
+          {anyTree ? <Outlet /> : source === 'loading' ? <p className="muted">Loading the tree…</p> : source === 'unavailable' ? <Unavailable /> : <Outlet />}
         </main>
       </div>
     </div>

@@ -19,6 +19,7 @@ import Activity from './pages/app/Activity';
 import Interventions from './pages/app/Interventions';
 import Builder from './pages/app/Builder';
 import Settings from './pages/app/Settings';
+import Search from './pages/app/Search';
 
 const TITLES: Record<string, string> = {
   '/': "Hatchery: agent teams with a budget they can't break",
@@ -29,6 +30,7 @@ const TITLES: Record<string, string> = {
   '/app': 'Overview',
   '/app/teams': 'Teams',
   '/app/tree': 'Agent tree',
+  '/app/search': 'ENS search',
   '/app/risk': 'Risk',
   '/app/proofs': 'Proofs',
   '/app/activity': 'Activity',
@@ -64,6 +66,7 @@ export default function App() {
           <Route index element={<Overview />} />
           <Route path="teams" element={<Teams />} />
           <Route path="tree" element={<Tree />} />
+          <Route path="search" element={<Search />} />
           <Route path="risk" element={<Risk />} />
           <Route path="proofs" element={<Proofs />} />
           <Route path="teams/:label" element={<TeamDetail />} />

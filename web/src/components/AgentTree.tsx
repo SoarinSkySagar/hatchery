@@ -25,9 +25,9 @@ const ORDER: Record<Role, number> = {
   root: 0, elder: 1, warden: 2, notary: 3, embassy: 4, desk: 5, lead: 5, intel: 6, researcher: 7, debater: 8, gate: 9, scout: 10, purse: 11, utility: 12, trader: 13,
 };
 
-/** Tidy tree layout: every leaf gets one column, a parent sits over its children. */
-function layout(agents: AgentRow[]): { nodes: Laid[]; width: number; height: number } {
-  const root = agents.find((a) => a.role === 'root');
+/** Tidy tree layout: every leaf gets one column, a parent sits over its children. `top`: start there (a subtree). */
+function layout(agents: AgentRow[], top?: string): { nodes: Laid[]; width: number; height: number } {
+  const root = top ? agents.find((a) => a.name === top) : agents.find((a) => a.role === 'root');
   if (!root) return { nodes: [], width: 0, height: 0 };
   const kids = (name: string) =>
     agents
@@ -85,20 +85,25 @@ function Mark({ role, r }: { role: Role; r: number }) {
   }
 }
 
-export default function AgentTree({ agents, teams, rootName, live }: { agents: AgentRow[]; teams: Team[]; rootName: string; live: boolean }) {
+/**
+ * The tree drawn as tanks and pipes. `subtree`: draw from `rootName` down (any node, e.g. an ENS search result), with
+ * no links into the dashboard's own tree; `caption` replaces the live/sample note.
+ */
+export default function AgentTree({ agents, teams, rootName, live, subtree = false, caption }: { agents: AgentRow[]; teams: Team[]; rootName: string; live: boolean; subtree?: boolean; caption?: string }) {
   const [showPruned, setShowPruned] = useState(false);
   const [sel, setSel] = useState<string>(rootName);
   const figRef = useRef<HTMLElement>(null);
 
-  const visible = useMemo(() => agents.filter((a) => showPruned || a.status !== 'pruned'), [agents, showPruned]);
-  const { nodes, width, height } = useMemo(() => layout(visible), [visible]);
+  // the top of a subtree stays drawn even when it is retired
+  const visible = useMemo(() => agents.filter((a) => showPruned || a.status !== 'pruned' || (subtree && a.name === rootName)), [agents, showPruned, subtree, rootName]);
+  const { nodes, width, height } = useMemo(() => layout(visible, subtree ? rootName : undefined), [visible, subtree, rootName]);
   // A wide tree scrolls sideways: start with the root in view
   useEffect(() => {
     const el = figRef.current;
     if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
   }, [width]);
   const byName = new Map(nodes.map((n) => [n.agent.name, n]));
-  const prunedCount = agents.filter((a) => a.status === 'pruned').length;
+  const prunedCount = agents.filter((a) => a.status === 'pruned' && !(subtree && a.name === rootName)).length;
   const node = byName.get(sel) ?? nodes[0];
 
   // Bred teams: a dashed arc from the parent team's lead to the child's lead
@@ -162,7 +167,7 @@ export default function AgentTree({ agents, teams, rootName, live }: { agents: A
           })}
         </svg>
         <figcaption className="plan__cap tree__cap">
-          <span className="note"><span className="note__dot" /> {live ? 'Live tree from the engine. Select any tank.' : 'Sample tree (engine API not reachable). Select any tank.'}</span>
+          <span className="note"><span className="note__dot" /> {caption ?? (live ? 'Live tree from the engine. Select any tank.' : 'Sample tree (engine API not reachable). Select any tank.')}</span>
           {prunedCount > 0 && (
             <button type="button" className="seg__btn filters__btn" aria-pressed={showPruned} onClick={() => setShowPruned((v) => !v)}>
               {showPruned ? 'Hide' : 'Show'} {prunedCount} pruned
@@ -195,10 +200,12 @@ export default function AgentTree({ agents, teams, rootName, live }: { agents: A
             <ul className="plan__cannot">{info.cannot.map((c) => (<li key={c}>{c}</li>))}</ul>
           </div>
         </div>
-        <div className="verify tree__links">
-          <Link to={agentPath(node.agent.name)} className="btn btn--sm">Open profile</Link>
-          {team && node.agent.role === 'lead' && <Link to={`/app/teams/${team.label}`} className="btn btn--ghost btn--sm">Open team</Link>}
-        </div>
+        {!subtree && (
+          <div className="verify tree__links">
+            <Link to={agentPath(node.agent.name)} className="btn btn--sm">Open profile</Link>
+            {team && node.agent.role === 'lead' && <Link to={`/app/teams/${team.label}`} className="btn btn--ghost btn--sm">Open team</Link>}
+          </div>
+        )}
       </aside>
     </div>
   );

@@ -748,3 +748,123 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ───────── ENS search ───────── */
+.ens-results {
+  display: grid;
+  gap: var(--s-4);
+}
+.ens-group__title {
+  margin: 0 0 var(--s-2);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.ens-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.ens-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
+  padding: var(--s-2) var(--s-3);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 0.2s var(--ease);
+}
+.ens-row:hover {
+  background: var(--tile-2);
+}
+.ens-row[aria-current='true'] {
+  background: var(--water-pale);
+  border-color: var(--ink);
+}
+.ens-row__name {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ens-row__chips {
+  justify-content: flex-end;
+}
+.ens-detail__title {
+  font-size: var(--t-md);
+  text-transform: none;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ens-kv {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--s-3);
+}
+.ens-kv dt {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ens-kv dd {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.ens-records {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: var(--hair);
+}
+.ens-subtree {
+  display: grid;
+  gap: var(--s-3);
+}
+.ens-subtree__title .muted {
+  font-family: var(--font-body);
+  font-size: var(--t-sm);
+  font-weight: 400;
+}
+@media (max-width: 480px) {
+  .ens-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-1);
+  }
+  .ens-row__chips {
+    justify-content: flex-start;
+  }
+}
+
+/* ───────── Tree visibility (owner) ───────── */
+.vis__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+}
+.vis__label {
+  margin: 0;
+}
+.vis__note {
+  flex: 1 1 280px;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+}
+.vis__error {
+  flex-basis: 100%;
+  margin: 0;
+}
